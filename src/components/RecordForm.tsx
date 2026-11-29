@@ -217,6 +217,14 @@ export function RecordForm({
       patch.note = drafted.note = d.note.slice(0, 200);
       filled.push('メモ');
     }
+    if (hasWork && d.parts) {
+      patch.parts = drafted.parts = d.parts.slice(0, 200);
+      filled.push('交換した部品・作業');
+    }
+    if (kind === 'maintenance' && d.workKind) {
+      patch.workKind = drafted.workKind = d.workKind;
+      filled.push('作業の内容');
+    }
     update(patch);
     metrics.drafted(via, drafted);
     // タイヤ・ブレーキは走行距離を中心に読み取る（金額は使わない）。整備・走行距離と出ても選び直しを勧めない
@@ -419,6 +427,7 @@ export function RecordForm({
           />
         )}
         {economy && <FuelEconomyPreview kmPerLiter={economy.kmPerLiter} distanceKm={economy.distanceKm} liters={economy.liters} unit={unit} />}
+        {isOil && <OilSpecNote vehicle={bundle.vehicle} />}
         {isOil && (
           <ToggleRow
             title="フィルターも交換した"
@@ -456,4 +465,12 @@ export function RecordForm({
       <Button title={target ? '保存する' : '記録する'} disabled={!valid} loading={busy} onPress={save} />
     </View>
   );
+}
+
+/** このクルマのオイルの規格・粘度・量（車両情報と周期で入れたもの）。入れていなければ出さない */
+function OilSpecNote({ vehicle }: { vehicle: VehicleBundle['vehicle'] }) {
+  const capacity = vehicle.oil_capacity_l != null ? `${Number(vehicle.oil_capacity_l)}L` : null;
+  const parts = [vehicle.oil_viscosity, vehicle.oil_spec, capacity].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <AppText variant="caption">{`このクルマのオイル：${parts.join('・')}（車両情報と周期で入れた値）`}</AppText>;
 }

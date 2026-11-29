@@ -39,6 +39,48 @@ describe('今後12か月の維持費の見込み', () => {
   });
 });
 
+describe('今後12か月の見込み：修理と決まった支出', () => {
+  const monthly = { id: 'r1', frequency: 'monthly' as const, monthOfYear: null, dayOfMonth: 25, startsOn: '2026-01-01', endsOn: null };
+
+  it('修理は伸ばさずに見込みから外し、外した額を返す', () => {
+    const f = forecastNext12Months([e('2026-10-01', 'repair', 200000), e('2026-11-01', 'fuel', 5000)], '2026-11-29', null)!;
+    expect(f.byCategory).toEqual([{ category: 'fuel', totalYen: 30000 }]);
+    expect(f.excludedRepairYen).toBe(200000);
+  });
+
+  it('決まった支出は登録の金額×回数で見込み、そこから記録した支出は実績に数えない', () => {
+    const expenses = [
+      { ...e('2026-10-25', 'parking_toll', 8000), id: 'x1' },
+      { ...e('2026-11-25', 'parking_toll', 8000), id: 'x2' },
+      { ...e('2026-11-10', 'parking_toll', 1000), id: 'x3' },
+    ];
+    const f = forecastNext12Months(expenses, '2026-11-29', null, [
+      { rule: monthly, category: 'parking_toll', amountYen: 8000, recordedExpenseIds: new Set(['x1', 'x2']) },
+    ])!;
+    // 決まった支出 8,000円×12回 ＋ それ以外の高速代 1,000円（2か月分の記録を12か月分に）
+    expect(f.recurringYen).toBe(96000);
+    expect(f.byCategory).toEqual([{ category: 'parking_toll', totalYen: 96000 + 6000 }]);
+  });
+
+  it('金額の無い決まった支出（自動車税の自動計算）は、実績で見込む', () => {
+    const yearly = { id: 'r2', frequency: 'yearly' as const, monthOfYear: 5, dayOfMonth: 31, startsOn: '2026-01-01', endsOn: null };
+    const f = forecastNext12Months([{ ...e('2026-05-31', 'car_tax', 36000), id: 't1' }], '2026-11-29', null, [
+      { rule: yearly, category: 'car_tax', amountYen: null, recordedExpenseIds: new Set(['t1']) },
+    ])!;
+    expect(f.byCategory).toEqual([{ category: 'car_tax', totalYen: 36000 }]);
+    expect(f.recurringYen).toBe(0);
+  });
+
+  it('車検を決まった支出に登録していれば、満了日からは足さない', () => {
+    const shakenRule = { id: 'r3', frequency: 'yearly' as const, monthOfYear: 3, dayOfMonth: 1, startsOn: '2027-01-01', endsOn: null };
+    const f = forecastNext12Months([e('2025-03-01', 'shaken', 98000)], '2026-11-29', '2027-03-01', [
+      { rule: shakenRule, category: 'shaken', amountYen: 50000, recordedExpenseIds: new Set() },
+    ])!;
+    expect(f.byCategory).toEqual([{ category: 'shaken', totalYen: 50000 }]);
+    expect(f.shaken).toBe('included');
+  });
+});
+
 describe('トータルコスト', () => {
   it('購入額＋維持費−売却額。購入額が分からなければ出さない', () => {
     const expenses = [e('2026-01-01', 'fuel', 5000), e('2026-02-01', 'repair', 15000)];

@@ -221,7 +221,10 @@ function deadlineNotification(
   today: IsoDate,
   sentKeys: ReadonlySet<string>,
 ): PendingNotification | null {
-  const stage = currentStage(buildStages(deadline.dueOn, DEADLINE_STAGES[deadline.kind]), deadline.dueOn, today, false);
+  // 新しいアプリで足した種類の期限が、古いサーバーやアプリに届いても止まらないよう、知らない種類は飛ばす
+  const rules = DEADLINE_STAGES[deadline.kind];
+  if (!rules) return null;
+  const stage = currentStage(buildStages(deadline.dueOn, rules), deadline.dueOn, today, false);
   if (!stage) return null;
   const key = `${deadline.kind}:${deadline.id}:${stage.id}`;
   if (sentKeys.has(key)) return null;
@@ -285,6 +288,8 @@ export interface UpcomingItem {
   level: AlertLevel;
   /** 予測に基づく日付なら true（「推定」と表示する） */
   estimated: boolean;
+  /** 期限の種類（期限のときだけ。自動車保険と自賠責は kind が同じ insurance なので、これで分ける） */
+  deadlineKind?: DeadlineKind;
 }
 
 /** これ以内なら「もうすぐ」扱い */
@@ -300,17 +305,20 @@ export function upcomingItems(
 ): UpcomingItem[] {
   const { today } = input;
   const items: UpcomingItem[] = [];
-  const push = (kind: ReminderKind, label: string, dueOn: IsoDate, estimated: boolean) => {
+  const push = (kind: ReminderKind, label: string, dueOn: IsoDate, estimated: boolean, deadlineKind?: DeadlineKind) => {
     const remainingDays = diffDays(today, dueOn);
     if (remainingDays > horizonDays) return;
     const level: AlertLevel = remainingDays < 0 ? 'overdue' : remainingDays <= SOON_DAYS ? 'soon' : 'normal';
-    items.push({ kind, label, dueOn, remainingDays, level, estimated });
+    items.push({ kind, label, dueOn, remainingDays, level, estimated, ...(deadlineKind ? { deadlineKind } : {}) });
   };
   if (input.oil?.forecast.dueDate) push('oil', 'オイル交換の目安', input.oil.forecast.dueDate, true);
   if (input.filter?.forecast.dueDate) push('filter', 'オイルフィルター交換の目安', input.filter.forecast.dueDate, true);
   for (const c of input.consumables ?? []) {
     if (c.forecast.dueDate) push('consumable', c.reservedOn ? `${c.label}（予約済み）` : `${c.label}の目安`, c.forecast.dueDate, true);
   }
-  for (const d of input.deadlines) push(deadlineKind(d.kind), DEADLINE_LABELS[d.kind], d.dueOn, false);
+  for (const d of input.deadlines) {
+    if (!(d.kind in DEADLINE_LABELS)) continue;
+    push(deadlineKind(d.kind), DEADLINE_LABELS[d.kind], d.dueOn, false, d.kind);
+  }
   return items.sort((a, b) => a.remainingDays - b.remainingDays);
 }

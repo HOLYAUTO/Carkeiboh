@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { DEFAULT_CONSUMABLE_INTERVALS, isConsumableItem, type ConsumableAction, type ConsumableState, type IntervalSource } from '@domain/consumables.ts';
+import { CONSUMABLE_NOTES, DEFAULT_CONSUMABLE_INTERVALS, isConsumableItem, type ConsumableAction, type ConsumableState, type IntervalSource } from '@domain/consumables.ts';
 import { distanceUnitLabel, fromKm, toKm, type DistanceUnit } from '@domain/units.ts';
 import { AppText, Button, Card, DateField, Divider, ErrorView, Field, QueryFallback, Screen, SectionTitle, Segmented, ToggleRow } from '../../components/ui';
 import {
@@ -50,6 +50,7 @@ function ConsumableDetailBody({ state, vehicle, records }: { state: ConsumableSt
           <AppText variant="caption">予定距離 {km(state.forecast.dueOdoKm, unit)}（推定の現在値 {km(state.forecast.estimatedOdoKm, unit)}）</AppText>
         )}
         <AppText variant="caption">{intervalText(state.interval, state.source, unit)}。推定は記録と走行ペースからの見込みで、実際の状態を測ったものではありません。</AppText>
+        {CONSUMABLE_NOTES[state.item] && <AppText variant="caption">{CONSUMABLE_NOTES[state.item]}</AppText>}
       </Card>
       <RecordCard state={state} vehicle={vehicle} unit={unit} />
       <SettingCard state={state} vehicle={vehicle} unit={unit} />

@@ -70,6 +70,19 @@ function NextAction({ data }: { data: VehicleBundle }) {
       />
     );
   }
+  // 自賠責が切れたクルマは公道を走れないため、車検と同じく更新を登録するまで出し続ける
+  const overdueCompulsory = state.upcoming.find((u) => u.deadlineKind === 'compulsory_insurance' && u.level === 'overdue');
+  if (overdueCompulsory) {
+    return (
+      <NextActionCard
+        tone="caution"
+        title="自賠責保険の更新を登録する"
+        reason={`自賠責保険の満期（${fullDate(overdueCompulsory.dueOn)}）を${-overdueCompulsory.remainingDays}日過ぎています。自賠責が切れたクルマは公道を走れません。更新したら新しい満期日を登録してください。`}
+        cta="満期日を登録する"
+        onPress={() => router.push('/settings/deadlines')}
+      />
+    );
+  }
   const oil = state.oil?.forecast;
   if (!oil) {
     return (

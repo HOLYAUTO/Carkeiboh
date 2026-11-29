@@ -1,4 +1,5 @@
 import { addDays, monthKey, monthsInclusive, startOfMonth, startOfYear, addMonths, type IsoDate } from './dates.ts';
+import { occurrencesBetween, type RecurringRule } from './recurring.ts';
 import type { OdoReading } from './odo.ts';
 
 export const EXPENSE_CATEGORIES = [
@@ -132,6 +133,17 @@ export function summarizeCosts(
  * （月平均に直して伸ばすと、払った月が入っているかどうかで大きくずれるため）
  */
 const ANNUAL_CATEGORIES: ReadonlySet<ExpenseCategory> = new Set(['insurance', 'car_tax']);
+/** たまにしか無い大きな支出。1回分を12か月分に伸ばすと見込みが大きく外れるため、見込みに入れない */
+const IRREGULAR_CATEGORIES: ReadonlySet<ExpenseCategory> = new Set(['repair']);
+
+/** 決まった支出（毎月・毎年）。金額の無いもの（自動車税の自動計算）は、記録の実績で見込む */
+export interface RecurringForecastInput {
+  rule: RecurringRule;
+  category: ExpenseCategory;
+  amountYen: number | null;
+  /** この決まった支出から記録した支出の ID（実績と二重に数えないため） */
+  recordedExpenseIds: ReadonlySet<string>;
+}
 
 export interface CostForecast {
   /** 今後12か月の見込み（推計。登録済みの記録から出す） */
@@ -139,6 +151,10 @@ export interface CostForecast {
   byCategory: { category: ExpenseCategory; totalYen: number }[];
   /** 見込みに使った記録の月数（1〜12）。12未満なら、その月数の平均から12か月分に伸ばした */
   basisMonths: number;
+  /** 決まった支出の登録から見込んだ分（実績から見込んだ分とは別に数え、二重には数えない） */
+  recurringYen: number;
+  /** 見込みに入れなかった修理の、直近12か月の合計 */
+  excludedRepairYen: number;
   /**
    * 車検：included = 今後12か月に満了があり、前回の車検の金額を入れた／
    * due_amount_unknown = 満了はあるが前回の金額の記録が無く、入れていない／not_due = 今後12か月に満了が無い
@@ -148,30 +164,56 @@ export interface CostForecast {
 
 /**
  * 今後12か月の維持費の見込み（【要確認】計算のしかたは仮）。
- * - 直近12か月（記録が1年に満たなければ最初の記録の月から）の登録済みの支出を、項目ごとに12か月分に直す
+ * - 決まった支出（金額のあるもの）は、登録の金額×今後12か月の回数で見込む。そこから記録した支出は実績に数えない
+ * - それ以外は、直近12か月（記録が1年に満たなければ最初の記録の月から）の登録済みの支出を、項目ごとに12か月分に直す
  * - 自動車保険・自動車税は、直近1年の支払いをそのまま見込む
+ * - 修理はたまにしか無いので見込みに入れない（excludedRepairYen に直近12か月の合計を返す）
  * - 車検は2年ごとなので、今後12か月に満了があるときだけ、前回の車検の金額を見込む
- * 記録が1件も無ければ null
+ * 記録も決まった支出も無ければ null
  */
-export function forecastNext12Months(expenses: ExpenseLike[], today: IsoDate, shakenDueOn: IsoDate | null): CostForecast | null {
+export function forecastNext12Months(
+  expenses: (ExpenseLike & { id?: string })[],
+  today: IsoDate,
+  shakenDueOn: IsoDate | null,
+  recurring: RecurringForecastInput[] = [],
+): CostForecast | null {
   const past = expenses.filter((e) => e.date <= today);
-  if (past.length === 0) return null;
+  const horizon = addMonths(today, 12);
+  // 金額のある決まった支出は、登録の金額と回数で見込み、そこから記録した支出は実績から外す
+  const priced = recurring.filter((r) => r.amountYen != null);
+  const fromRecurring = new Set(priced.flatMap((r) => [...r.recordedExpenseIds]));
+  const recurringSums = new Map<ExpenseCategory, number>();
+  for (const r of priced) {
+    const count = occurrencesBetween(r.rule, addDays(today, 1), horizon).length;
+    if (count > 0) recurringSums.set(r.category, (recurringSums.get(r.category) ?? 0) + count * r.amountYen!);
+  }
+  if (past.length === 0 && recurringSums.size === 0) return null;
   const windowFrom = addDays(addMonths(today, -12), 1);
-  const first = past.reduce((min, e) => (e.date < min ? e.date : min), past[0].date);
+  const first = past.length > 0 ? past.reduce((min, e) => (e.date < min ? e.date : min), past[0].date) : today;
   const basisMonths = Math.min(12, Math.max(1, monthsInclusive(first > windowFrom ? first : windowFrom, today)));
 
   const sums = new Map<ExpenseCategory, number>();
+  let excludedRepairYen = 0;
   for (const e of past) {
-    if (e.date < windowFrom || e.category === 'shaken') continue;
+    if (e.date < windowFrom || e.category === 'shaken' || (e.id && fromRecurring.has(e.id))) continue;
+    if (IRREGULAR_CATEGORIES.has(e.category)) {
+      excludedRepairYen += e.amountYen;
+      continue;
+    }
     sums.set(e.category, (sums.get(e.category) ?? 0) + e.amountYen);
   }
-  const byCategory: CostForecast['byCategory'] = [];
+  const totals = new Map<ExpenseCategory, number>();
   for (const [category, sum] of sums) {
-    byCategory.push({ category, totalYen: ANNUAL_CATEGORIES.has(category) ? sum : Math.round((sum * 12) / basisMonths) });
+    totals.set(category, ANNUAL_CATEGORIES.has(category) ? sum : Math.round((sum * 12) / basisMonths));
   }
+  for (const [category, sum] of recurringSums) totals.set(category, (totals.get(category) ?? 0) + sum);
+  const byCategory: CostForecast['byCategory'] = [...totals].map(([category, totalYen]) => ({ category, totalYen }));
 
   let shaken: CostForecast['shaken'] = 'not_due';
-  if (shakenDueOn && shakenDueOn > today && shakenDueOn <= addMonths(today, 12)) {
+  if (recurringSums.has('shaken')) {
+    // 車検を決まった支出に登録していれば、その金額を使う（上で入れてある）
+    shaken = 'included';
+  } else if (shakenDueOn && shakenDueOn > today && shakenDueOn <= horizon) {
     const last = past.filter((e) => e.category === 'shaken').sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     if (last) {
       byCategory.push({ category: 'shaken', totalYen: last.amountYen });
@@ -181,7 +223,14 @@ export function forecastNext12Months(expenses: ExpenseLike[], today: IsoDate, sh
     }
   }
   byCategory.sort((a, b) => b.totalYen - a.totalYen);
-  return { totalYen: byCategory.reduce((s, c) => s + c.totalYen, 0), byCategory, basisMonths, shaken };
+  return {
+    totalYen: byCategory.reduce((s, c) => s + c.totalYen, 0),
+    byCategory,
+    basisMonths,
+    recurringYen: [...recurringSums.values()].reduce((s, v) => s + v, 0),
+    excludedRepairYen,
+    shaken,
+  };
 }
 
 export interface OwnershipCost {

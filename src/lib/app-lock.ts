@@ -9,11 +9,28 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { AppError } from './error-codes';
 import { STORAGE_KEYS } from './storage-keys';
+import { supabase } from './supabase';
 
 /** 【要確認】アプリを離れてからこの時間を過ぎて戻ったら、もう一度ロックする */
 export const RELOCK_AFTER_MS = 60_000;
 
 const QUERY_KEY = ['appLockEnabled'];
+
+/**
+ * ログインの画面からサインインしている最中か。supabase は起動時のログインの復元でも SIGNED_IN を出すため、
+ * 「ログインの画面で本人がサインインした」ことは、サインインの処理をこれで包んで知らせる
+ */
+let freshSignInExpected = false;
+
+/** ログインの画面でのサインイン。成功したら、本人確認が済んだとみなしてロックしない */
+export async function withFreshSignIn<T>(fn: () => Promise<T>): Promise<T> {
+  freshSignInExpected = true;
+  try {
+    return await fn();
+  } finally {
+    freshSignInExpected = false;
+  }
+}
 
 export function useAppLockEnabled() {
   return useQuery({
@@ -69,6 +86,16 @@ export function useAppLockGate(active: boolean) {
     if (wasEnabled.current === false && enabled.data === true) setLocked(false);
     if (enabled.data !== undefined) wasEnabled.current = enabled.data;
   }, [enabled.data]);
+
+  // ログインの画面でサインインした直後は、本人確認が済んでいるのでロックしない。
+  // セッションが変わるのと同じ通知の中で解除するので、ロックの画面は一瞬も出ない
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' && freshSignInExpected) setLocked(false);
+      if (event === 'SIGNED_OUT') setLocked(true);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {

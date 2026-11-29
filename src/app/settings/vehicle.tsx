@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 import type { Drivetrain, IntervalSource, Transmission } from '@domain/consumables.ts';
 import { DEFAULT_FILTER_INTERVAL, OIL_INTERVAL_KM_CHOICES, OIL_INTERVAL_MONTH_CHOICES } from '@domain/service.ts';
 import {
@@ -17,6 +18,10 @@ import { DISTANCE_UNIT_OPTIONS } from '../../components/VehicleForm';
 import { updateVehicle, useInvalidate, useVehicleBundle, vehicleUnit, type VehicleRow } from '../../lib/data';
 import { km, number, parseDecimal, parseInteger } from '../../lib/format';
 import { alertError } from '../../lib/alerts';
+import { withCode } from '../../lib/error-codes';
+import { pickPhotos } from '../../lib/photo';
+import { parseTirePressureLabel } from '../../lib/tire-label';
+import { recognizeTextOnDevice } from '../../../modules/ijilog-ocr';
 
 const USE_PURPOSE_OPTIONS = USE_PURPOSES.map((v) => ({ value: v, label: USE_PURPOSE_LABELS[v] }));
 const ACQUISITION_OPTIONS = ACQUISITION_TYPES.map((v) => ({ value: v, label: ACQUISITION_TYPE_LABELS[v] }));
@@ -76,6 +81,30 @@ function VehicleSettingsForm({ vehicle }: { vehicle: VehicleRow }) {
   const [soldOn, setSoldOn] = useState<string | null>(vehicle.sold_on ?? null);
   const [salePrice, setSalePrice] = useState(vehicle.sale_price_yen != null ? String(vehicle.sale_price_yen) : '');
   const [busy, setBusy] = useState(false);
+  const [readingLabel, setReadingLabel] = useState(false);
+
+  /** 指定空気圧のラベルを撮り、端末の中だけで文字を読む（写真はサーバーに送らず、保存もしない） */
+  const readLabel = async () => {
+    const [photo] = await pickPhotos('camera', { maxSide: 2000 });
+    if (!photo) return;
+    setReadingLabel(true);
+    try {
+      const lines = await recognizeTextOnDevice(photo.uri);
+      const label = lines ? parseTirePressureLabel(lines) : null;
+      if (!label) {
+        Alert.alert(
+          '読み取れませんでした',
+          withCode('明るいところで、ラベル全体がまっすぐ写るように撮り直してください。読めないときは数字を入れてください。', 'IJ-OCR-001'),
+        );
+        return;
+      }
+      setPressureFront(String(label.frontKpa));
+      setPressureRear(String(label.rearKpa));
+      Alert.alert('読み取りました', `前輪 ${label.frontKpa}kPa・後輪 ${label.rearKpa}kPa を入れました。ラベルと同じか確かめてから保存してください。`);
+    } finally {
+      setReadingLabel(false);
+    }
+  };
 
   const inKm = (text: string) => {
     const n = parseInteger(text);
@@ -224,6 +253,7 @@ function VehicleSettingsForm({ vehicle }: { vehicle: VehicleRow }) {
         <AppText variant="label">駆動方式（任意）</AppText>
         <ChoiceChips options={DRIVETRAIN_OPTIONS} value={drivetrain} onChange={(v) => setDrivetrain(toggle(drivetrain, v))} />
         <AppText variant="caption">消耗品の一覧に、クルマに合う品目（ATフルード・ミッションオイル・デフオイルなど）を出すのに使います。</AppText>
+        <Button title="ラベルを撮って読み取る" variant="secondary" icon="camera-outline" loading={readingLabel} onPress={readLabel} />
         <Field label="指定空気圧・前輪（任意）" value={pressureFront} onChangeText={setPressureFront} keyboardType="number-pad" suffix="kPa" />
         <Field label="指定空気圧・後輪（任意）" value={pressureRear} onChangeText={setPressureRear} keyboardType="number-pad" suffix="kPa" hint="運転席のドアの開口部のラベルの値です。点検で測った値は「消耗品・空気圧」に分けて記録します。" />
       </Card>

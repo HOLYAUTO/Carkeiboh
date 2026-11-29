@@ -43,12 +43,13 @@ export const CONSUMABLE_LABELS: Record<ConsumableItem, string> = {
 /**
  * 【要確認】既定の周期。品目の一般的な目安として仮に置いた値で、車種ごとのメーカー指定ではない。
  * 利用者が「メーカー指定」または「ご自身の設定」で直せる（consumable_settings）。
+ * 2026-11-29 に自動車メディアの一般的な目安と照らし、エアコンフィルターを 1年または1万km に直した（社内資料/要確認一覧.md 92）。
  */
 export const DEFAULT_CONSUMABLE_INTERVALS: Record<ConsumableItem, ServiceInterval> = {
   tire_pressure: { km: null, months: 1 },
   wiper: { km: null, months: 12 },
   air_filter: { km: 30000, months: 24 },
-  ac_filter: { km: 15000, months: 12 },
+  ac_filter: { km: 10000, months: 12 },
   fuel_filter: { km: 40000, months: null },
   battery: { km: null, months: 36 },
   coolant: { km: null, months: 48 },
@@ -56,6 +57,15 @@ export const DEFAULT_CONSUMABLE_INTERVALS: Record<ConsumableItem, ServiceInterva
   atf: { km: 40000, months: null },
   mt_oil: { km: 40000, months: null },
   diff_oil: { km: 40000, months: null },
+};
+
+/** 品目ごとの注意書き（周期の画面に出す） */
+export const CONSUMABLE_NOTES: Partial<Record<ConsumableItem, string>> = {
+  tire_pressure: '空気圧は少しずつ自然に下がります。タイヤが冷えているときに、指定空気圧と比べてください。',
+  fuel_filter: '多くのガソリン車は燃料フィルターの定期交換が要りません（燃料タンクの中にあるため）。交換が要るかは取扱説明書・メンテナンスノートで確かめてください。ディーゼル車は定期交換が要ることが多いです。',
+  coolant: '長寿命の冷却水（スーパーLLC など）を使う車種は、交換の周期がもっと長いことがあります。メーカー指定の周期を入れてください。',
+  battery: '使い方（短い距離が多い、アイドリングストップ車など）で寿命が変わります。',
+  atf: '車種によっては交換を勧めていないものもあります。交換するかは整備工場に相談してください。',
 };
 
 /**
@@ -168,14 +178,16 @@ export function consumableStates(input: ConsumableInput): ConsumableState[] {
     let forecast: ServiceForecast | null = null;
     if (baseline) {
       const before = readings.filter((r) => r.date <= baseline.date);
+      const estimated = baseline.odoKm == null;
       const odoKm = baseline.odoKm ?? estimateOdoOn(before.length > 0 ? before : readings, pace, baseline.date) ?? 0;
       forecast = forecastService({
         baseline: { date: baseline.date, odoKm },
-        // 走行距離の分からない起点では、距離の周期は数えない（推定の起点からの距離は当てにならないため）
-        interval: baseline.odoKm == null && before.length === 0 ? { km: null, months: interval.months ?? null } : interval,
+        // 走行距離の分からない起点で、その日より前の記録も無いときは、距離の周期は数えない（起点の距離が当てにならないため）
+        interval: estimated && before.length === 0 ? { km: null, months: interval.months ?? null } : interval,
         readings,
         annualKmEstimate,
         today,
+        baselineEstimated: estimated,
       });
       if (forecast.dueDate == null && forecast.dueOdoKm == null) forecast = null;
     }

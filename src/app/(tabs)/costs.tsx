@@ -9,7 +9,8 @@ import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { MonthlyBarChart } from '../../components/BarChart';
 import { SponsorSlot } from '../../components/SponsorSlot';
 import { AppText, Button, Card, Divider, ErrorView, IconButton, Num, Screen, ScreenHeader, Segmented, Skeleton } from '../../components/ui';
-import { fuelFills, useVehicleBundle, vehicleUnit } from '../../lib/data';
+import { fuelFills, useRecurringExpenses, useVehicleBundle, vehicleUnit } from '../../lib/data';
+import { ruleOf } from '../../lib/recurring';
 import { fullDate, km, yen } from '../../lib/format';
 import { spacing, useColors } from '../../theme';
 
@@ -22,6 +23,7 @@ const PERIODS: { value: CostPeriod; label: string }[] = [
 export default function Costs() {
   const colors = useColors();
   const { bundle } = useVehicleBundle();
+  const recurring = useRecurringExpenses(bundle.data?.vehicle);
   const [period, setPeriod] = useState<CostPeriod>('month');
   const summary = useMemo(() => {
     if (!bundle.data) return null;
@@ -45,13 +47,20 @@ export default function Costs() {
   const outlook = useMemo(() => {
     if (!bundle.data) return null;
     const { expenses, deadlines, vehicle, today } = bundle.data;
-    const all = expenses.map((e) => ({ date: e.spent_on, amountYen: e.amount_yen, category: e.category }));
+    const all = expenses.map((e) => ({ id: e.id, date: e.spent_on, amountYen: e.amount_yen, category: e.category }));
     const shaken = deadlines.find((d) => d.kind === 'shaken' && d.status === 'active')?.due_on ?? null;
+    // 決まった支出は読み込めたときだけ使う（読み込めなくても、実績だけで見込みを出す）
+    const rules = (recurring.data?.rules ?? []).map((r) => ({
+      rule: ruleOf(r),
+      category: r.category,
+      amountYen: r.amount_yen,
+      recordedExpenseIds: recurring.data?.recordedExpenses.get(r.id) ?? new Set<string>(),
+    }));
     return {
-      forecast: forecastNext12Months(all, today, shaken),
+      forecast: forecastNext12Months(all, today, shaken, rules),
       ownership: ownershipCost(vehicle.purchase_price_yen ?? null, vehicle.sale_price_yen ?? null, all),
     };
-  }, [bundle.data]);
+  }, [bundle.data, recurring.data]);
 
   const header = <ScreenHeader tag="COST" title="維持費" right={<IconButton icon="settings-outline" label="設定" onPress={() => router.push('/settings')} />} />;
   if (bundle.isPending) {
@@ -98,6 +107,8 @@ export default function Costs() {
           <Num size={28}>{yen(outlook.forecast.totalYen)}</Num>
           <AppText variant="caption">
             {`推計です。直近${outlook.forecast.basisMonths}か月の登録済みの支出から、12か月分に直しました（保険・自動車税は直近1年の支払いをそのまま見込みます）。`}
+            {outlook.forecast.recurringYen > 0 ? `「決まった支出」に登録した分（${yen(outlook.forecast.recurringYen)}）は、登録の金額と回数で入れています。` : ''}
+            {outlook.forecast.excludedRepairYen > 0 ? `修理（直近12か月で${yen(outlook.forecast.excludedRepairYen)}）は、たまにしか無いため入れていません。` : ''}
             {outlook.forecast.shaken === 'included' ? '車検の満了が12か月以内にあるため、前回の車検の金額を入れています。' : ''}
             {outlook.forecast.shaken === 'due_amount_unknown' ? '車検の満了が12か月以内にありますが、前回の車検の金額の記録が無いため入れていません。' : ''}
           </AppText>
