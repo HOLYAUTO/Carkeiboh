@@ -83,7 +83,13 @@
       "expo-image",
       "./modules/ijilog-ocr/app.plugin.js",
       "expo-iap",
-      "expo-quick-actions"
+      "expo-quick-actions",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "アプリのロックを解除するために Face ID を使います。"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

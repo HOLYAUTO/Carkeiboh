@@ -6,7 +6,7 @@ import type { FuelPriceBasis, FuelType } from '@domain/fuel.ts';
 import { deleteRow, saveRow, unwrap } from '../db';
 import { STORAGE_KEYS } from '../storage-keys';
 import { supabase } from '../supabase';
-import type { WearKind } from './rows';
+import type { WearKind, WorkKind } from './rows';
 
 /** 支払い方法と税の区分（確定申告のまとめに使う） */
 export interface PaymentDetails {
@@ -96,6 +96,8 @@ export interface ExpenseInput {
   amountYen: number;
   odoKm: number | null;
   note: string | null;
+  /** 整備・修理のときだけ。点検か交換か、交換した部品・作業 */
+  work?: { kind: WorkKind | null; parts: string | null } | null;
   /** 給油のときだけ。給油以外は null を入れる */
   fuel: FuelDetails | null;
   payment: PaymentDetails;
@@ -122,6 +124,8 @@ export async function saveExpense(input: ExpenseInput): Promise<{ id: string }> 
       on_account: input.payment.onAccount,
       entered_amount_yen: input.payment.onAccount && input.category !== 'fuel' ? input.payment.enteredAmountYen : null,
       exempt_yen: input.payment.exemptYen,
+      work_kind: input.work?.kind ?? null,
+      parts: input.work?.parts ?? null,
     },
     input.id,
   );

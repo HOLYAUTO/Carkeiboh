@@ -446,6 +446,16 @@ describe.skipIf(!pool)('RLS', () => {
       await c.query(`select public.register_deadline($1, 'compulsory_insurance', '2028-04-01')`, [aliceVehicle]);
       await expectFail(c, () => c.query(`select public.register_deadline($1, 'warranty', '2028-04-01')`, [aliceVehicle]), /check constraint/);
       await c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen) values ($1, '2026-11-02', 'repair', 33000)`, [aliceVehicle]);
+      await c.query(
+        `insert into public.expenses (vehicle_id, spent_on, category, amount_yen, work_kind, parts) values ($1, '2026-11-03', 'maintenance', 4400, 'replacement', 'ワイパーゴム')`,
+        [aliceVehicle],
+      );
+      // 点検か交換か・交換した部品は、整備・修理の記録にだけ付けられる
+      await expectFail(
+        c,
+        () => c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen, work_kind) values ($1, '2026-11-03', 'fuel', 4400, 'inspection')`, [aliceVehicle]),
+        /expenses_work_details_category/,
+      );
     });
   });
 
@@ -1083,12 +1093,14 @@ describe.skipIf(!pool)('RLS', () => {
       [v.rows[0].id, carol, o.rows[0].id],
     );
     await asAdmin(`insert into public.wear_checks (vehicle_id, user_id, kind, performed_on) values ($1, $2, 'tire', '2026-10-01')`, [v.rows[0].id, carol]);
+    await asAdmin(`insert into public.consumable_records (vehicle_id, user_id, item, performed_on) values ($1, $2, 'wiper', '2026-10-01')`, [v.rows[0].id, carol]);
+    await asAdmin(`insert into public.consumable_settings (vehicle_id, user_id, item, interval_months) values ($1, $2, 'wiper', 12)`, [v.rows[0].id, carol]);
     await asAdmin(
       `insert into public.input_sessions (user_id, vehicle_id, kind, mode, method, outcome, opened_at, finished_at) values ($1, $2, 'tire', 'new', 'manual', 'abandoned', now(), now())`,
       [carol, v.rows[0].id],
     );
     await asAdmin(`delete from auth.users where id = $1`, [carol]);
-    for (const t of ['profiles', 'vehicles', 'oil_changes', 'expenses', 'wear_checks', 'input_sessions']) {
+    for (const t of ['profiles', 'vehicles', 'oil_changes', 'expenses', 'wear_checks', 'consumable_records', 'consumable_settings', 'input_sessions']) {
       const col = t === 'profiles' ? 'id' : 'user_id';
       const r = await asAdmin(`select count(*)::int as n from public.${t} where ${col} = $1`, [carol]);
       expect(r.rows[0].n, t).toBe(0);

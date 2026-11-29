@@ -6,9 +6,11 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LockOverlay } from '../components/LockOverlay';
 import { ErrorView, Loading } from '../components/ui';
+import { useAppLockGate } from '../lib/app-lock';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { useBillingListener } from '../lib/billing';
 import { usePlan, useVehicle } from '../lib/data';
@@ -71,6 +73,8 @@ function RootNavigator() {
   const checkingVehicle = signedIn && (vehicle.isPending || (hasVehicle && plan.isPending));
   // 複数台プランの期限が切れて上限を超えているときは、残すクルマを選ぶまでほかの画面に進めない
   const mustChooseVehicle = signedIn && hasVehicle && plan.data?.mustChooseVehicle === true;
+  // 端末の顔・指紋の認証でアプリをロックする（設定で入れた端末だけ）。ロック中も画面の状態は残し、上から覆う
+  const lock = useAppLockGate(signedIn);
   useBillingListener();
   useQuickActions();
 
@@ -83,13 +87,14 @@ function RootNavigator() {
     if (!signedIn) queryClient.clear();
   }, [signedIn]);
 
-  if (loading || checkingVehicle) return <Loading />;
+  if (loading || checkingVehicle || lock.checking) return <Loading />;
   // 通信エラーを「車両なし」と取り違えて初回設定に進ませない
   if (signedIn && vehicle.isError) {
     return <ErrorView message="読み込めませんでした。通信状態を確認してください。" error={vehicle.error} code="IJ-NET-001" onRetry={() => vehicle.refetch()} />;
   }
 
   return (
+    <View style={{ flex: 1 }}>
     <Stack
       screenOptions={({ navigation }) => ({
         headerTintColor: colors.accentText,
@@ -142,13 +147,17 @@ function RootNavigator() {
         <Stack.Screen name="records/receipts" options={{ title: 'レシートをまとめて取り込む' }} />
         <Stack.Screen name="settings/index" options={{ title: '設定' }} />
         <Stack.Screen name="settings/vehicle" options={{ title: '車両情報と周期' }} />
-        <Stack.Screen name="settings/deadlines" options={{ title: '車検・点検・保険' }} />
+        <Stack.Screen name="settings/deadlines" options={{ title: '車検・点検・保険の期限' }} />
         <Stack.Screen name="settings/odometer" options={{ title: '走行距離とメーター交換' }} />
         <Stack.Screen name="settings/appearance" options={{ title: '画面の色' }} />
         <Stack.Screen name="settings/tax-report" options={{ title: '確定申告用のまとめ' }} />
         <Stack.Screen name="settings/certificate" options={{ title: '車検証' }} />
         <Stack.Screen name="fuel-detect" options={{ title: '給油の記録のしかた' }} />
         <Stack.Screen name="settings/recurring" options={{ title: '決まった支出' }} />
+        <Stack.Screen name="consumables/index" options={{ title: '消耗品・空気圧' }} />
+        <Stack.Screen name="consumables/[item]" options={{ title: '消耗品' }} />
+        <Stack.Screen name="settings/symptoms" options={{ title: '気になる症状' }} />
+        <Stack.Screen name="settings/security" options={{ title: 'アプリのロック' }} />
         <Stack.Screen name="announcements/index" options={{ title: 'お知らせ' }} />
         <Stack.Screen name="announcements/[id]" options={{ title: 'お知らせ' }} />
         <Stack.Screen name="admin/announcements/index" options={{ title: 'お知らせの管理' }} />
@@ -169,5 +178,7 @@ function RootNavigator() {
         <Stack.Screen name="plan" options={{ title: '複数台プラン' }} />
       </Stack.Protected>
     </Stack>
+    {lock.locked && <LockOverlay onUnlock={lock.unlock} />}
+    </View>
   );
 }

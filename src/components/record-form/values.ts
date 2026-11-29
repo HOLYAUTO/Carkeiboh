@@ -6,7 +6,7 @@ import { dailyPace, estimatedMeterReading } from '@domain/pace.ts';
 import { fromKm, type DistanceUnit } from '@domain/units.ts';
 import { taxPrefecture, type VehicleCertificate } from '@domain/vehicle-certificate.ts';
 import { toMeterReplacements, vehicleTaxSpec } from '@shared/db-mapping.ts';
-import type { VehicleBundle, VehicleRow } from '../../lib/data';
+import type { VehicleBundle, VehicleRow, WorkKind } from '../../lib/data';
 import { parseDecimal } from '../../lib/format';
 import { isWearKind, type EditTarget, type RecordKind } from '../../lib/record-kinds';
 
@@ -28,6 +28,9 @@ export interface FormValues {
   replaced: boolean;
   remaining: string;
   filterChanged: boolean;
+  /** 整備・修理：点検か交換か（未選択は ''）と、交換した部品・作業 */
+  workKind: WorkKind | '';
+  parts: string;
 }
 
 /** かけ（後払い）で払える項目か */
@@ -72,6 +75,8 @@ export function initialValues(bundle: VehicleBundle, kind: RecordKind, unit: Dis
     replaced: target?.type === 'wear' ? target.row.replaced : false,
     remaining: target?.type === 'wear' && target.row.remaining_mm != null ? String(Number(target.row.remaining_mm)) : '',
     filterChanged: target?.type === 'oil' ? target.row.filter_changed : false,
+    workKind: expenseRow?.work_kind ?? '',
+    parts: expenseRow?.parts ?? '',
   };
 }
 

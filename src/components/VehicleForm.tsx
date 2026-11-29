@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 import { DEFAULT_FILTER_INTERVAL, DEFAULT_OIL_INTERVAL } from '@domain/service.ts';
 import { distanceUnitLabel, toKm, type DistanceUnit } from '@domain/units.ts';
+import { USE_PURPOSE_LABELS, USE_PURPOSES, type UsePurpose } from '@shared/db-mapping.ts';
 import { createVehicle } from '../lib/data';
 import { km, number, parseInteger } from '../lib/format';
 import { AppText, Button, Card, ChoiceChips, DateField, Field, Segmented } from './ui';
@@ -31,6 +32,7 @@ export function VehicleForm({ submitTitle, onCreated }: { submitTitle: string; o
   const [annual, setAnnual] = useState<number | null>(ANNUAL_PRESETS.km.initial);
   const [shaken, setShaken] = useState<string | null>(null);
   const [insurance, setInsurance] = useState<string | null>(null);
+  const [usePurpose, setUsePurpose] = useState<UsePurpose | null>(null);
   const [busy, setBusy] = useState(false);
 
   const odoInput = parseInteger(odo);
@@ -53,6 +55,7 @@ export function VehicleForm({ submitTitle, onCreated }: { submitTitle: string; o
         annualKmEstimate: toKm(annual!, unit),
         shakenDueOn: shaken,
         insuranceDueOn: insurance,
+        usePurpose,
         oilIntervalKm: DEFAULT_OIL_INTERVAL.km!,
         oilIntervalMonths: DEFAULT_OIL_INTERVAL.months!,
         filterIntervalKm: DEFAULT_FILTER_INTERVAL.km!,
@@ -108,6 +111,13 @@ export function VehicleForm({ submitTitle, onCreated }: { submitTitle: string; o
       <Card>
         <DateField label="車検満了日（任意）" value={shaken} onChange={setShaken} optional />
         <DateField label="自動車保険の満期日（任意）" value={insurance} onChange={setInsurance} optional />
+        <AppText variant="label">使い方（任意）</AppText>
+        <ChoiceChips
+          options={USE_PURPOSES.map((v) => ({ value: v, label: USE_PURPOSE_LABELS[v] }))}
+          value={usePurpose}
+          onChange={(v) => setUsePurpose(usePurpose === v ? null : v)}
+        />
+        <AppText variant="caption">車検証や契約の形・変速機などは、あとから「車両情報と周期」「車検証」で入れられます。</AppText>
       </Card>
       <Button title={submitTitle} disabled={!valid} loading={busy} onPress={submit} />
     </>

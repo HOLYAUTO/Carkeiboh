@@ -2,6 +2,8 @@
 export const STORAGE_KEYS = {
   theme: 'ijilog.theme',
   selectedVehicleId: 'ijilog.selectedVehicleId',
+  /** アプリのロック（'on' / 'off'） */
+  appLock: 'ijilog.appLock',
   /** 給油を記録した時刻。立ち寄りのあいだに記録していたら通知しない */
   lastFuelSavedAt: 'ijilog.lastFuelSavedAt',
   fuelDetectMode: 'ijilog.fuelDetectMode',

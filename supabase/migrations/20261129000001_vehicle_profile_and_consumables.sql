@@ -3,7 +3,8 @@
 -- 1) vehicles：使用用途・取得/契約形態・減価償却・変速機・駆動方式・指定空気圧・オイルの規格/粘度/量・
 --    周期の出どころ（メーカー指定かご自身の設定か）・購入と売却の金額。すべて任意
 -- 2) deadlines：自賠責保険の満期（compulsory_insurance）を追加
--- 3) expenses：「修理」（repair）を「整備・点検」と分けて記録できるようにする
+-- 3) expenses：「修理」（repair）を「整備・点検」と分けて記録できるようにする。整備・修理の記録に、
+--    点検か交換か（work_kind）と、交換した部品・作業（parts）を持つ
 -- 4) consumable_records / consumable_settings：ワイパー・エアクリーナー・エアコンフィルター・燃料フィルター・
 --    空気圧点検などの消耗品の交換・点検の記録と、品目ごとの周期・通知・予約
 -- 5) odometer_points：消耗品の記録の走行距離もペースの計算に使う
@@ -56,6 +57,13 @@ alter table public.expenses add constraint expenses_category_check check (catego
   'oil_change', 'fuel', 'maintenance', 'repair', 'shaken', 'insurance',
   'car_tax', 'parking_toll', 'loan_lease', 'other'
 ));
+alter table public.expenses
+  -- inspection = 点検だけ、replacement = 部品を交換した、both = 点検と交換。整備・修理の記録だけで使う
+  add column work_kind text check (work_kind is null or work_kind in ('inspection', 'replacement', 'both')),
+  add column parts text check (parts is null or char_length(parts) <= 200),
+  add constraint expenses_work_details_category check (
+    (work_kind is null and parts is null) or category in ('maintenance', 'repair')
+  );
 
 -- ---------------------------------------------------------------------------
 -- 4) 消耗品

@@ -4,9 +4,25 @@ import type { ExpenseCategory } from '@domain/costs.ts';
 import type { IsoDate } from '@domain/dates.ts';
 import type { FuelFill, FuelPriceBasis, FuelType } from '@domain/fuel.ts';
 import type { VehicleState } from '@domain/vehicle.ts';
-import type { DeadlineRow, MeterReplacementRow, OdometerPointRow, OilChangeRow, VehicleRow } from '@shared/db-mapping.ts';
+import type {
+  ConsumableRecordRow,
+  ConsumableSettingRow,
+  DeadlineRow,
+  MeterReplacementRow,
+  OdometerPointRow,
+  OilChangeRow,
+  VehicleRow,
+} from '@shared/db-mapping.ts';
 
-export type { VehicleRow, OilChangeRow, DeadlineRow, MeterReplacementRow, OdometerPointRow };
+export type { VehicleRow, OilChangeRow, DeadlineRow, MeterReplacementRow, OdometerPointRow, ConsumableRecordRow, ConsumableSettingRow };
+
+export type WorkKind = 'inspection' | 'replacement' | 'both';
+
+export const WORK_KIND_LABELS: Record<WorkKind, string> = {
+  inspection: '点検だけ',
+  replacement: '交換した',
+  both: '点検と交換',
+};
 
 export interface ExpenseRow {
   id: string;
@@ -28,6 +44,9 @@ export interface ExpenseRow {
   entered_amount_yen: number | null;
   /** 消費税のかからない分（車検の法定費用など） */
   exempt_yen: number | null;
+  /** 整備・修理：点検だけか、交換したか。交換した部品・作業 */
+  work_kind?: WorkKind | null;
+  parts?: string | null;
   /** ledra：整備工場（Ledra）から取り込んだ金額。利用者は変えられない */
   source?: 'manual' | 'ledra';
   created_at: string;
@@ -82,6 +101,8 @@ export interface VehicleBundle {
   oilChanges: OilChangeRow[];
   expenses: ExpenseRow[];
   wearChecks: WearCheckRow[];
+  consumableRecords: ConsumableRecordRow[];
+  consumableSettings: ConsumableSettingRow[];
   readings: OdometerReadingRow[];
   points: OdometerPointRow[];
   meterReplacements: MeterReplacementRow[];
