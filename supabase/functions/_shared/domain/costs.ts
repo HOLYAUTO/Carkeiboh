@@ -1,10 +1,11 @@
-import { monthKey, monthsInclusive, startOfMonth, startOfYear, addMonths, type IsoDate } from './dates.ts';
+import { addDays, monthKey, monthsInclusive, startOfMonth, startOfYear, addMonths, type IsoDate } from './dates.ts';
 import type { OdoReading } from './odo.ts';
 
 export const EXPENSE_CATEGORIES = [
   'oil_change',
   'fuel',
   'maintenance',
+  'repair',
   'shaken',
   'insurance',
   'car_tax',
@@ -17,7 +18,8 @@ export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   oil_change: 'オイル交換',
   fuel: '給油',
-  maintenance: '整備・修理',
+  maintenance: '整備・点検',
+  repair: '修理',
   shaken: '車検',
   insurance: '自動車保険',
   car_tax: '自動車税',
@@ -123,4 +125,77 @@ export function summarizeCosts(
     byMonth,
     byCategory,
   };
+}
+
+/**
+ * 年に1回払うことが多い項目。記録が1年分そろっていなくても、直近1年の支払いをそのまま来年も払う見込みにする
+ * （月平均に直して伸ばすと、払った月が入っているかどうかで大きくずれるため）
+ */
+const ANNUAL_CATEGORIES: ReadonlySet<ExpenseCategory> = new Set(['insurance', 'car_tax']);
+
+export interface CostForecast {
+  /** 今後12か月の見込み（推計。登録済みの記録から出す） */
+  totalYen: number;
+  byCategory: { category: ExpenseCategory; totalYen: number }[];
+  /** 見込みに使った記録の月数（1〜12）。12未満なら、その月数の平均から12か月分に伸ばした */
+  basisMonths: number;
+  /**
+   * 車検：included = 今後12か月に満了があり、前回の車検の金額を入れた／
+   * due_amount_unknown = 満了はあるが前回の金額の記録が無く、入れていない／not_due = 今後12か月に満了が無い
+   */
+  shaken: 'included' | 'due_amount_unknown' | 'not_due';
+}
+
+/**
+ * 今後12か月の維持費の見込み（【要確認】計算のしかたは仮）。
+ * - 直近12か月（記録が1年に満たなければ最初の記録の月から）の登録済みの支出を、項目ごとに12か月分に直す
+ * - 自動車保険・自動車税は、直近1年の支払いをそのまま見込む
+ * - 車検は2年ごとなので、今後12か月に満了があるときだけ、前回の車検の金額を見込む
+ * 記録が1件も無ければ null
+ */
+export function forecastNext12Months(expenses: ExpenseLike[], today: IsoDate, shakenDueOn: IsoDate | null): CostForecast | null {
+  const past = expenses.filter((e) => e.date <= today);
+  if (past.length === 0) return null;
+  const windowFrom = addDays(addMonths(today, -12), 1);
+  const first = past.reduce((min, e) => (e.date < min ? e.date : min), past[0].date);
+  const basisMonths = Math.min(12, Math.max(1, monthsInclusive(first > windowFrom ? first : windowFrom, today)));
+
+  const sums = new Map<ExpenseCategory, number>();
+  for (const e of past) {
+    if (e.date < windowFrom || e.category === 'shaken') continue;
+    sums.set(e.category, (sums.get(e.category) ?? 0) + e.amountYen);
+  }
+  const byCategory: CostForecast['byCategory'] = [];
+  for (const [category, sum] of sums) {
+    byCategory.push({ category, totalYen: ANNUAL_CATEGORIES.has(category) ? sum : Math.round((sum * 12) / basisMonths) });
+  }
+
+  let shaken: CostForecast['shaken'] = 'not_due';
+  if (shakenDueOn && shakenDueOn > today && shakenDueOn <= addMonths(today, 12)) {
+    const last = past.filter((e) => e.category === 'shaken').sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    if (last) {
+      byCategory.push({ category: 'shaken', totalYen: last.amountYen });
+      shaken = 'included';
+    } else {
+      shaken = 'due_amount_unknown';
+    }
+  }
+  byCategory.sort((a, b) => b.totalYen - a.totalYen);
+  return { totalYen: byCategory.reduce((s, c) => s + c.totalYen, 0), byCategory, basisMonths, shaken };
+}
+
+export interface OwnershipCost {
+  /** 購入額＋登録済みの維持費（すべての期間）−売却額 */
+  totalYen: number;
+  purchaseYen: number;
+  runningYen: number;
+  saleYen: number;
+}
+
+/** トータルコスト（所有してからの合計）。購入額が分からなければ null */
+export function ownershipCost(purchaseYen: number | null, saleYen: number | null, expenses: ExpenseLike[]): OwnershipCost | null {
+  if (purchaseYen == null) return null;
+  const runningYen = expenses.reduce((s, e) => s + e.amountYen, 0);
+  const sale = saleYen ?? 0;
+  return { totalYen: purchaseYen + runningYen - sale, purchaseYen, runningYen, saleYen: sale };
 }

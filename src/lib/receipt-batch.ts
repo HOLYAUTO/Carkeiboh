@@ -15,7 +15,7 @@ export type BatchStatus =
   | 'unreadable';
 
 /** まとめて登録できる項目（オイル交換は走行距離が要るので開いて入力する） */
-const BATCH_CATEGORIES: readonly string[] = ['fuel', 'maintenance', 'shaken', 'insurance', 'car_tax', 'parking_toll', 'loan_lease', 'other'];
+const BATCH_CATEGORIES: readonly string[] = ['fuel', 'maintenance', 'repair', 'shaken', 'insurance', 'car_tax', 'parking_toll', 'loan_lease', 'other'];
 
 export function batchStatus(draft: RecordDraft | null): BatchStatus {
   if (!draft || Object.keys(draft).length === 0) return 'unreadable';

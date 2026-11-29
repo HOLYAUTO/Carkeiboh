@@ -237,3 +237,54 @@ export function formatKmPerLiter(kmPerLiter: number): string {
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+export interface FuelEconomyTrend {
+  /** 直近の区間の燃費と、その前の区間（最大5区間）の平均 */
+  latestKmPerLiter: number;
+  previousAverageKmPerLiter: number;
+  /** 直近の区間が前の平均より何%よいか（悪ければ負） */
+  changePercent: number;
+  trend: 'worse' | 'better' | 'stable';
+  /** 燃費をよくするための確認項目（診断ではない） */
+  tips: string[];
+}
+
+/** これ以上悪くなったら「悪化」として確認項目を出す（【要確認】仮の値） */
+export const FUEL_WORSE_THRESHOLD = 0.1;
+const TREND_WINDOW = 5;
+
+const TIPS_WORSE = [
+  'タイヤの空気圧が指定空気圧より低くなっていないか確かめる',
+  '急発進・急加速を控え、なるべく一定の速度で走る',
+  '使わない荷物を降ろす',
+  'オイル交換・エアクリーナーの交換の時期が過ぎていないか確かめる',
+  '短い距離の運転やエアコンの使用が増えていないか振り返る',
+  '燃費の悪化が続くときは、整備工場で点検を受ける',
+];
+const TIPS_USUAL = [
+  '月に1回はタイヤの空気圧を点検する',
+  'ふんわりアクセルで発進し、早めにアクセルを離して減速する',
+];
+
+/**
+ * 燃費の推移。満タンの区間が3つ以上あるとき、直近の区間を前の区間の平均と比べる。
+ * 燃費は季節・乗り方・渋滞でも変わるため、原因を決めつけず確認項目だけを出す
+ */
+export function fuelEconomyTrend(segments: FuelEconomySegment[]): FuelEconomyTrend | null {
+  if (segments.length < 3) return null;
+  const latest = segments[segments.length - 1];
+  const previous = segments.slice(-1 - TREND_WINDOW, -1);
+  const distance = previous.reduce((s, x) => s + x.distanceKm, 0);
+  const liters = previous.reduce((s, x) => s + x.liters, 0);
+  if (liters <= 0) return null;
+  const avg = distance / liters;
+  const change = (latest.kmPerLiter - avg) / avg;
+  const trend = change <= -FUEL_WORSE_THRESHOLD ? 'worse' : change >= FUEL_WORSE_THRESHOLD ? 'better' : 'stable';
+  return {
+    latestKmPerLiter: latest.kmPerLiter,
+    previousAverageKmPerLiter: avg,
+    changePercent: Math.round(change * 1000) / 10,
+    trend,
+    tips: trend === 'worse' ? TIPS_WORSE : TIPS_USUAL,
+  };
+}

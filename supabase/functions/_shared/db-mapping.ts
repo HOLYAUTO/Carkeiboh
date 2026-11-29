@@ -1,6 +1,16 @@
 /**
  * DB の行（snake_case）を domain の VehicleData に詰め替える。アプリとサーバーで共有する。
  */
+import {
+  isConsumableItem,
+  type ConsumableAction,
+  type ConsumableItem,
+  type ConsumableRecordLike,
+  type ConsumableSetting,
+  type Drivetrain,
+  type IntervalSource,
+  type Transmission,
+} from './domain/consumables.ts';
 import type { MeterReplacement } from './domain/odo.ts';
 import type { VehicleData } from './domain/vehicle.ts';
 import type { DeadlineKind, ReminderKind } from './domain/reminders.ts';
@@ -24,6 +34,8 @@ export interface VehicleRow {
   notify_inspection: boolean;
   notify_insurance: boolean;
   notify_car_tax: boolean;
+  /** 消耗品の通知（品目ごとのオン・オフは consumable_settings） */
+  notify_consumables?: boolean;
   /** 愛車の写真（Storage の vehicle-photos の中のパス）。未設定は null */
   photo_path: string | null;
   photo_updated_at: string | null;
@@ -43,6 +55,90 @@ export interface VehicleRow {
   seating_capacity?: number | null;
   max_load_kg?: number | null;
   gross_weight_kg?: number | null;
+  /** 使用用途・取得/契約形態・減価償却のメモ（任意） */
+  use_purpose?: UsePurpose | null;
+  acquisition_type?: AcquisitionType | null;
+  depreciation_note?: string | null;
+  /** 変速機・駆動方式（消耗品の品目の切り替えに使う） */
+  transmission?: Transmission | null;
+  drivetrain?: Drivetrain | null;
+  /** 指定空気圧（kPa） */
+  tire_pressure_front_kpa?: number | null;
+  tire_pressure_rear_kpa?: number | null;
+  /** オイルの規格・粘度・量（利用者が確かめて入れた値。Postgres の numeric は文字列で届く） */
+  oil_spec?: string | null;
+  oil_viscosity?: string | null;
+  oil_capacity_l?: string | number | null;
+  /** オイル・フィルターの周期の出どころ（maker = メーカー指定、user = ご自身の設定、null = 未確認） */
+  oil_interval_source?: IntervalSource | null;
+  filter_interval_source?: IntervalSource | null;
+  /** 購入と売却（トータルコスト） */
+  purchased_on?: string | null;
+  purchase_price_yen?: number | null;
+  sold_on?: string | null;
+  sale_price_yen?: number | null;
+}
+
+export const USE_PURPOSES = ['private', 'delivery', 'taxi', 'business', 'other'] as const;
+export type UsePurpose = (typeof USE_PURPOSES)[number];
+export const USE_PURPOSE_LABELS: Record<UsePurpose, string> = {
+  private: '自家用',
+  delivery: '個人配送・軽貨物',
+  taxi: '個人タクシー',
+  business: '業務用・営業用',
+  other: 'その他',
+};
+
+export const ACQUISITION_TYPES = ['cash', 'loan', 'residual_loan', 'lease', 'residual_lease', 'other'] as const;
+export type AcquisitionType = (typeof ACQUISITION_TYPES)[number];
+export const ACQUISITION_TYPE_LABELS: Record<AcquisitionType, string> = {
+  cash: '現金一括',
+  loan: 'ローン',
+  residual_loan: '残価設定型ローン',
+  lease: 'リース',
+  residual_lease: '残価設定型リース',
+  other: 'その他・不明',
+};
+
+export interface ConsumableRecordRow {
+  id: string;
+  vehicle_id: string;
+  item: ConsumableItem;
+  performed_on: string;
+  odo_km: number | null;
+  action: ConsumableAction;
+  measured_front_kpa: number | null;
+  measured_rear_kpa: number | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface ConsumableSettingRow {
+  vehicle_id: string;
+  item: ConsumableItem;
+  interval_km: number | null;
+  interval_months: number | null;
+  interval_source: IntervalSource;
+  notify: boolean;
+  reserved_on: string | null;
+}
+
+export function toConsumableRecords(rows: ConsumableRecordRow[]): ConsumableRecordLike[] {
+  return rows
+    .filter((r) => isConsumableItem(r.item))
+    .map((r) => ({ id: r.id, item: r.item, date: r.performed_on, odoKm: r.odo_km, action: r.action === 'checked' ? 'checked' : 'replaced' }));
+}
+
+export function toConsumableSettings(rows: ConsumableSettingRow[]): ConsumableSetting[] {
+  return rows
+    .filter((r) => isConsumableItem(r.item))
+    .map((r) => ({
+      item: r.item,
+      interval: { km: r.interval_km, months: r.interval_months },
+      source: r.interval_source === 'maker' ? 'maker' : 'user',
+      notify: r.notify,
+      reservedOn: r.reserved_on,
+    }));
 }
 
 /** 車両の行を、自動車税・重量税の計算の形にする */
@@ -78,7 +174,7 @@ export interface OdometerPointRow {
   vehicle_id: string;
   date: string;
   odo_km: number;
-  source: 'reading' | 'oil_change' | 'expense' | 'wear_check';
+  source: 'reading' | 'oil_change' | 'expense' | 'wear_check' | 'consumable';
 }
 
 export interface MeterReplacementRow {
@@ -101,6 +197,7 @@ export function reminderSettings(v: VehicleRow): Record<ReminderKind, boolean> {
   return {
     oil: v.notify_oil,
     filter: v.notify_filter,
+    consumable: v.notify_consumables ?? true,
     shaken: v.notify_shaken,
     inspection: v.notify_inspection,
     insurance: v.notify_insurance,
@@ -120,6 +217,8 @@ export function toVehicleData(
     points: OdometerPointRow[];
     meterReplacements: MeterReplacementRow[];
     deadlines: DeadlineRow[];
+    consumableRecords?: ConsumableRecordRow[];
+    consumableSettings?: ConsumableSettingRow[];
   },
 ): VehicleData {
   return {
@@ -142,6 +241,9 @@ export function toVehicleData(
     deadlines: rows.deadlines
       .filter((d) => d.status === 'active')
       .map((d) => ({ id: d.id, kind: d.kind, dueOn: d.due_on })),
+    consumableRecords: toConsumableRecords(rows.consumableRecords ?? []),
+    consumableSettings: toConsumableSettings(rows.consumableSettings ?? []),
+    consumableSpec: { transmission: v.transmission ?? null, drivetrain: v.drivetrain ?? null, powertrain: v.powertrain ?? null },
     distanceUnit: isDistanceUnit(v.distance_unit) ? v.distance_unit : 'km',
   };
 }
