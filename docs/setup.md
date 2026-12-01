@@ -245,19 +245,29 @@ select a.sponsor_name, a.title, e.action, count(*) as times, count(distinct e.us
 ## 9. アプリID の切り替え（app.carkeibo → app.ijilog、2026-10-31）
 
 「カーケイボー」に他社の商標登録があるため、アプリ名だけでなく識別子も `ijilog` に変えた。
-アプリID が変わるとストアでは別のアプリになるので、次の順で切り替える。
+アプリID が変わるとストアでは別のアプリになるので、次の順で切り替えた。
 
-1. **Expo**：expo.dev のプロジェクトの表示名（Display name）を `ijilog` にした（2026-10-31）。
+**状況（2026-12-01 時点）**：1〜3・5 は済み。iOS は TestFlight、Android は Google Play の内部テストに、
+`app.ijilog` のビルドを EAS から申請できている（2026-12-01 にビルド番号 17 を両方に申請）。
+4 と 6 は、このリポジトリや EAS からは済んだか確かめられないため、下に確かめ方を書いた。
+
+1. **Expo**：済み（2026-10-31）。expo.dev のプロジェクトの表示名（Display name）を `ijilog` にした。
    slug（`carkeibo`）は expo.dev の URL に出るだけで利用者には見えないため、変えずに残す。
    `app.json` の `slug` と `extra.eas.projectId` もそのままなので、環境変数・プッシュ通知の送り先は引き継がれる
-2. **Apple**：App Store Connect で新しいアプリ（バンドルID `app.ijilog`、名前「イジログ」）を作る。
+2. **Apple**：済み。App Store Connect に新しいアプリ（バンドルID `app.ijilog`、名前「イジログ」）を作り、
+   その「Apple ID」`6829197837` を `eas.json` の `submit.production.ios.ascAppId` に入れた。
    - バンドルID と Sign in with Apple の設定は、`eas build` が Apple Developer に自動で作る
-   - 作ったアプリの「Apple ID」（数字）を `eas.json` の `submit.production.ios.ascAppId` に入れる
-3. **Google**：Google Play Console で新しいアプリ（パッケージ名 `app.ijilog`）を作る。最初の1回は、ビルドした AAB を手でアップロードする
-4. **Supabase**：Authentication → Providers → Apple の Client IDs を `app.ijilog,app.carkeibo` にする（古いアプリが残っている間は両方を入れる）。
-   Redirect URLs に `ijilog://auth/callback` を追加する
-5. ビルドして配る（3章）。新しい TestFlight の公開リンク・内部テストの参加リンクを、
-   EAS の環境変数 `EXPO_PUBLIC_IOS_INSTALL_URL`・`EXPO_PUBLIC_ANDROID_INSTALL_URL` に入れる（アプリの「アプリを紹介する」の QRコードに出る）
-6. 今のテスターに、新しいアプリを入れ直してもらう。同じ Apple ID・メールでログインすれば記録はそのまま残る。
+3. **Google**：済み。Google Play Console に新しいアプリ（パッケージ名 `app.ijilog`）を作り、最初の AAB を手でアップロードした。
+   それ以後は EAS から内部テスト（`eas.json` の `submit.production.android.track: internal`）に申請できる。
+   申請に使うサービスアカウントの鍵（`eas-submit@carkeibo.iam.gserviceaccount.com`）は EAS に登録してある
+4. **Supabase**：**未確認**。Authentication → Providers → Apple の Client IDs を `app.ijilog,app.carkeibo` にする
+   （古いアプリが残っている間は両方を入れる）。Redirect URLs に `ijilog://auth/callback` を追加する。
+   確かめ方：Supabase のダッシュボードでこの2つの設定を見る。新しいアプリで「Appleでサインイン」（iPhone）と
+   「Googleでログイン」ができれば、設定は入っている
+5. **配布と紹介用のリンク**：済み。TestFlight の公開リンク（`https://testflight.apple.com/join/j6YE2zFp`）と
+   内部テストの参加リンクは、`src/lib/config.ts` に既定の値として入れてある（アプリの「アプリを紹介する」の QRコードに出る）。
+   EAS の環境変数 `EXPO_PUBLIC_IOS_INSTALL_URL`・`EXPO_PUBLIC_ANDROID_INSTALL_URL` を入れると、そちらが優先される（今は入れていない）。
+   ストアで一般公開したら、ストアのページのリンクに差し替える
+6. **テスターの移行**：**未確認**。今のテスターに、新しいアプリを入れ直してもらう。同じ Apple ID・メールでログインすれば記録はそのまま残る。
    画面の色・選んでいたクルマの設定は端末に保存しているので、初めの状態に戻る。
-   古いアプリは、全員が移ったら TestFlight の配布を止める
+   古いアプリ（`app.carkeibo`）は、全員が移ったら TestFlight の配布を止める。止めたら、4 の Client IDs から `app.carkeibo` を外す
