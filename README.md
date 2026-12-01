@@ -60,4 +60,4 @@ npm run check:functions   # Edge Functions の型チェック（Deno が必要�
 | 他人のデータが読めない（RLS のテスト） | 実装済み・試験あり（`tests/rls`、CI でも実行） |
 | Ledra のテスト環境から、連携した車両のオイル交換記録が「証明付き」で取り込まれる | 受け取り側は実装済み。Ledra 側は holy-auto/Ledra #1397 で実装（未マージ）。API の形は `docs/ledra-api-contract.md` で確定。**Ledra のテスト環境での通し確認は、鍵の発行後** |
 | アカウント削除でデータが消える | 実装済み。外部キーの連鎖削除を RLS 試験で確認 |
-| TestFlight と Google Play 内部テストで配布できる | **達成**。アプリID `app.ijilog` で、iPhone は TestFlight、Android は Google Play の内部テストで配布中（公開リンク・参加リンクは `社内資料/要確認一覧.md` 45。2026-12-01 にビルド番号 17 を両方に申請）。アプリID の切り替えの残り（Supabase の設定の確認・テスターの移行）は `docs/setup.md` 9章 |
+| TestFlight と Google Play 内部テストで配布できる | **達成**。アプリID `app.ijilog` で、iPhone は TestFlight、Android は Google Play の内部テストで配布中（公開リンク・参加リンクは `社内資料/要確認一覧.md` 45。2026-12-01 にビルド番号 17 を両方に申請）。アプリID の切り替え（`docs/setup.md` 9章）も完了（2026-12-02） |

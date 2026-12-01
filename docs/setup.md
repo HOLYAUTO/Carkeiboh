@@ -247,9 +247,9 @@ select a.sponsor_name, a.title, e.action, count(*) as times, count(distinct e.us
 「カーケイボー」に他社の商標登録があるため、アプリ名だけでなく識別子も `ijilog` に変えた。
 アプリID が変わるとストアでは別のアプリになるので、次の順で切り替えた。
 
-**状況（2026-12-01 時点）**：1〜3・5 は済み。iOS は TestFlight、Android は Google Play の内部テストに、
+**状況：完了（2026-12-02）**。1〜6 はすべて済み。iOS は TestFlight、Android は Google Play の内部テストに、
 `app.ijilog` のビルドを EAS から申請できている（2026-12-01 にビルド番号 17 を両方に申請）。
-4 と 6 は、このリポジトリや EAS からは済んだか確かめられないため、下に確かめ方を書いた。
+4 と 6 は、このリポジトリや EAS からは確かめられないため、2026-12-02 に運営で済んでいることを確かめた。
 
 1. **Expo**：済み（2026-10-31）。expo.dev のプロジェクトの表示名（Display name）を `ijilog` にした。
    slug（`carkeibo`）は expo.dev の URL に出るだけで利用者には見えないため、変えずに残す。
@@ -260,14 +260,14 @@ select a.sponsor_name, a.title, e.action, count(*) as times, count(distinct e.us
 3. **Google**：済み。Google Play Console に新しいアプリ（パッケージ名 `app.ijilog`）を作り、最初の AAB を手でアップロードした。
    それ以後は EAS から内部テスト（`eas.json` の `submit.production.android.track: internal`）に申請できる。
    申請に使うサービスアカウントの鍵（`eas-submit@carkeibo.iam.gserviceaccount.com`）は EAS に登録してある
-4. **Supabase**：**未確認**。Authentication → Providers → Apple の Client IDs を `app.ijilog,app.carkeibo` にする
-   （古いアプリが残っている間は両方を入れる）。Redirect URLs に `ijilog://auth/callback` を追加する。
-   確かめ方：Supabase のダッシュボードでこの2つの設定を見る。新しいアプリで「Appleでサインイン」（iPhone）と
-   「Googleでログイン」ができれば、設定は入っている
+4. **Supabase**：済み（2026-12-02 確認）。Authentication → Providers → Apple の Client IDs を `app.ijilog,app.carkeibo` にし
+   （古いアプリが残っている間は両方を入れる）、Redirect URLs に `ijilog://auth/callback` を追加した。
+   設定が入っているかは、Supabase のダッシュボードで見るか、新しいアプリで「Appleでサインイン」（iPhone）と
+   「Googleでログイン」ができるかで確かめられる
 5. **配布と紹介用のリンク**：済み。TestFlight の公開リンク（`https://testflight.apple.com/join/j6YE2zFp`）と
    内部テストの参加リンクは、`src/lib/config.ts` に既定の値として入れてある（アプリの「アプリを紹介する」の QRコードに出る）。
    EAS の環境変数 `EXPO_PUBLIC_IOS_INSTALL_URL`・`EXPO_PUBLIC_ANDROID_INSTALL_URL` を入れると、そちらが優先される（今は入れていない）。
    ストアで一般公開したら、ストアのページのリンクに差し替える
-6. **テスターの移行**：**未確認**。今のテスターに、新しいアプリを入れ直してもらう。同じ Apple ID・メールでログインすれば記録はそのまま残る。
+6. **テスターの移行**：済み（2026-12-02 確認）。今のテスターに、新しいアプリを入れ直してもらった。同じ Apple ID・メールでログインすれば記録はそのまま残る。
    画面の色・選んでいたクルマの設定は端末に保存しているので、初めの状態に戻る。
-   古いアプリ（`app.carkeibo`）は、全員が移ったら TestFlight の配布を止める。止めたら、4 の Client IDs から `app.carkeibo` を外す
+   古いアプリ（`app.carkeibo`）の TestFlight の配布を止めたら、4 の Client IDs から `app.carkeibo` を外してよい
