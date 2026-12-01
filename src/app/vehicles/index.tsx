@@ -58,6 +58,8 @@ export default function Vehicles() {
           title={canAdd ? 'クルマを追加する' : planName === 'plus' ? '上限に達しています' : '複数台プランを見る'}
           onPress={canAdd ? () => router.push('/vehicles/new') : planName === 'plus' ? undefined : () => router.push('/plan')}
         />
+        {/* 上の行が「複数台プランを見る」でないときも、休止中のクルマの表示の戻し・契約の確認のために開けるようにする */}
+        {(canAdd || planName === 'plus') && <ListRow title="複数台プランを見る" onPress={() => router.push('/plan')} />}
       </Card>
     </Screen>
   );
