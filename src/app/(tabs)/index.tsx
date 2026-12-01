@@ -70,6 +70,19 @@ function NextAction({ data }: { data: VehicleBundle }) {
       />
     );
   }
+  // 自賠責が切れたクルマは公道を走れないため、車検と同じく更新を登録するまで出し続ける
+  const overdueCompulsory = state.upcoming.find((u) => u.deadlineKind === 'compulsory_insurance' && u.level === 'overdue');
+  if (overdueCompulsory) {
+    return (
+      <NextActionCard
+        tone="caution"
+        title="自賠責保険の更新を登録する"
+        reason={`自賠責保険の満期（${fullDate(overdueCompulsory.dueOn)}）を${-overdueCompulsory.remainingDays}日過ぎています。自賠責が切れたクルマは公道を走れません。更新したら新しい満期日を登録してください。`}
+        cta="満期日を登録する"
+        onPress={() => router.push('/settings/deadlines')}
+      />
+    );
+  }
   const oil = state.oil?.forecast;
   if (!oil) {
     return (
@@ -164,7 +177,7 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
       ) : (
         <View style={{ gap: spacing.sm }}>
           {state.upcoming.map((item) => (
-            <UpcomingRow key={`${item.kind}-${item.dueOn}`} item={item} />
+            <UpcomingRow key={`${item.kind}-${item.label}-${item.dueOn}`} item={item} />
           ))}
         </View>
       )}
@@ -282,7 +295,7 @@ const LEVEL_BADGE = {
   normal: { label: '予定', tone: 'neutral' },
 } as const;
 
-/** 推定の目安（オイル・フィルター）は「期限切れ」ではなく「目安超過」と書く */
+/** 推定の目安（オイル・フィルター・消耗品）は「期限切れ」ではなく「目安超過」と書く */
 function levelBadge(item: UpcomingItem) {
   if (item.level === 'overdue' && item.estimated) return { label: '目安超過', tone: 'caution' as const };
   return LEVEL_BADGE[item.level];
@@ -296,7 +309,9 @@ function UpcomingRow({ item }: { item: UpcomingItem }) {
   const onPress = () =>
     item.kind === 'oil' || item.kind === 'filter'
       ? router.push({ pathname: '/records/new', params: { kind: 'oil_change' } })
-      : router.push('/settings/deadlines');
+      : item.kind === 'consumable'
+        ? router.push('/consumables')
+        : router.push('/settings/deadlines');
   return (
     <Pressable
       accessibilityRole="button"

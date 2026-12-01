@@ -92,6 +92,15 @@ describe('読み取り結果の検証', () => {
     ).toEqual({});
   });
 
+  it('整備の作業の内容は決まった値だけ、交換した部品は200文字まで残す', () => {
+    expect(sanitizeDraft({ workKind: 'replacement', parts: ' ワイパーゴム、エアコンフィルター ' }, TODAY)).toEqual({
+      workKind: 'replacement',
+      parts: 'ワイパーゴム、エアコンフィルター',
+    });
+    expect(sanitizeDraft({ workKind: 'wash', parts: '  ' }, TODAY)).toEqual({});
+    expect(sanitizeDraft({ parts: 'あ'.repeat(250) }, TODAY).parts).toHaveLength(200);
+  });
+
   it('未来の日付は翌日まで', () => {
     expect(sanitizeDraft({ date: '2026-10-25' }, TODAY)).toEqual({ date: '2026-10-25' });
     expect(sanitizeDraft({ date: '2026-10-26' }, TODAY)).toEqual({});

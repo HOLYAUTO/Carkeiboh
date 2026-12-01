@@ -34,6 +34,7 @@ export const CATEGORY_BOOKKEEPING: Record<ExpenseCategory, { account: string; ta
   oil_change: { account: '車両費', taxable: true },
   fuel: { account: '車両費', taxable: true },
   maintenance: { account: '修繕費', taxable: true },
+  repair: { account: '修繕費', taxable: true },
   // 車検の法定費用（重量税・自賠責保険料・印紙代）は消費税がかからない。exemptYen で分ける
   shaken: { account: '車両費', taxable: true },
   insurance: { account: '損害保険料', taxable: false },

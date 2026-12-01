@@ -33,9 +33,10 @@ import { withCode } from '../../lib/error-codes';
 const ITEMS: { kind: ReminderKind; column: keyof VehicleRow; description: string }[] = [
   { kind: 'oil', column: 'notify_oil', description: '推定の残りが500km、目安日の1か月前・2週間前・当日（距離と期間の早い方）' },
   { kind: 'filter', column: 'notify_filter', description: 'フィルターの周期で、オイル交換と同じタイミング' },
+  { kind: 'consumable', column: 'notify_consumables', description: 'ワイパー・エアクリーナーなどの目安日の2週間前・当日。空気圧の点検は当日だけ。予約済みの品目は止めます' },
   { kind: 'shaken', column: 'notify_shaken', description: '満了の3か月前・2か月前・1か月前・7日前・当日' },
   { kind: 'inspection', column: 'notify_inspection', description: '予定の2か月前・1か月前・7日前・当日（法定・任意）' },
-  { kind: 'insurance', column: 'notify_insurance', description: '満期の2か月前・1か月前・14日前・7日前・前日' },
+  { kind: 'insurance', column: 'notify_insurance', description: '自動車保険・自賠責の満期の2か月前・1か月前・14日前・7日前・前日' },
   { kind: 'car_tax', column: 'notify_car_tax', description: '5月の納付時期（5月1日）' },
 ];
 

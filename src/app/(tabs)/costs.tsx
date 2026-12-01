@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { EXPENSE_CATEGORY_LABELS, summarizeCosts, type CostPeriod } from '@domain/costs.ts';
+import { EXPENSE_CATEGORY_LABELS, forecastNext12Months, ownershipCost, summarizeCosts, type CostPeriod } from '@domain/costs.ts';
 import { monthKey } from '@domain/dates.ts';
-import { formatKmPerLiter, summarizeFuel } from '@domain/fuel.ts';
+import { formatKmPerLiter, fuelEconomySegments, fuelEconomyTrend, summarizeFuel } from '@domain/fuel.ts';
 import { distanceUnitLabel, KM_PER_MILE } from '@domain/units.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { MonthlyBarChart } from '../../components/BarChart';
 import { SponsorSlot } from '../../components/SponsorSlot';
 import { AppText, Button, Card, Divider, ErrorView, IconButton, Num, Screen, ScreenHeader, Segmented, Skeleton } from '../../components/ui';
-import { fuelFills, useVehicleBundle, vehicleUnit } from '../../lib/data';
+import { fuelFills, useRecurringExpenses, useVehicleBundle, vehicleUnit } from '../../lib/data';
+import { ruleOf } from '../../lib/recurring';
 import { fullDate, km, yen } from '../../lib/format';
 import { spacing, useColors } from '../../theme';
 
@@ -22,6 +23,7 @@ const PERIODS: { value: CostPeriod; label: string }[] = [
 export default function Costs() {
   const colors = useColors();
   const { bundle } = useVehicleBundle();
+  const recurring = useRecurringExpenses(bundle.data?.vehicle);
   const [period, setPeriod] = useState<CostPeriod>('month');
   const summary = useMemo(() => {
     if (!bundle.data) return null;
@@ -38,8 +40,27 @@ export default function Costs() {
     const fills = fuelFills(bundle.data.expenses);
     if (fills.length === 0) return null;
     const replacements = toMeterReplacements(bundle.data.meterReplacements);
-    return summarizeFuel(fills, summary.from, summary.to, replacements);
+    const segments = fuelEconomySegments(fills, replacements);
+    return { ...summarizeFuel(fills, summary.from, summary.to, replacements), recent: segments.slice(-6), trend: fuelEconomyTrend(segments) };
   }, [bundle.data, summary]);
+  // 今後12か月の見込みとトータルコスト（期間の切り替えに関係なく、すべての記録から出す）
+  const outlook = useMemo(() => {
+    if (!bundle.data) return null;
+    const { expenses, deadlines, vehicle, today } = bundle.data;
+    const all = expenses.map((e) => ({ id: e.id, date: e.spent_on, amountYen: e.amount_yen, category: e.category }));
+    const shaken = deadlines.find((d) => d.kind === 'shaken' && d.status === 'active')?.due_on ?? null;
+    // 決まった支出は読み込めたときだけ使う（読み込めなくても、実績だけで見込みを出す）
+    const rules = (recurring.data?.rules ?? []).map((r) => ({
+      rule: ruleOf(r),
+      category: r.category,
+      amountYen: r.amount_yen,
+      recordedExpenseIds: recurring.data?.recordedExpenses.get(r.id) ?? new Set<string>(),
+    }));
+    return {
+      forecast: forecastNext12Months(all, today, shaken, rules),
+      ownership: ownershipCost(vehicle.purchase_price_yen ?? null, vehicle.sale_price_yen ?? null, all),
+    };
+  }, [bundle.data, recurring.data]);
 
   const header = <ScreenHeader tag="COST" title="維持費" right={<IconButton icon="settings-outline" label="設定" onPress={() => router.push('/settings')} />} />;
   if (bundle.isPending) {
@@ -80,6 +101,55 @@ export default function Costs() {
         </View>
       </Card>
 
+      {outlook?.forecast && (
+        <Card>
+          <AppText variant="heading">今後12か月の見込み</AppText>
+          <Num size={28}>{yen(outlook.forecast.totalYen)}</Num>
+          <AppText variant="caption">
+            {`推計です。直近${outlook.forecast.basisMonths}か月の登録済みの支出から、12か月分に直しました（保険・自動車税は直近1年の支払いをそのまま見込みます）。`}
+            {outlook.forecast.recurringYen > 0 ? `「決まった支出」に登録した分（${yen(outlook.forecast.recurringYen)}）は、登録の金額と回数で入れています。` : ''}
+            {outlook.forecast.excludedRepairYen > 0 ? `修理（直近12か月で${yen(outlook.forecast.excludedRepairYen)}）は、たまにしか無いため入れていません。` : ''}
+            {outlook.forecast.shaken === 'included' ? '車検の満了が12か月以内にあるため、前回の車検の金額を入れています。' : ''}
+            {outlook.forecast.shaken === 'due_amount_unknown' ? '車検の満了が12か月以内にありますが、前回の車検の金額の記録が無いため入れていません。' : ''}
+          </AppText>
+          <Divider />
+          {outlook.forecast.byCategory.map((c) => (
+            <View key={c.category} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <AppText>{EXPENSE_CATEGORY_LABELS[c.category]}</AppText>
+              <Num>{yen(c.totalYen)}</Num>
+            </View>
+          ))}
+        </Card>
+      )}
+
+      <Card>
+        <AppText variant="heading">トータルコスト</AppText>
+        {outlook?.ownership ? (
+          <>
+            <Num size={28}>{yen(outlook.ownership.totalYen)}</Num>
+            <AppText variant="caption">購入額＋登録済みの維持費（すべての期間）{outlook.ownership.saleYen > 0 ? '−売却額' : ''}です。</AppText>
+            <Divider />
+            <View style={{ flexDirection: 'row' }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="label">購入額</AppText>
+                <Num size={16}>{yen(outlook.ownership.purchaseYen)}</Num>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="label">維持費</AppText>
+                <Num size={16}>{yen(outlook.ownership.runningYen)}</Num>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="label">売却額</AppText>
+                <Num size={16}>{outlook.ownership.saleYen > 0 ? yen(outlook.ownership.saleYen) : '—'}</Num>
+              </View>
+            </View>
+          </>
+        ) : (
+          <AppText variant="caption">「車両情報と周期」で購入額を入れると、購入から今までにかかったお金の合計を出します。</AppText>
+        )}
+        <Button title="購入額・売却額を入れる" variant="plain" onPress={() => router.push('/settings/vehicle')} />
+      </Card>
+
       {fuel && (
         <Card>
           <AppText variant="heading">給油・燃費</AppText>
@@ -106,6 +176,40 @@ export default function Costs() {
               <Num size={16}>{fuel.averageUnitPriceYen != null ? `¥${fuel.averageUnitPriceYen.toLocaleString('ja-JP')}/L` : '—'}</Num>
             </View>
           </View>
+          {fuel.recent.length >= 2 && (
+            <>
+              <Divider />
+              <AppText variant="label">燃費の推移（満タンの区間ごと・新しい順）</AppText>
+              {[...fuel.recent].reverse().map((s) => {
+                const max = Math.max(...fuel.recent.map((x) => x.kmPerLiter));
+                return (
+                  <View key={`${s.from}-${s.to}-${s.toId ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                    <AppText variant="caption" style={{ width: 84 }}>{fullDate(s.to)}</AppText>
+                    <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.track }}>
+                      <View style={{ width: `${Math.round((s.kmPerLiter / max) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
+                    </View>
+                    <Num style={{ width: 72, textAlign: 'right' }}>{formatKmPerLiter(s.kmPerLiter)}</Num>
+                  </View>
+                );
+              })}
+            </>
+          )}
+          {fuel.trend && (
+            <>
+              <Divider />
+              <AppText variant="label">
+                {fuel.trend.trend === 'worse'
+                  ? `前回の燃費が、その前の平均より${Math.abs(fuel.trend.changePercent)}%悪くなっています`
+                  : fuel.trend.trend === 'better'
+                    ? `前回の燃費は、その前の平均より${fuel.trend.changePercent}%よくなっています`
+                    : '燃費は、その前の平均とほぼ同じです'}
+              </AppText>
+              {fuel.trend.tips.map((tip) => (
+                <AppText key={tip} variant="caption">・{tip}</AppText>
+              ))}
+              <AppText variant="caption">燃費は季節・渋滞・乗り方でも変わります。原因を決めつけるものではありません。</AppText>
+            </>
+          )}
         </Card>
       )}
 
@@ -136,7 +240,7 @@ export default function Costs() {
         )}
       </Card>
       <AppText variant="caption" style={{ marginHorizontal: spacing.xs }}>
-        オイル交換の金額は、オイル交換の記録に入力した分だけを数えます（整備・修理と二重に数えません）。
+        オイル交換の金額は、オイル交換の記録に入力した分だけを数えます（整備・点検や修理と二重に数えません）。
       </AppText>
 
       <Button title="確定申告用のまとめ" variant="secondary" onPress={() => router.push('/settings/tax-report')} />

@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
+import { withFreshSignIn } from './app-lock';
 import { supabase } from './supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -37,7 +38,7 @@ export async function sendEmailCode(email: string) {
 }
 
 export async function verifyEmailCode(email: string, token: string) {
-  const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
+  const { error } = await withFreshSignIn(() => supabase.auth.verifyOtp({ email, token, type: 'email' }));
   if (error) throw new Error('確認コードが正しくないか、有効期限が切れています。');
 }
 
@@ -56,12 +57,15 @@ export async function signInWithApple() {
     if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return;
     throw new Error('Appleでサインインできませんでした。');
   }
-  if (!credential.identityToken) throw new Error('Appleでサインインできませんでした。');
-  const { error } = await supabase.auth.signInWithIdToken({
-    provider: 'apple',
-    token: credential.identityToken,
-    nonce: rawNonce,
-  });
+  const identityToken = credential.identityToken;
+  if (!identityToken) throw new Error('Appleでサインインできませんでした。');
+  const { error } = await withFreshSignIn(() =>
+    supabase.auth.signInWithIdToken({
+      provider: 'apple',
+      token: identityToken,
+      nonce: rawNonce,
+    }),
+  );
   if (error) throw new Error('Appleでサインインできませんでした。');
 }
 
@@ -81,7 +85,7 @@ async function signInWithOAuth(provider: 'google' | 'apple') {
   if (result.type !== 'success') return;
   const code = Linking.parse(result.url).queryParams?.code;
   if (typeof code !== 'string') throw new Error('ログインできませんでした。');
-  const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+  const { error: exchangeError } = await withFreshSignIn(() => supabase.auth.exchangeCodeForSession(code));
   if (exchangeError) throw new Error('ログインできませんでした。');
 }
 

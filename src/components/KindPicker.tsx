@@ -9,6 +9,7 @@ const KINDS: { kind: RecordKind; icon: keyof typeof Ionicons.glyphMap }[] = [
   { kind: 'brake', icon: 'stop-circle-outline' },
   { kind: 'fuel', icon: 'speedometer-outline' },
   { kind: 'maintenance', icon: 'construct-outline' },
+  { kind: 'repair', icon: 'hammer-outline' },
   { kind: 'shaken', icon: 'shield-checkmark-outline' },
   { kind: 'insurance', icon: 'document-text-outline' },
   { kind: 'car_tax', icon: 'receipt-outline' },

@@ -23,8 +23,14 @@ const SCHEMA = {
     fuel_type: nullable({ type: 'string', enum: [...FUEL_TYPES], description: 'regular=レギュラー、premium=ハイオク、diesel=軽油' }),
     full_tank: nullable({ type: 'boolean', description: 'レシートに「満タン」と書かれていれば true。書かれていなければ null' }),
     note: nullable({ type: 'string', description: '店名や作業内容を短く（30文字以内）' }),
+    work_kind: nullable({
+      type: 'string',
+      enum: ['inspection', 'replacement', 'both'],
+      description: '整備・修理の明細のとき：点検だけ=inspection、部品を交換した=replacement、点検と交換の両方=both。分からなければ null',
+    }),
+    parts: nullable({ type: 'string', description: '整備・修理の明細のとき：交換した部品・行った作業の品名を「、」で区切る（例：ワイパーゴム、エアコンフィルター）。工賃・消費税・値引きの行は入れない。100文字以内' }),
   },
-  required: ['category', 'date', 'amount_yen', 'odo', 'filter_changed', 'fuel_liters', 'fuel_unit_price', 'fuel_type', 'full_tank', 'note'],
+  required: ['category', 'date', 'amount_yen', 'odo', 'filter_changed', 'fuel_liters', 'fuel_unit_price', 'fuel_type', 'full_tank', 'note', 'work_kind', 'parts'],
   additionalProperties: false,
 };
 
@@ -35,6 +41,7 @@ const SYSTEM = `あなたは自動車の家計簿アプリの入力補助です�
 - 金額は税込の支払合計。小計や単価、ポイントは使わない
 - 走行距離はオドメーター（総走行距離）の値。トリップメーター（A/B）や燃費・航続可能距離は使わない。km と mile の換算はせず、表示された数をそのまま返す
 - 給油のレシートなら、給油量（L）・1Lあたりの単価・油種も読む。単価は値引き前の店頭の単価ではなく、実際に支払った単価
+- 整備・修理の明細なら、点検だけか部品を交換したか（work_kind）と、交換した部品・作業の品名（parts）も読む。修理（故障・事故・板金・塗装）は category を repair、点検・消耗品の交換は maintenance にする
 - 日付はレシートの日付。和暦は西暦に直す。年が書かれていなければ、今日以前で一番近い日付にする
 - category は次から選ぶ：${CATEGORY_GUIDE}`;
 
@@ -65,6 +72,8 @@ Deno.serve(
         fuelType: parsed.fuel_type,
         fullTank: parsed.full_tank,
         note: parsed.note,
+        workKind: parsed.work_kind,
+        parts: parsed.parts,
       },
       today,
     );

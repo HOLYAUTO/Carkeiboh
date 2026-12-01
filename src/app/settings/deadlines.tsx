@@ -13,6 +13,7 @@ const KINDS: { kind: DeadlineKind; hint: string }[] = [
   { kind: 'inspection_legal', hint: '法定点検（12か月点検・24か月点検）の予定日。点検を受けたら次の予定日を登録してください。' },
   { kind: 'inspection_voluntary', hint: '任意の点検の予定日。車検の警告とは別に管理します。' },
   { kind: 'insurance', hint: '更新したら新しい満期日を登録してください。旧契約の通知が止まります。' },
+  { kind: 'compulsory_insurance', hint: '自賠責保険（強制保険）の満期。車検のときに更新することが多いです。更新したら新しい満期日を登録してください。' },
 ];
 
 export default function Deadlines() {

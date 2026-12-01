@@ -6,12 +6,14 @@ import { toJstDate, type IsoDate } from '@domain/dates.ts';
 import type { DeadlineKind } from '@domain/reminders.ts';
 import type { DistanceUnit } from '@domain/units.ts';
 import { buildVehicleState } from '@domain/vehicle.ts';
-import { toVehicleData } from '@shared/db-mapping.ts';
+import { toVehicleData, type UsePurpose } from '@shared/db-mapping.ts';
 import { useAuth } from '../auth';
 import { unwrap } from '../db';
 import { STORAGE_KEYS } from '../storage-keys';
 import { invokeFunction, supabase } from '../supabase';
 import type {
+  ConsumableRecordRow,
+  ConsumableSettingRow,
   DeadlineRow,
   ExpenseRow,
   LedraLinkRow,
@@ -151,7 +153,7 @@ export function useVehicleBundle() {
     select,
     queryFn: async (): Promise<VehicleRecords> => {
       if (!vehicleId) throw new Error('vehicle_not_loaded');
-      const [oil, expenses, wear, readings, points, meters, deadlines, links, logs] = await Promise.all([
+      const [oil, expenses, wear, readings, points, meters, deadlines, links, logs, consumables, consumableSettings] = await Promise.all([
         supabase.from('oil_changes').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
         supabase.from('expenses').select('*').eq('vehicle_id', vehicleId).order('spent_on', { ascending: false }),
         supabase.from('wear_checks').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
@@ -161,6 +163,8 @@ export function useVehicleBundle() {
         supabase.from('deadlines').select('*').eq('vehicle_id', vehicleId).eq('status', 'active'),
         supabase.from('ledra_links').select('*').eq('vehicle_id', vehicleId).order('created_at', { ascending: false }).limit(1),
         supabase.from('notification_log').select('id, title, body, sent_at').eq('vehicle_id', vehicleId).order('sent_at', { ascending: false }).limit(20),
+        supabase.from('consumable_records').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
+        supabase.from('consumable_settings').select('*').eq('vehicle_id', vehicleId),
       ]);
       const linkRows = unwrap(links) as LedraLinkRow[];
       return {
@@ -170,6 +174,8 @@ export function useVehicleBundle() {
         deadlines: unwrap(deadlines) as DeadlineRow[],
         expenses: unwrap(expenses) as ExpenseRow[],
         wearChecks: unwrap(wear) as WearCheckRow[],
+        consumableRecords: unwrap(consumables) as ConsumableRecordRow[],
+        consumableSettings: unwrap(consumableSettings) as ConsumableSettingRow[],
         readings: unwrap(readings) as OdometerReadingRow[],
         ledraLink: linkRows[0] ?? null,
         notifications: unwrap(logs) as NotificationLogRow[],
@@ -194,6 +200,8 @@ export interface OnboardingInput {
   annualKmEstimate: number;
   shakenDueOn: IsoDate | null;
   insuranceDueOn: IsoDate | null;
+  /** 使用用途（任意） */
+  usePurpose?: UsePurpose | null;
   oilIntervalKm: number;
   oilIntervalMonths: number;
   filterIntervalKm: number;
@@ -213,6 +221,7 @@ export async function createVehicle(input: OnboardingInput) {
         oil_interval_months: input.oilIntervalMonths,
         filter_interval_km: input.filterIntervalKm,
         filter_interval_months: input.filterIntervalMonths,
+        use_purpose: input.usePurpose ?? null,
       })
       .select('id')
       .single(),

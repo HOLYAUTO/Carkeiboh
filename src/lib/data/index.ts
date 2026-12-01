@@ -5,7 +5,7 @@
  * - rows：DB の行の形と、計算（@domain）の形への詰め替え
  * - vehicles：車両・プラン・期限と、表示している1台の記録の読み込み
  * - records：記録（オイル交換・支出・タイヤ／ブレーキ・走行距離）の書き込み
- * - photos／certificate／recurring／shops／metrics：それぞれの機能の読み書き
+ * - photos／certificate／recurring／consumables／shops／metrics：それぞれの機能の読み書き
  */
 export * from './rows';
 export * from './vehicles';
@@ -13,5 +13,6 @@ export * from './records';
 export * from './photos';
 export * from './certificate';
 export * from './recurring';
+export * from './consumables';
 export * from './shops';
 export * from './metrics';

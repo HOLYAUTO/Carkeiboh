@@ -8,6 +8,9 @@ import { isFuelType, isValidFuelLiters, isValidFuelUnitPrice, type FuelType } fr
 
 export type DraftCategory = ExpenseCategory | 'odometer';
 
+export const DRAFT_WORK_KINDS = ['inspection', 'replacement', 'both'] as const;
+export type DraftWorkKind = (typeof DRAFT_WORK_KINDS)[number];
+
 export interface RecordDraft {
   date?: IsoDate;
   amountYen?: number;
@@ -22,6 +25,10 @@ export interface RecordDraft {
   /** 満タンにしたか */
   fullTank?: boolean;
   note?: string;
+  /** 整備・修理：点検だけ（inspection）・交換した（replacement）・点検と交換（both） */
+  workKind?: DraftWorkKind;
+  /** 整備・修理：交換した部品・作業（整備明細の品名） */
+  parts?: string;
   /** 内容から推定した項目。選んでいる項目と違えば利用者に知らせる */
   category?: DraftCategory;
 }
@@ -68,6 +75,8 @@ export function sanitizeDraft(input: Record<string, unknown>, today: IsoDate): R
   if (typeof input.fullTank === 'boolean') draft.fullTank = input.fullTank;
   if (typeof input.note === 'string' && input.note.trim()) draft.note = input.note.trim().slice(0, 200);
   if (typeof input.category === 'string' && DRAFT_CATEGORIES.includes(input.category)) draft.category = input.category as DraftCategory;
+  if (typeof input.workKind === 'string' && (DRAFT_WORK_KINDS as readonly string[]).includes(input.workKind)) draft.workKind = input.workKind as DraftWorkKind;
+  if (typeof input.parts === 'string' && input.parts.trim()) draft.parts = input.parts.trim().slice(0, 200);
   return draft;
 }
 
@@ -125,7 +134,9 @@ const CATEGORY_KEYWORDS: [DraftCategory, RegExp][] = [
   ['car_tax', /自動車税|税金/],
   ['parking_toll', /駐車|パーキング|高速|有料道路|ETC|通行料/i],
   ['loan_lease', /ローン|リース/],
-  ['maintenance', /整備|点検|修理|タイヤ|バッテリー|ワイパー|ブレーキ|洗車/],
+  // 修理を整備より先に見る（「修理」と書いてあれば点検の言葉があっても修理）
+  ['repair', /修理|板金|塗装|故障/],
+  ['maintenance', /整備|点検|タイヤ|バッテリー|ワイパー|ブレーキ|洗車/],
 ];
 
 /** メモに残しても意味のない言葉（項目名と同じことしか言っていない） */

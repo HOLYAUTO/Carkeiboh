@@ -17,7 +17,9 @@ import {
   useInvalidate,
   useVehicleCertificate,
   vehicleUnit,
+  WORK_KIND_LABELS,
   type VehicleBundle,
+  type WorkKind,
 } from '../lib/data';
 import { parseDecimal, parseInteger, parseMillimeters, yen } from '../lib/format';
 import { isWearKind, kindLabel, type EditTarget, type RecordKind } from '../lib/record-kinds';
@@ -38,12 +40,14 @@ import {
   recordTaxes,
   type FormValues,
 } from './record-form/values';
-import { AppText, Button, Card, DateField, Field, Notice, ToggleRow } from './ui';
+import { AppText, Button, Card, ChoiceChips, DateField, Field, Notice, ToggleRow } from './ui';
 
 function litersText(n: number | null): string {
   return n == null ? '' : n.toLocaleString('ja-JP', { maximumFractionDigits: 2 });
 }
 
+
+const WORK_KIND_OPTIONS = (Object.keys(WORK_KIND_LABELS) as WorkKind[]).map((v) => ({ value: v, label: WORK_KIND_LABELS[v] }));
 /** 1件の記録を入れる・直すフォーム。項目（kind）によって出す入力欄を変える */
 export function RecordForm({
   bundle,
@@ -70,7 +74,8 @@ export function RecordForm({
   const [initial] = useState(() => initialValues(bundle, kind, unit, target, prefill?.note));
   const [form, setForm] = useState(initial);
   const update = (patch: Partial<FormValues>) => setForm((f) => ({ ...f, ...patch }));
-  const { date, liters, unitPrice, fuelType, onAccount, fullTank, note, replaced, remaining, filterChanged } = form;
+  const { date, liters, unitPrice, fuelType, onAccount, fullTank, note, replaced, remaining, filterChanged, workKind, parts } = form;
+  const hasWork = kind === 'maintenance' || kind === 'repair';
   // 新しい記録は、走行距離にペースからの見込みを最初から入れておく（自分で入れるまで。日付を変えたら見込みも変わる）
   const [odoTouched, setOdoTouched] = useState(!!target);
   // 金額を自分で入れた（またはレシートから読んだ）ら、給油量×単価の計算で上書きしない。空にすると自動に戻る
@@ -212,6 +217,14 @@ export function RecordForm({
       patch.note = drafted.note = d.note.slice(0, 200);
       filled.push('メモ');
     }
+    if (hasWork && d.parts) {
+      patch.parts = drafted.parts = d.parts.slice(0, 200);
+      filled.push('交換した部品・作業');
+    }
+    if (kind === 'maintenance' && d.workKind) {
+      patch.workKind = drafted.workKind = d.workKind;
+      filled.push('作業の内容');
+    }
     update(patch);
     metrics.drafted(via, drafted);
     // タイヤ・ブレーキは走行距離を中心に読み取る（金額は使わない）。整備・走行距離と出ても選び直しを勧めない
@@ -281,6 +294,7 @@ export function RecordForm({
       amountYen: amountYen!,
       odoKm,
       note: note.trim() || null,
+      work: hasWork ? { kind: workKind || null, parts: parts.trim() || null } : null,
       fuel: isFuel ? { liters: litersN, unitPrice: unitPriceN, priceBasis: unitPriceN != null ? basis : null, fuelType, fullTank } : null,
       payment,
     });
@@ -413,12 +427,33 @@ export function RecordForm({
           />
         )}
         {economy && <FuelEconomyPreview kmPerLiter={economy.kmPerLiter} distanceKm={economy.distanceKm} liters={economy.liters} unit={unit} />}
+        {isOil && <OilSpecNote vehicle={bundle.vehicle} />}
         {isOil && (
           <ToggleRow
             title="フィルターも交換した"
             description="オイルフィルターは別の周期で管理し、通知も別に出します。"
             value={filterChanged}
             onChange={(v) => update({ filterChanged: v })}
+          />
+        )}
+        {kind === 'maintenance' && (
+          <>
+            <AppText variant="label">作業の内容（任意）</AppText>
+            <ChoiceChips
+              options={WORK_KIND_OPTIONS}
+              value={workKind || null}
+              onChange={(v) => update({ workKind: workKind === v ? '' : v })}
+            />
+          </>
+        )}
+        {hasWork && (
+          <Field
+            label="交換した部品・作業（任意）"
+            value={parts}
+            onChangeText={(v) => update({ parts: v })}
+            maxLength={200}
+            placeholder="例：ワイパーゴム、バッテリー、エアコンフィルター"
+            hint="ワイパー・バッテリーなどの交換は「消耗品・空気圧」にも記録すると、次の目安をお知らせします。"
           />
         )}
         {!isOil && !isOdoOnly && <Field label="メモ（任意）" value={note} onChangeText={(v) => update({ note: v })} maxLength={200} />}
@@ -430,4 +465,12 @@ export function RecordForm({
       <Button title={target ? '保存する' : '記録する'} disabled={!valid} loading={busy} onPress={save} />
     </View>
   );
+}
+
+/** このクルマのオイルの規格・粘度・量（車両情報と周期で入れたもの）。入れていなければ出さない */
+function OilSpecNote({ vehicle }: { vehicle: VehicleBundle['vehicle'] }) {
+  const capacity = vehicle.oil_capacity_l != null ? `${Number(vehicle.oil_capacity_l)}L` : null;
+  const parts = [vehicle.oil_viscosity, vehicle.oil_spec, capacity].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <AppText variant="caption">{`このクルマのオイル：${parts.join('・')}（車両情報と周期で入れた値）`}</AppText>;
 }

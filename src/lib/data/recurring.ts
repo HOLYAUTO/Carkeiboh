@@ -25,6 +25,8 @@ export interface RecurringBundle {
   rules: RecurringExpenseRow[];
   /** 記録した・飛ばした回（recurring_id → 日付） */
   handled: Map<string, Set<IsoDate>>;
+  /** その決まった支出から記録した支出（recurring_id → 支出の ID）。維持費の見込みで二重に数えないため */
+  recordedExpenses: Map<string, Set<string>>;
 }
 
 export function useRecurringExpenses(vehicle: VehicleRow | undefined) {
@@ -36,16 +38,21 @@ export function useRecurringExpenses(vehicle: VehicleRow | undefined) {
         await supabase.from('recurring_expenses').select('*').eq('vehicle_id', vehicle!.id).order('created_at'),
       ) as RecurringExpenseRow[];
       const handled = new Map<string, Set<IsoDate>>();
+      const recordedExpenses = new Map<string, Set<string>>();
       if (rules.length > 0) {
         const occ = unwrap(
-          await supabase.from('recurring_expense_occurrences').select('recurring_id, due_on').in('recurring_id', rules.map((r) => r.id)),
-        ) as { recurring_id: string; due_on: IsoDate }[];
+          await supabase.from('recurring_expense_occurrences').select('recurring_id, due_on, expense_id').in('recurring_id', rules.map((r) => r.id)),
+        ) as { recurring_id: string; due_on: IsoDate; expense_id: string | null }[];
         for (const o of occ) {
           if (!handled.has(o.recurring_id)) handled.set(o.recurring_id, new Set());
           handled.get(o.recurring_id)!.add(o.due_on);
+          if (o.expense_id) {
+            if (!recordedExpenses.has(o.recurring_id)) recordedExpenses.set(o.recurring_id, new Set());
+            recordedExpenses.get(o.recurring_id)!.add(o.expense_id);
+          }
         }
       }
-      return { rules, handled };
+      return { rules, handled, recordedExpenses };
     },
   });
 }

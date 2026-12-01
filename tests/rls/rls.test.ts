@@ -406,6 +406,59 @@ describe.skipIf(!pool)('RLS', () => {
     }
   });
 
+  it('消耗品の記録と周期：本人だけが読み書きでき、他人の車両には付けられない', async () => {
+    await asUser(alice, async (c) => {
+      await c.query(
+        `insert into public.consumable_records (vehicle_id, item, performed_on, odo_km, action, measured_front_kpa, measured_rear_kpa)
+         values ($1, 'tire_pressure', '2026-11-01', 42000, 'checked', 230, 220)`,
+        [aliceVehicle],
+      );
+      await c.query(`insert into public.consumable_settings (vehicle_id, item, interval_months, interval_source) values ($1, 'wiper', 12, 'maker')`, [aliceVehicle]);
+      const own = await c.query(`select count(*)::int as n from public.consumable_records where vehicle_id = $1`, [aliceVehicle]);
+      expect(own.rows[0].n).toBe(1);
+      // 消耗品の記録の走行距離もペースの計算に使う
+      const points = await c.query(`select count(*)::int as n from public.odometer_points where vehicle_id = $1 and source = 'consumable'`, [aliceVehicle]);
+      expect(points.rows[0].n).toBe(1);
+      await expectFail(c, () => c.query(`insert into public.consumable_records (vehicle_id, item, performed_on) values ($1, 'wiper', '2026-11-01')`, [bobVehicle]), /row-level security|foreign key/);
+      await expectFail(c, () => c.query(`insert into public.consumable_records (vehicle_id, item, performed_on) values ($1, 'spark_plug', '2026-11-01')`, [aliceVehicle]), /check constraint/);
+      // 周期は距離か期間のどちらかが要る
+      await expectFail(c, () => c.query(`insert into public.consumable_settings (vehicle_id, item) values ($1, 'battery')`, [aliceVehicle]), /check constraint/);
+    });
+    await asUser(bob, async (c) => {
+      const r = await c.query(`select count(*)::int as n from public.consumable_records`);
+      const s = await c.query(`select count(*)::int as n from public.consumable_settings`);
+      expect(r.rows[0].n + s.rows[0].n).toBe(0);
+    });
+  });
+
+  it('車両のプロフィール・自賠責・修理は決まった値だけを受け付ける', async () => {
+    await asUser(alice, async (c) => {
+      const u = await c.query(
+        `update public.vehicles set use_purpose = 'taxi', acquisition_type = 'residual_lease', transmission = 'cvt', drivetrain = '4wd',
+           tire_pressure_front_kpa = 240, tire_pressure_rear_kpa = 230, oil_spec = 'API SP / ILSAC GF-6A', oil_viscosity = '0W-20',
+           oil_capacity_l = 3.5, oil_interval_source = 'maker', purchase_price_yen = 2500000, purchased_on = '2024-04-01'
+         where id = $1`,
+        [aliceVehicle],
+      );
+      expect(u.rowCount).toBe(1);
+      await expectFail(c, () => c.query(`update public.vehicles set use_purpose = 'rental' where id = $1`, [aliceVehicle]), /check constraint/);
+      await expectFail(c, () => c.query(`update public.vehicles set transmission = 'dct' where id = $1`, [aliceVehicle]), /check constraint/);
+      await c.query(`select public.register_deadline($1, 'compulsory_insurance', '2028-04-01')`, [aliceVehicle]);
+      await expectFail(c, () => c.query(`select public.register_deadline($1, 'warranty', '2028-04-01')`, [aliceVehicle]), /check constraint/);
+      await c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen) values ($1, '2026-11-02', 'repair', 33000)`, [aliceVehicle]);
+      await c.query(
+        `insert into public.expenses (vehicle_id, spent_on, category, amount_yen, work_kind, parts) values ($1, '2026-11-03', 'maintenance', 4400, 'replacement', 'ワイパーゴム')`,
+        [aliceVehicle],
+      );
+      // 点検か交換か・交換した部品は、整備・修理の記録にだけ付けられる
+      await expectFail(
+        c,
+        () => c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen, work_kind) values ($1, '2026-11-03', 'fuel', 4400, 'inspection')`, [aliceVehicle]),
+        /expenses_work_details_category/,
+      );
+    });
+  });
+
   it('メーターの単位は km か mile だけで、既定は km', async () => {
     const r = await asAdmin(`select distance_unit from public.vehicles where id = $1`, [aliceVehicle]);
     expect(r.rows[0].distance_unit).toBe('km');
@@ -1040,12 +1093,14 @@ describe.skipIf(!pool)('RLS', () => {
       [v.rows[0].id, carol, o.rows[0].id],
     );
     await asAdmin(`insert into public.wear_checks (vehicle_id, user_id, kind, performed_on) values ($1, $2, 'tire', '2026-10-01')`, [v.rows[0].id, carol]);
+    await asAdmin(`insert into public.consumable_records (vehicle_id, user_id, item, performed_on) values ($1, $2, 'wiper', '2026-10-01')`, [v.rows[0].id, carol]);
+    await asAdmin(`insert into public.consumable_settings (vehicle_id, user_id, item, interval_months) values ($1, $2, 'wiper', 12)`, [v.rows[0].id, carol]);
     await asAdmin(
       `insert into public.input_sessions (user_id, vehicle_id, kind, mode, method, outcome, opened_at, finished_at) values ($1, $2, 'tire', 'new', 'manual', 'abandoned', now(), now())`,
       [carol, v.rows[0].id],
     );
     await asAdmin(`delete from auth.users where id = $1`, [carol]);
-    for (const t of ['profiles', 'vehicles', 'oil_changes', 'expenses', 'wear_checks', 'input_sessions']) {
+    for (const t of ['profiles', 'vehicles', 'oil_changes', 'expenses', 'wear_checks', 'consumable_records', 'consumable_settings', 'input_sessions']) {
       const col = t === 'profiles' ? 'id' : 'user_id';
       const r = await asAdmin(`select count(*)::int as n from public.${t} where ${col} = $1`, [carol]);
       expect(r.rows[0].n, t).toBe(0);

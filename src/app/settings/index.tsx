@@ -74,7 +74,11 @@ export default function Settings() {
         <Divider />
         <ListRow title="車検証" detail="記載内容（個人情報は伏せて表示）・税金の自動計算" onPress={() => router.push('/settings/certificate')} />
         <Divider />
-        <ListRow title="車検・点検・保険の期限" onPress={() => router.push('/settings/deadlines')} />
+        <ListRow title="車検・点検・保険の期限" detail="車検・法定点検・任意点検・自動車保険・自賠責" onPress={() => router.push('/settings/deadlines')} />
+        <Divider />
+        <ListRow title="消耗品・空気圧" detail="ワイパー・エアクリーナー・バッテリーなどの交換と点検" onPress={() => router.push('/consumables')} />
+        <Divider />
+        <ListRow title="気になる症状" detail="オイルの減り・燃費の悪化などの確認のしかた" onPress={() => router.push('/settings/symptoms')} />
         <Divider />
         <ListRow title="走行距離とメーター交換" onPress={() => router.push('/settings/odometer')} />
         <Divider />
@@ -147,6 +151,8 @@ export default function Settings() {
         <ListRow title="利用規約" onPress={() => openLegal(config.termsUrl)} />
         <Divider />
         <ListRow title="プライバシーポリシー" onPress={() => openLegal(config.privacyUrl)} />
+        <Divider />
+        <ListRow title="アプリのロック" detail="顔・指紋（端末の本人確認）で開く" onPress={() => router.push('/settings/security')} />
         <Divider />
         <ListRow title="ログアウト" onPress={() => signOut()} />
         <Divider />

@@ -4,6 +4,8 @@ import { toJstDate, isIsoDate } from '../_shared/domain/dates.ts';
 import { vehicleNotifications } from '../_shared/domain/vehicle.ts';
 import {
   toVehicleData,
+  type ConsumableRecordRow,
+  type ConsumableSettingRow,
   type DeadlineRow,
   type MeterReplacementRow,
   type OdometerPointRow,
@@ -58,13 +60,15 @@ Deno.serve(
 
       const ids = vehicles.map((v) => v.id as string);
       const userIds = [...new Set(vehicles.map((v) => v.user_id as string))];
-      const [oil, points, meters, deadlines, logs, tokens] = await Promise.all([
+      const [oil, points, meters, deadlines, logs, tokens, consumables, consumableSettings] = await Promise.all([
         rowsFor<OilChangeRow>(admin, 'oil_changes', '*', ids),
         rowsFor<OdometerPointRow>(admin, 'odometer_points', 'vehicle_id, date, odo_km, source', ids),
         rowsFor<MeterReplacementRow>(admin, 'meter_replacements', '*', ids),
         rowsFor<DeadlineRow>(admin, 'deadlines', '*', ids),
         rowsFor<{ vehicle_id: string; key: string }>(admin, 'notification_log', 'vehicle_id, key', ids),
         admin.from('push_tokens').select('token, user_id').in('user_id', userIds),
+        rowsFor<ConsumableRecordRow>(admin, 'consumable_records', '*', ids),
+        rowsFor<ConsumableSettingRow>(admin, 'consumable_settings', '*', ids),
       ]);
       if (tokens.error) throw tokens.error;
       const oilBy = groupBy(oil);
@@ -72,6 +76,8 @@ Deno.serve(
       const metersBy = groupBy(meters);
       const deadlinesBy = groupBy(deadlines);
       const logsBy = groupBy(logs);
+      const consumablesBy = groupBy(consumables);
+      const consumableSettingsBy = groupBy(consumableSettings);
       const tokensBy = new Map<string, string[]>();
       for (const t of tokens.data ?? []) tokensBy.set(t.user_id, [...(tokensBy.get(t.user_id) ?? []), t.token]);
 
@@ -86,6 +92,8 @@ Deno.serve(
           points: pointsBy.get(v.id) ?? [],
           meterReplacements: metersBy.get(v.id) ?? [],
           deadlines: deadlinesBy.get(v.id) ?? [],
+          consumableRecords: consumablesBy.get(v.id) ?? [],
+          consumableSettings: consumableSettingsBy.get(v.id) ?? [],
         });
         const sent = new Set((logsBy.get(v.id) ?? []).map((l) => l.key));
         const pending = vehicleNotifications(data, today, sent);

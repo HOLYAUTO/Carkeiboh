@@ -51,11 +51,16 @@ export interface ForecastInput {
   readings: OdoReading[];
   annualKmEstimate: number;
   today: IsoDate;
+  /**
+   * 前回の ODO が記録ではなく推定の値か。推定の値は走行ペースの計算に入れない
+   * （ペースから出した値をペースの計算に戻すと、実際の記録の重みが変わるため）
+   */
+  baselineEstimated?: boolean;
 }
 
 export function forecastService(input: ForecastInput): ServiceForecast {
   const { baseline, interval, annualKmEstimate, today } = input;
-  const readings = input.readings.some(
+  const readings = input.baselineEstimated || input.readings.some(
     (r) => r.date === baseline.date && r.odoKm === baseline.odoKm,
   )
     ? input.readings
@@ -65,7 +70,7 @@ export function forecastService(input: ForecastInput): ServiceForecast {
 
   const pace = dailyPace(readings, annualKmEstimate);
   const estimatedOdoKm = Math.max(estimateOdoOn(readings, pace, today) ?? baseline.odoKm, baseline.odoKm);
-  const latest = readings[readings.length - 1];
+  const latest = readings[readings.length - 1] ?? baseline;
 
   const dueOdoKm = interval.km != null ? baseline.odoKm + interval.km : null;
   const remainingKm = dueOdoKm != null ? dueOdoKm - estimatedOdoKm : null;
