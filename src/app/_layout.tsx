@@ -73,6 +73,9 @@ function RootNavigator() {
   const checkingVehicle = signedIn && (vehicle.isPending || (hasVehicle && plan.isPending));
   // 複数台プランの期限が切れて上限を超えているときは、残すクルマを選ぶまでほかの画面に進めない
   const mustChooseVehicle = signedIn && hasVehicle && plan.data?.mustChooseVehicle === true;
+  // いま入れない画面にいたときの行き先。指定しないと Expo Router は「名前のいちばん短い画面」（plan）へ送るため、
+  // 複数台プランの期限が切れたときに、残すクルマを選ぶ画面ではなく「戻る」の無い複数台プランの画面から出られなくなった（2026-12-02）
+  const home = !signedIn ? '/login' : !hasVehicle ? '/onboarding' : mustChooseVehicle ? '/keep-vehicle' : '/';
   // 端末の顔・指紋の認証でアプリをロックする（設定で入れた端末だけ）。ロック中も画面の状態は残し、上から覆う
   const lock = useAppLockGate(signedIn);
   useBillingListener();
@@ -129,16 +132,16 @@ function RootNavigator() {
           : {}),
       })}
     >
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={!signedIn} redirectTo={home}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !hasVehicle}>
+      <Stack.Protected guard={signedIn && !hasVehicle} redirectTo={home}>
         <Stack.Screen name="onboarding" options={{ title: 'クルマの登録', headerBackVisible: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={mustChooseVehicle}>
+      <Stack.Protected guard={mustChooseVehicle} redirectTo={home}>
         <Stack.Screen name="keep-vehicle" options={{ title: '残すクルマを選ぶ', headerBackVisible: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && hasVehicle && !mustChooseVehicle}>
+      <Stack.Protected guard={signedIn && hasVehicle && !mustChooseVehicle} redirectTo={home}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="records/new" options={{ title: '記録する' }} />
         <Stack.Screen name="records/index" options={{ title: '記録の一覧' }} />
@@ -174,7 +177,7 @@ function RootNavigator() {
         <Stack.Screen name="ledra/consent" options={{ title: '整備工場との連携' }} />
       </Stack.Protected>
       {/* 残すクルマを選ぶ画面からも開けるよう、別にしておく（最初に開く画面にならないよう最後に置く） */}
-      <Stack.Protected guard={signedIn && hasVehicle}>
+      <Stack.Protected guard={signedIn && hasVehicle} redirectTo={home}>
         <Stack.Screen name="plan" options={{ title: '複数台プラン' }} />
       </Stack.Protected>
     </Stack>
