@@ -6,6 +6,7 @@ import { signOut } from '../../lib/auth';
 import { APP_OWNER, config, DEVELOPER } from '../../lib/config';
 import { useInvalidate, useVehicleBundle } from '../../lib/data';
 import { fullDate } from '../../lib/format';
+import { useManagedShopApplications } from '../../lib/shop-applications';
 import { STAFF_ORG_LABELS, useStaff } from '../../lib/staff';
 import { invokeFunction } from '../../lib/supabase';
 import { ACCENTS, BASES } from '../../palettes';
@@ -24,6 +25,9 @@ export default function Settings() {
   const { bundle } = useVehicleBundle();
   const invalidate = useInvalidate();
   const staff = useStaff();
+  // 運営スタッフにだけ、審査中の掲載の申し込みの数を出す
+  const shopApplications = useManagedShopApplications(!!staff.data);
+  const pendingApplications = shopApplications.data?.filter((a) => a.status === 'pending').length ?? 0;
   const { choice } = useTheme();
   const fuelMode = useFuelDetectMode();
   const [busy, setBusy] = useState(false);
@@ -142,6 +146,13 @@ export default function Settings() {
             <ListRow title="お知らせの管理" detail="アップデート・修正のお知らせ、最新情報の配信" onPress={() => router.push('/admin/announcements')} />
             <Divider />
             <ListRow title="スポンサー広告の管理" detail="広告枠の掲載・表示回数" onPress={() => router.push('/admin/sponsors')} />
+            <Divider />
+            <ListRow
+              title="整備工場の掲載の申し込み"
+              detail="申し込みの審査・掲載店への登録"
+              right={pendingApplications > 0 ? <Badge label={`審査中 ${pendingApplications}件`} tone="caution" /> : undefined}
+              onPress={() => router.push('/admin/shop-applications')}
+            />
           </Card>
         </>
       )}

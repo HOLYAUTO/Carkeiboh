@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { ShopKindBadge } from '../../components/ShopKindBadge';
 import { AppText, Badge, Button, Card, ErrorView, QueryFallback, Screen } from '../../components/ui';
 import { logShopAction, useShops } from '../../lib/data';
 import { distanceKm, formatDistance } from '../../lib/geo';
@@ -27,7 +28,7 @@ export default function ShopDetail() {
       <Stack.Screen options={{ title: shop.name }} />
       <Card>
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Badge label="PR・掲載店" tone="neutral" />
+          <ShopKindBadge kind={shop.listing_kind} />
           {position && <Badge label={`現在地から${formatDistance(distanceKm(position, shop))}`} />}
         </View>
         <AppText variant="heading">{shop.name}</AppText>

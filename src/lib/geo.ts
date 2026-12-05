@@ -55,3 +55,35 @@ export function routeUrl(app: MapApp, to: LatLng, name: string): string {
 export function telUrl(phone: string): string {
   return `tel:${phone.replace(/[^0-9+]/g, '')}`;
 }
+
+/**
+ * 「35.6812, 139.7671」のような緯度・経度の文字を読む（Google マップで場所を長押ししたときに出る形）。
+ * 全角の数字・記号、読点、空白区切りも受け付ける。読めない・範囲外なら null
+ */
+export function parseLatLng(text: string): LatLng | null {
+  const normalized = text
+    .replace(/[０-９．－＋]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[、，]/g, ',')
+    .trim();
+  const m = normalized.match(/^\(?\s*([+-]?\d{1,3}(?:\.\d+)?)\s*(?:,\s*|\s+)([+-]?\d{1,3}(?:\.\d+)?)\s*\)?$/);
+  if (!m) return null;
+  const latitude = Number(m[1]);
+  const longitude = Number(m[2]);
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { latitude, longitude };
+}
+
+/** 緯度・経度を「35.681236, 139.767125」の形で書く（小数6桁 ≒ 10cm） */
+export function formatLatLng(p: LatLng): string {
+  return `${Number(p.latitude.toFixed(6))}, ${Number(p.longitude.toFixed(6))}`;
+}
+
+/** その地点にピンを立てて地図を開く URL（審査のときに店舗の位置を確かめる） */
+export function pinUrl(p: LatLng): string {
+  return `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`;
+}
+
+/** 住所・名前で地図を検索する URL（申し込みに位置が無いとき、審査で位置を調べる） */
+export function mapSearchUrl(query: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}

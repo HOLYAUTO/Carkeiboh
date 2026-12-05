@@ -167,11 +167,14 @@ function RootNavigator() {
         <Stack.Screen name="admin/announcements/[id]" options={{ title: 'お知らせの編集' }} />
         <Stack.Screen name="admin/sponsors/index" options={{ title: 'スポンサー広告の管理' }} />
         <Stack.Screen name="admin/sponsors/[id]" options={{ title: '広告の編集' }} />
+        <Stack.Screen name="admin/shop-applications/index" options={{ title: '掲載の申し込み' }} />
+        <Stack.Screen name="admin/shop-applications/[id]" options={{ title: '申し込みの審査' }} />
         <Stack.Screen name="vehicles/index" options={{ title: 'クルマの切り替え・追加' }} />
         <Stack.Screen name="vehicles/new" options={{ title: 'クルマを追加' }} />
         <Stack.Screen name="vehicles/release" options={{ title: 'クルマを手放す' }} />
         <Stack.Screen name="share" options={{ title: 'アプリを紹介する' }} />
         <Stack.Screen name="shops/[id]" options={{ title: '整備工場' }} />
+        <Stack.Screen name="shops/apply" options={{ title: '掲載の申し込み' }} />
         {/* 下から出す画面は「キャンセル」で閉じるので、左上に「戻る」を出さない */}
         <Stack.Screen name="ledra/scan" options={{ title: 'QRコードを読み取る', presentation: 'modal', unstable_headerLeftItems: () => [] }} />
         <Stack.Screen name="ledra/consent" options={{ title: '整備工場との連携' }} />

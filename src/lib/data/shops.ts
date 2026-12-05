@@ -16,7 +16,11 @@ export interface ShopRow {
   website_url: string | null;
   services: string[];
   display_priority: number;
+  /** own：たにぐち自動車の自社の店舗／ad：掲載料をいただいている宣伝広告（競合他社など） */
+  listing_kind: ShopListingKind;
 }
+
+export type ShopListingKind = 'own' | 'ad';
 
 /** 掲載中の整備工場（掲載期間外・非公開の店舗は RLS で返らない） */
 export function useShops() {
@@ -30,7 +34,7 @@ export function useShops() {
       unwrap(
         await supabase
           .from('shops')
-          .select('id, name, address, phone, latitude, longitude, business_hours, description, website_url, services, display_priority')
+          .select('id, name, address, phone, latitude, longitude, business_hours, description, website_url, services, display_priority, listing_kind')
           .order('name'),
       ) as ShopRow[],
   });

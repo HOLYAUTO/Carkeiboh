@@ -3,7 +3,8 @@ import { logShopAction, type ShopRow } from './data';
 import { routeUrl, telUrl, type MapApp } from './geo';
 import { withCode } from './error-codes';
 
-function open(url: string) {
+/** 地図アプリ・ブラウザ・電話・メールで開く。開けなければエラーコード付きで知らせる */
+export function openUrl(url: string) {
   Linking.openURL(url).catch(() => Alert.alert('開けませんでした', withCode('地図アプリまたはブラウザで開けませんでした。', 'IJ-APP-001')));
 }
 
@@ -14,7 +15,7 @@ function open(url: string) {
 export function openRoute(shop: ShopRow) {
   const go = (app: MapApp) => {
     logShopAction(shop.id, 'route');
-    open(routeUrl(app, shop, shop.name));
+    openUrl(routeUrl(app, shop, shop.name));
   };
   if (Platform.OS !== 'ios') {
     go('google');
@@ -30,11 +31,11 @@ export function openRoute(shop: ShopRow) {
 export function callShop(shop: ShopRow) {
   if (!shop.phone) return;
   logShopAction(shop.id, 'call');
-  open(telUrl(shop.phone));
+  openUrl(telUrl(shop.phone));
 }
 
 export function openShopWebsite(shop: ShopRow) {
   if (!shop.website_url) return;
   logShopAction(shop.id, 'website');
-  open(shop.website_url);
+  openUrl(shop.website_url);
 }
