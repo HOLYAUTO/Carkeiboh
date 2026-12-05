@@ -46,3 +46,17 @@ export function announcementPushMessage(a: Pick<AnnouncementLike, 'category' | '
   const body = chars.length > ANNOUNCEMENT_PUSH_BODY_MAX ? `${chars.slice(0, ANNOUNCEMENT_PUSH_BODY_MAX - 1).join('')}…` : flat;
   return { title: `${prefix}：${a.title}`, body };
 }
+
+/**
+ * 新しい掲載の申し込みを運営スタッフに知らせる通知の文（announce-dispatch が10分ごとにまとめて送る）。
+ * 1件なら店舗の名前、複数なら最初の店舗の名前と残りの件数を出す
+ */
+export function shopApplicationStaffMessage(shopNames: readonly string[]): { title: string; body: string } {
+  const first = [...shopNames[0].replace(/\s+/g, ' ').trim()];
+  const name = first.length > 30 ? `${first.slice(0, 29).join('')}…` : first.join('');
+  const rest = shopNames.length - 1;
+  return {
+    title: '整備工場の掲載の申し込みが届きました',
+    body: rest > 0 ? `${name} ほか${rest}件。運営メニューで審査してください。` : `${name}。運営メニューで審査してください。`,
+  };
+}

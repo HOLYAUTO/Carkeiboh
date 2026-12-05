@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ANNOUNCEMENT_PUSH_BODY_MAX,
   announcementPushMessage,
+  shopApplicationStaffMessage,
   unreadAnnouncements,
   visibleAnnouncements,
   type AnnouncementLike,
@@ -55,5 +56,19 @@ describe('プッシュ通知の文面', () => {
     expect(msg.body.startsWith('一行目 二行目')).toBe(true);
     expect([...msg.body]).toHaveLength(ANNOUNCEMENT_PUSH_BODY_MAX);
     expect(msg.body.endsWith('…')).toBe(true);
+  });
+});
+
+describe('掲載の申し込みのスタッフへの通知', () => {
+  it('1件なら店舗の名前', () => {
+    expect(shopApplicationStaffMessage(['〇〇自動車'])).toEqual({
+      title: '整備工場の掲載の申し込みが届きました',
+      body: '〇〇自動車。運営メニューで審査してください。',
+    });
+  });
+
+  it('複数なら最初の店舗とほかの件数。長い名前は30文字に切る', () => {
+    const long = 'あ'.repeat(40);
+    expect(shopApplicationStaffMessage([long, 'B', 'C']).body).toBe(`${'あ'.repeat(29)}… ほか2件。運営メニューで審査してください。`);
   });
 });
