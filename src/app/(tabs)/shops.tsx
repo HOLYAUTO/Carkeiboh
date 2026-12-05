@@ -59,6 +59,12 @@ export default function Shops() {
       )}
 
       <SponsorSlot placement="shops" />
+
+      <Card>
+        <AppText variant="label">整備工場の方へ</AppText>
+        <AppText variant="caption">イジログへの掲載を、アプリから申し込めます。審査のあと、料金と条件をご連絡します。</AppText>
+        <Button title="掲載を申し込む" variant="secondary" icon="storefront-outline" onPress={() => router.push('/shops/apply')} />
+      </Card>
     </Screen>
   );
 }

@@ -804,6 +804,91 @@ describe.skipIf(!pool)('RLS', () => {
         await c.query(`insert into storage.objects (bucket_id, name) values ('sponsor-images', 'ad-1.jpg')`);
       });
     });
+
+    describe('整備工場の掲載の申し込み', () => {
+      const apply = (c: pg.PoolClient, name: string, extra = '') =>
+        c.query(
+          `insert into public.shop_applications (name, address, phone, contact_name${extra ? ', latitude, longitude' : ''})
+           values ($1, '住所', '0000-00-0000', '担当者'${extra ? `, ${extra}` : ''}) returning id`,
+          [name],
+        );
+
+      afterAll(async () => {
+        await asAdmin(`delete from public.shop_applications`);
+        await asAdmin(`delete from public.shops where name like '申込%'`);
+      });
+
+      it('本人は申し込めて自分の申し込みだけ見え、状態や審査の記録は書けない', async () => {
+        const bobApp = await asAdmin(
+          `insert into public.shop_applications (user_id, name, address, phone, contact_name) values ($1, '申込ボブ', '住所', '0000-00-0000', 'ボブ') returning id`,
+          [bob],
+        );
+        await asUser(alice, async (c) => {
+          const ins = await apply(c, '申込アリス');
+          const r = await c.query(`select name, status, user_id::text as owner from public.shop_applications`);
+          expect(r.rows).toEqual([{ name: '申込アリス', status: 'pending', owner: alice }]);
+          // 審査中は1件まで
+          await expectFail(c, () => apply(c, '申込アリス2'), /duplicate key/);
+          // 状態・申込者・審査の記録は直接書けない
+          await expectFail(c, () =>
+            c.query(`insert into public.shop_applications (name, address, phone, contact_name, status) values ('x', 'y', '0000-00-0000', 'z', 'approved')`),
+            /permission denied/,
+          );
+          await expectFail(c, () =>
+            c.query(`insert into public.shop_applications (user_id, name, address, phone, contact_name) values ($1, 'x', 'y', '0000-00-0000', 'z')`, [bob]),
+            /permission denied/,
+          );
+          await expectFail(c, () => c.query(`update public.shop_applications set status = 'approved'`), /permission denied/);
+          await expectFail(c, () => c.query(`delete from public.shop_applications`), /permission denied/);
+          // 他人の申し込みは取り下げられない。審査はスタッフだけ
+          await expectFail(c, () => c.query(`select public.withdraw_shop_application($1)`, [bobApp.rows[0].id]), /application_not_pending/);
+          await expectFail(c, () => c.query(`select public.reject_shop_application($1, 'x')`, [ins.rows[0].id]), /not_staff/);
+          await expectFail(c, () => c.query(`select public.approve_shop_application($1, 35, 135, true, null, null, null)`, [ins.rows[0].id]), /not_staff/);
+          // 取り下げたら、もう一度申し込める
+          await c.query(`select public.withdraw_shop_application($1)`, [ins.rows[0].id]);
+          await apply(c, '申込アリス3');
+        });
+        await asUser(null, async (c) => {
+          await expectFail(c, () => c.query(`select * from public.shop_applications`), /permission denied/);
+        });
+        await asAdmin(`delete from public.shop_applications where id = $1`, [bobApp.rows[0].id]);
+      });
+
+      it('スタッフはすべての申し込みを見て、承認すると掲載店になる。見送りの理由は本人に見える', async () => {
+        const apps = await asAdmin(
+          `insert into public.shop_applications (user_id, name, address, phone, contact_name, latitude, longitude, services) values
+             ($1, '申込承認', '住所', '0000-00-0000', 'アリス', null, null, '{車検}'),
+             ($2, '申込見送り', '住所', '0000-00-0000', 'ボブ', 35.1, 135.1, '{}')
+           returning id, name`,
+          [alice, bob],
+        );
+        const id = (name: string) => apps.rows.find((r) => r.name === name).id;
+        await asUser(taniguchi, async (c) => {
+          const r = await c.query(`select count(*)::int as n from public.shop_applications where id = any($1)`, [apps.rows.map((x) => x.id)]);
+          expect(r.rows[0].n).toBe(2);
+          // 位置が無いまま承認はできない
+          await expectFail(c, () => c.query(`select public.approve_shop_application($1, null, null, true, null, null, null)`, [id('申込承認')]), /location_required/);
+          const shop = await c.query(`select public.approve_shop_application($1, 35.0, 135.0, true, current_date - 1, null, 'ご契約ありがとうございます') as id`, [
+            id('申込承認'),
+          ]);
+          const row = await c.query(`select name, services, is_published, latitude from public.shops where id = $1`, [shop.rows[0].id]);
+          expect(row.rows).toEqual([{ name: '申込承認', services: ['車検'], is_published: true, latitude: 35.0 }]);
+          // 審査が済んだものは、もう一度審査できない
+          await expectFail(c, () => c.query(`select public.reject_shop_application($1, 'x')`, [id('申込承認')]), /application_not_pending/);
+          await c.query(`select public.reject_shop_application($1, '対象の地域外のため')`, [id('申込見送り')]);
+
+          // 同じトランザクションのまま申し込んだ本人に切り替え、結果が見えることを確かめる
+          await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [alice]);
+          const mine = await c.query(`select status, review_note, shop_id is not null as linked from public.shop_applications`);
+          expect(mine.rows).toEqual([{ status: 'approved', review_note: 'ご契約ありがとうございます', linked: true }]);
+          const shops = await c.query(`select name from public.shops where name = '申込承認'`);
+          expect(shops.rowCount).toBe(1);
+          await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [bob]);
+          const bobs = await c.query(`select status, review_note from public.shop_applications`);
+          expect(bobs.rows).toEqual([{ status: 'rejected', review_note: '対象の地域外のため' }]);
+        });
+      });
+    });
   });
 
   it('タイヤ・ブレーキ：他人の記録は見えず、Ledra から来た記録は書き換えられない', async () => {
