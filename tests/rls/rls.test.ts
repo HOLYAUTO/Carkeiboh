@@ -871,8 +871,9 @@ describe.skipIf(!pool)('RLS', () => {
           const shop = await c.query(`select public.approve_shop_application($1, 35.0, 135.0, true, current_date - 1, null, 'ご契約ありがとうございます') as id`, [
             id('申込承認'),
           ]);
-          const row = await c.query(`select name, services, is_published, latitude from public.shops where id = $1`, [shop.rows[0].id]);
-          expect(row.rows).toEqual([{ name: '申込承認', services: ['車検'], is_published: true, latitude: 35.0 }]);
+          // アプリからの申し込みは宣伝広告（掲載料あり）として登録する
+          const row = await c.query(`select name, services, is_published, latitude, listing_kind from public.shops where id = $1`, [shop.rows[0].id]);
+          expect(row.rows).toEqual([{ name: '申込承認', services: ['車検'], is_published: true, latitude: 35.0, listing_kind: 'ad' }]);
           // 審査が済んだものは、もう一度審査できない
           await expectFail(c, () => c.query(`select public.reject_shop_application($1, 'x')`, [id('申込承認')]), /application_not_pending/);
           await c.query(`select public.reject_shop_application($1, '対象の地域外のため')`, [id('申込見送り')]);

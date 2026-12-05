@@ -181,7 +181,7 @@ function Review({ app }: { app: ShopApplicationRow }) {
             <DateField label="掲載の終了日（任意・この日まで）" value={endsOn} onChange={setEndsOn} optional />
             <ToggleRow
               title="公開する"
-              description="オフのままなら、掲載店に登録するだけで利用者の画面には出しません（ご契約・掲載料を確かめてから公開する場合）。"
+              description="アプリからの申し込みは宣伝広告（掲載料をいただく）として登録し、「PR・広告」と表示します。オフのままなら登録だけで利用者の画面には出しません（ご契約・掲載料のお支払いを確かめてから公開する場合）。"
               value={publish}
               onChange={setPublish}
             />

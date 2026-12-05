@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, RefreshControl, View } from 'react-native';
+import { ShopKindBadge } from '../../components/ShopKindBadge';
 import { SponsorSlot } from '../../components/SponsorSlot';
 import { AppText, Badge, Button, Card, EmptyState, IconButton, QueryFallback, Screen, ScreenHeader, Skeleton } from '../../components/ui';
 import { useShops, type ShopRow } from '../../lib/data';
@@ -38,8 +39,10 @@ export default function Shops() {
 
   return (
     <Screen header={header} refreshControl={<RefreshControl refreshing={shops.isRefetching} onRefresh={() => void shops.refetch()} tintColor={colors.textSecondary} />}>
-      {/* 掲載料をいただいている店舗であることを明示する（広告であることが分かるように） */}
-      <AppText variant="caption">【PR】イジログに掲載している整備工場です。距離は現在地からの直線距離です。</AppText>
+      {/* 掲載料をいただいている店舗（宣伝広告）であることを明示する（広告であることが分かるように） */}
+      <AppText variant="caption">
+        「PR・広告」と付いた店舗は、掲載料をいただいて載せている宣伝広告です。距離は現在地からの直線距離です。
+      </AppText>
       {(location.state.status === 'denied' || location.state.status === 'unavailable') && (
         <Card>
           <AppText variant="caption">
@@ -62,7 +65,9 @@ export default function Shops() {
 
       <Card>
         <AppText variant="label">整備工場の方へ</AppText>
-        <AppText variant="caption">イジログへの掲載を、アプリから申し込めます。審査のあと、料金と条件をご連絡します。</AppText>
+        <AppText variant="caption">
+          イジログへの掲載（宣伝広告・掲載料あり）を、アプリから申し込めます。審査のあと、掲載料と条件をご連絡します。
+        </AppText>
         <Button title="掲載を申し込む" variant="secondary" icon="storefront-outline" onPress={() => router.push('/shops/apply')} />
       </Card>
     </Screen>
@@ -86,6 +91,7 @@ function ShopCard({ shop, distanceKm }: { shop: ShopRow; distanceKm: number | nu
           {distanceKm != null && <Badge label={formatDistance(distanceKm)} />}
           <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </View>
+        <ShopKindBadge kind={shop.listing_kind} />
         <AppText variant="caption">{shop.address}</AppText>
         {shop.services.length > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs }}>

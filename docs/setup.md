@@ -112,9 +112,11 @@ curl -X POST "$SUPABASE_URL/functions/v1/notify-dispatch" \
 
 ### アプリからの申し込み（2026-12-05 追加）
 
+掲載は宣伝広告として扱い、掲載料をいただきます（たにぐち自動車の自社の店舗を除く）。
+
 1. 整備工場の方が、ログインしたアカウントで「整備工場」タブの一番下の「掲載を申し込む」から申し込む（店舗の情報・ご担当者の連絡先。お店にいれば「現在地を使う」で位置も送れる）。審査中の申し込みは1人1件まで
-2. 運営スタッフ（7章で登録した人）が、設定の「運営メニュー → 整備工場の掲載の申し込み」で内容を確かめ、ご担当者に連絡する（料金・条件）
-3. 「承認して掲載店に登録する」で `shops` に登録する。位置が無ければ、Google マップで店舗を長押しして出る「緯度, 経度」を貼り付ける。「公開する」をオンにすると掲載期間中に利用者の画面に出る（オフなら登録だけ）
+2. 運営スタッフ（7章で登録した人）が、設定の「運営メニュー → 整備工場の掲載の申し込み」で内容を確かめ、ご担当者に連絡する（掲載料・条件）
+3. 「承認して掲載店に登録する」で `shops` に登録する。位置が無ければ、Google マップで店舗を長押しして出る「緯度, 経度」を貼り付ける。「公開する」をオンにすると掲載期間中に利用者の画面に出る（オフなら登録だけ。掲載料のお支払いを確かめてから公開する）
 4. 見送るときは「今回は見送る」。「申し込んだ方への連絡」に書いた文は、承認・見送りのどちらでも申し込んだ方の画面に出る
 
 承認したあとの内容の変更・公開の切り替え・掲載の終了は、下の SQL で行います（掲載店の管理画面はまだない。`社内資料/要確認一覧.md` 105）。
@@ -124,10 +126,12 @@ curl -X POST "$SUPABASE_URL/functions/v1/notify-dispatch" \
 掲載料の契約ができた整備工場を、Supabase の SQL エディタ（service_role）で登録します。
 
 ```sql
-insert into public.shops (name, address, phone, latitude, longitude, business_hours, services, is_published, listing_starts_on, listing_ends_on, display_priority)
+insert into public.shops (name, address, phone, latitude, longitude, business_hours, services, is_published, listing_starts_on, listing_ends_on, display_priority, listing_kind)
 values ('株式会社たにぐち自動車', '（住所）', '0000-00-0000', 35.0000, 135.0000, '9:00〜18:00（日曜定休）',
-        array['オイル交換', '車検', '一般整備'], true, '2026-11-01', null, 100);
+        array['オイル交換', '車検', '一般整備'], true, '2026-11-01', null, 100, 'own');
 ```
+
+- `listing_kind`：たにぐち自動車の自社の店舗は `'own'`（広告ではないので「PR」を付けない）。競合他社などの整備工場は `'ad'`（既定）で、**宣伝広告として掲載料をいただき**、一覧・詳細に「PR・広告」と出す（2026-12-05 決定）。アプリからの申し込みを承認した店舗は `'ad'` になる
 
 - 緯度・経度は Google マップで店舗を長押しすると表示される値を使う
 - 掲載を止めるときは `is_published = false`、契約の終わりは `listing_ends_on` に入れる

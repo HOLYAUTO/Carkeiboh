@@ -31,7 +31,7 @@ function List() {
   return (
     <Screen refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.textSecondary} />}>
       <AppText variant="caption">
-        整備工場の方が、アプリの「整備工場」タブから申し込んだものです。承認すると掲載店に登録され、公開すれば掲載期間中に利用者の画面に出ます。見送るときの理由は、申し込んだ方の画面に出ます。
+        整備工場の方が、アプリの「整備工場」タブから申し込んだものです。掲載は宣伝広告として掲載料をいただきます。承認すると広告の掲載店として登録され、公開すれば掲載期間中に利用者の画面に出ます。見送るときの理由は、申し込んだ方の画面に出ます。
       </AppText>
       <Segmented<Filter>
         options={[
