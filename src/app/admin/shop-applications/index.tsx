@@ -52,7 +52,6 @@ function List() {
             <PressableRow key={a.id} onPress={() => router.push({ pathname: '/admin/shop-applications/[id]', params: { id: a.id } })}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                 <Badge label={STAFF_STATUS_LABELS[a.status]} tone={a.status === 'pending' ? 'caution' : a.status === 'approved' ? 'accent' : 'neutral'} />
-                {a.latitude == null && a.status === 'pending' && <Badge label="位置なし" tone="neutral" />}
               </View>
               <AppText numberOfLines={2} style={{ fontFamily: fonts.semibold }}>{a.name}</AppText>
               <AppText variant="caption" numberOfLines={1}>{a.address}</AppText>

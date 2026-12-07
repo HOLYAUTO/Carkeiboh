@@ -59,19 +59,3 @@ export function useCurrentPosition() {
 
   return { state, request, position: state.status === 'ready' ? state.position : null };
 }
-
-/**
- * 「現在地を使う」を押したときに1回だけ位置を取る（掲載の申し込みで、店舗の位置として送る）。
- * 許可が無ければ 'denied'、取れなければ null
- */
-export async function readPositionOnce(): Promise<LatLng | 'denied' | null> {
-  try {
-    let permission = await Location.getForegroundPermissionsAsync();
-    if (!permission.granted && permission.canAskAgain) permission = await Location.requestForegroundPermissionsAsync();
-    if (!permission.granted) return 'denied';
-    const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    return { latitude: current.coords.latitude, longitude: current.coords.longitude };
-  } catch {
-    return null;
-  }
-}

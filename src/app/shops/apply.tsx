@@ -1,13 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText, Badge, Button, Card, ChoiceChips, Divider, Field, QueryFallback, Screen, SectionTitle } from '../../components/ui';
+import { AppText, Badge, Button, Card, ChoiceChips, Field, QueryFallback, Screen, SectionTitle } from '../../components/ui';
 import { alertError, confirmDestructive } from '../../lib/alerts';
 import { APP_OWNER, DEVELOPER } from '../../lib/config';
-import { withCode } from '../../lib/error-codes';
 import { jstDate } from '../../lib/format';
-import { formatLatLng, type LatLng } from '../../lib/geo';
-import { readPositionOnce } from '../../lib/location';
 import { SHOP_SERVICE_OPTIONS, validateShopApplication } from '../../lib/shop-application-form';
 import {
   SHOP_APPLICATION_STATUS_LABELS,
@@ -16,7 +13,6 @@ import {
   withdrawShopApplication,
   type ShopApplicationRow,
 } from '../../lib/shop-applications';
-import { spacing } from '../../theme';
 
 /**
  * 整備工場の掲載の申し込み（整備工場の方向け）。「整備工場」タブの一番下から開く。
@@ -36,7 +32,7 @@ export default function ApplyShop() {
           掲載した整備工場は、「整備工場」タブに「PR・広告」として近い順で表示され、利用者がルート検索・電話・Webサイトからお店に来られるようになります。
         </AppText>
         <AppText variant="caption">
-          イジログへの掲載は宣伝広告として扱い、掲載料（広告料）をいただきます。掲載には審査があります（掲載料と条件は、審査のあとにご担当者さまへご連絡します）。申し込んだだけでは料金はかかりません。
+          イジログへの掲載は宣伝広告として扱い、{APP_OWNER}が掲載料（広告料）をいただきます。掲載料は、掲載の期間ごとの前払いです。掲載には審査があり、金額と条件は審査のあとにご担当者さまへご連絡します。申し込んだだけでは料金はかかりません。
         </AppText>
       </Card>
 
@@ -108,31 +104,13 @@ function ApplyForm() {
   const [description, setDescription] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [services, setServices] = useState<string[]>([]);
-  const [location, setLocation] = useState<LatLng | null>(null);
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [message, setMessage] = useState('');
-  const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const toggleService = (s: string) =>
     setServices((list) => (list.includes(s) ? list.filter((x) => x !== s) : SHOP_SERVICE_OPTIONS.filter((x) => x === s || list.includes(x))));
-
-  const useHere = async () => {
-    setLocating(true);
-    try {
-      const result = await readPositionOnce();
-      if (result === 'denied') {
-        Alert.alert('現在地を使えません', withCode('位置情報の使用が許可されていません。店舗の位置は、審査のときに運営が住所から調べます。', 'IJ-PERM-002'));
-      } else if (!result) {
-        Alert.alert('現在地を取得できませんでした', withCode('電波の良いところで、もう一度お試しください。店舗の位置は、審査のときに運営が住所から調べることもできます。', 'IJ-LOC-001'));
-      } else {
-        setLocation(result);
-      }
-    } finally {
-      setLocating(false);
-    }
-  };
 
   const submit = async () => {
     const { errors, input } = validateShopApplication({
@@ -143,7 +121,6 @@ function ApplyForm() {
       description,
       websiteUrl,
       services,
-      location,
       contactName,
       contactEmail,
       message,
@@ -185,24 +162,7 @@ function ApplyForm() {
           <AppText variant="label">対応できる作業（任意・いくつでも）</AppText>
           <ChoiceChips options={SHOP_SERVICE_OPTIONS.map((s) => ({ value: s, label: s }))} value={services} onChange={toggleService} />
         </View>
-        <Divider />
-        <View style={{ gap: spacing.sm }}>
-          <AppText variant="label">店舗の位置（任意）</AppText>
-          <AppText variant="caption">
-            いまお店にいるときは「現在地を使う」を押すと、地図に出す位置として送ります。お店の外にいるときは押さずに申し込んでください（審査のときに運営が住所から調べます）。
-          </AppText>
-          {location && <AppText selectable>{formatLatLng(location)}</AppText>}
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <View style={{ flex: 1 }}>
-              <Button title={location ? '取り直す' : '現在地を使う'} variant="secondary" icon="locate-outline" loading={locating} onPress={useHere} />
-            </View>
-            {location && (
-              <View style={{ flex: 1 }}>
-                <Button title="位置を外す" variant="plain" onPress={() => setLocation(null)} />
-              </View>
-            )}
-          </View>
-        </View>
+        <AppText variant="caption">地図に出す店舗の位置は、審査のときに運営が住所から調べて入れます。</AppText>
       </Card>
 
       <SectionTitle>ご担当者さま（掲載はしません）</SectionTitle>

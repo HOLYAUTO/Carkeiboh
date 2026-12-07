@@ -10,7 +10,6 @@ const base: ShopApplicationValues = {
   description: '',
   websiteUrl: '',
   services: ['車検'],
-  location: null,
   contactName: '山田',
   contactEmail: '',
   message: '',
@@ -23,8 +22,6 @@ describe('掲載の申し込みの入力', () => {
     expect(input).toMatchObject({
       name: '〇〇自動車',
       phone: '012-345-6789',
-      latitude: null,
-      longitude: null,
       business_hours: null,
       website_url: null,
       contact_email: null,
@@ -33,9 +30,10 @@ describe('掲載の申し込みの入力', () => {
     });
   });
 
-  it('現在地を使ったときは緯度・経度を入れる', () => {
-    const { input } = validateShopApplication({ ...base, location: { latitude: 35.1, longitude: 135.2 } });
-    expect(input).toMatchObject({ latitude: 35.1, longitude: 135.2 });
+  it('店舗の位置は送らない（審査のときに運営が住所から調べる）', () => {
+    const { input } = validateShopApplication(base);
+    expect(input).not.toHaveProperty('latitude');
+    expect(input).not.toHaveProperty('longitude');
   });
 
   it('必須の項目と形の誤りを知らせる', () => {
