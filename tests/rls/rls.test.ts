@@ -571,8 +571,11 @@ describe.skipIf(!pool)('RLS', () => {
       await asUser(alice, async (c) => {
         const r = await c.query(`select name from public.shops`);
         expect(r.rows.map((x) => x.name)).toEqual(['掲載中']);
-        await expectFail(c, () => c.query(`update public.shops set name = 'x'`), /permission denied/);
-        await expectFail(c, () => c.query(`insert into public.shops (name, address, latitude, longitude) values ('x', 'y', 0, 0)`), /permission denied/);
+        // 書き込みの列はスタッフ用に許しているが、行の権限（スタッフだけ）で止まる
+        const u = await c.query(`update public.shops set name = 'x'`);
+        expect(u.rowCount).toBe(0);
+        await expectFail(c, () => c.query(`insert into public.shops (name, address, latitude, longitude) values ('x', 'y', 0, 0)`), /row-level security/);
+        await expectFail(c, () => c.query(`delete from public.shops`), /permission denied/);
       });
       await asUser(null, async (c) => {
         await expectFail(c, () => c.query(`select * from public.shops`), /permission denied/);
@@ -805,6 +808,60 @@ describe.skipIf(!pool)('RLS', () => {
       });
     });
 
+    describe('掲載店の管理', () => {
+      afterAll(async () => {
+        await asAdmin(`delete from public.shops where name like '管理%'`);
+      });
+
+      it('スタッフは下書きも見て登録・変更でき、利用者はできない。削除は誰もできない', async () => {
+        const draft = await asAdmin(`insert into public.shops (name, address, latitude, longitude, is_published) values ('管理の下書き', '住所', 35, 135, false) returning id`);
+        const draftId = draft.rows[0].id;
+        await asUser(alice, async (c) => {
+          const r = await c.query(`select name from public.shops where id = $1`, [draftId]);
+          expect(r.rowCount).toBe(0);
+          await expectFail(c, () => c.query(`insert into public.shops (name, address, latitude, longitude) values ('x', 'y', 0, 0)`), /row-level security/);
+          const u = await c.query(`update public.shops set is_published = true where id = $1`, [draftId]);
+          expect(u.rowCount).toBe(0);
+          await expectFail(c, () => c.query(`select * from public.shop_referral_stats(current_date, current_date)`), /not_staff/);
+        });
+        await asUser(taniguchi, async (c) => {
+          const r = await c.query(`select name from public.shops where id = $1`, [draftId]);
+          expect(r.rows).toEqual([{ name: '管理の下書き' }]);
+          const ins = await c.query(
+            `insert into public.shops (name, address, latitude, longitude, listing_kind, display_priority, is_published) values ('管理の自社', '住所', 35, 135, 'own', 100, true) returning listing_kind`,
+          );
+          expect(ins.rows[0].listing_kind).toBe('own');
+          const u = await c.query(`update public.shops set is_published = true, listing_ends_on = current_date + 30 where id = $1`, [draftId]);
+          expect(u.rowCount).toBe(1);
+          await expectFail(c, () => c.query(`delete from public.shops where id = $1`, [draftId]), /permission denied/);
+          await expectFail(c, () => c.query(`update public.shops set created_at = now() where id = $1`, [draftId]), /permission denied/);
+        });
+      });
+
+      it('送客は掲載中の店舗にだけ記録でき（スタッフが下書きを見ても数えない）、集計はスタッフが読める', async () => {
+        const shops = await asAdmin(
+          `insert into public.shops (name, address, latitude, longitude, is_published, listing_starts_on) values
+             ('管理の掲載中', '住所', 35, 135, true, current_date - 1), ('管理の非公開', '住所', 35, 135, false, current_date - 1)
+           returning id, name`,
+        );
+        const id = (name: string) => shops.rows.find((r) => r.name === name).id;
+        await asAdmin(`insert into public.shop_referrals (shop_id, user_id, action) values ($1, $2, 'view'), ($1, $2, 'route'), ($1, $3, 'call')`, [
+          id('管理の掲載中'),
+          alice,
+          bob,
+        ]);
+        await asUser(holy, async (c) => {
+          await expectFail(c, () => c.query(`insert into public.shop_referrals (shop_id, action) values ($1, 'view')`, [id('管理の非公開')]), /row-level security/);
+          const today = `(now() at time zone 'Asia/Tokyo')::date`;
+          const r = await c.query(
+            `select views::int, routes::int, calls::int, websites::int, users::int from public.shop_referral_stats(${today}, ${today}) where shop_id = $1`,
+            [id('管理の掲載中')],
+          );
+          expect(r.rows).toEqual([{ views: 1, routes: 1, calls: 1, websites: 0, users: 2 }]);
+        });
+      });
+    });
+
     describe('整備工場の掲載の申し込み', () => {
       const apply = (c: pg.PoolClient, name: string, extra = '') =>
         c.query(
@@ -852,6 +909,33 @@ describe.skipIf(!pool)('RLS', () => {
           await expectFail(c, () => c.query(`select * from public.shop_applications`), /permission denied/);
         });
         await asAdmin(`delete from public.shop_applications where id = $1`, [bobApp.rows[0].id]);
+      });
+
+      it('スタッフへの通知の記録は利用者が書けず、通知の送り先はサーバーだけが読める', async () => {
+        await asUser(alice, async (c) => {
+          await expectFail(c, () =>
+            c.query(
+              `insert into public.shop_applications (name, address, phone, contact_name, staff_notified_at) values ('x', 'y', '0000-00-0000', 'z', now())`,
+            ),
+            /permission denied/,
+          );
+          await expectFail(c, () => c.query(`select * from public.staff_push_tokens()`), /permission denied/);
+        });
+        await asAdmin(`insert into public.push_tokens (token, user_id, platform) values ('tok-staff', $1, 'ios'), ('tok-user', $2, 'ios')`, [holy, alice]);
+        try {
+          const c = await pool!.connect();
+          try {
+            await c.query('begin');
+            await c.query('set local role service_role');
+            const r = await c.query(`select token from public.staff_push_tokens() where token like 'tok-%'`);
+            expect(r.rows.map((x) => x.token)).toEqual(['tok-staff']);
+          } finally {
+            await c.query('rollback');
+            c.release();
+          }
+        } finally {
+          await asAdmin(`delete from public.push_tokens where token like 'tok-%'`);
+        }
       });
 
       it('スタッフはすべての申し込みを見て、承認すると掲載店になる。見送りの理由は本人に見える', async () => {

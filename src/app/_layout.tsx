@@ -167,6 +167,8 @@ function RootNavigator() {
         <Stack.Screen name="admin/announcements/[id]" options={{ title: 'お知らせの編集' }} />
         <Stack.Screen name="admin/sponsors/index" options={{ title: 'スポンサー広告の管理' }} />
         <Stack.Screen name="admin/sponsors/[id]" options={{ title: '広告の編集' }} />
+        <Stack.Screen name="admin/shops/index" options={{ title: '掲載店の管理' }} />
+        <Stack.Screen name="admin/shops/[id]" options={{ title: '掲載店の編集' }} />
         <Stack.Screen name="admin/shop-applications/index" options={{ title: '掲載の申し込み' }} />
         <Stack.Screen name="admin/shop-applications/[id]" options={{ title: '申し込みの審査' }} />
         <Stack.Screen name="vehicles/index" options={{ title: 'クルマの切り替え・追加' }} />

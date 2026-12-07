@@ -55,7 +55,11 @@ function Review({ app }: { app: ShopApplicationRow }) {
   const pending = app.status === 'pending';
 
   const refresh = () =>
-    Promise.all([qc.invalidateQueries({ queryKey: ['managedShopApplications'] }), qc.invalidateQueries({ queryKey: ['shops'] })]);
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['managedShopApplications'] }),
+      qc.invalidateQueries({ queryKey: ['managedShops'] }),
+      qc.invalidateQueries({ queryKey: ['shops'] }),
+    ]);
 
   const approve = async () => {
     const errors: string[] = [];
@@ -204,10 +208,16 @@ function Review({ app }: { app: ShopApplicationRow }) {
       ) : (
         <Card>
           <Row label="申し込んだ方への連絡" value={app.review_note ?? '（なし）'} />
-          {app.status === 'approved' && (
-            <AppText variant="caption">
-              掲載店の内容の変更・公開の切り替え・掲載の終了は、いまは Supabase の SQL エディタで行います（docs/setup.md 5章）。
-            </AppText>
+          {app.status === 'approved' && app.shop_id && (
+            <>
+              <AppText variant="caption">掲載店の内容の変更・公開の切り替え・掲載の終了は、掲載店の管理で行います。</AppText>
+              <Button
+                title="掲載店を開く"
+                variant="secondary"
+                icon="storefront-outline"
+                onPress={() => router.push({ pathname: '/admin/shops/[id]', params: { id: app.shop_id! } })}
+              />
+            </>
           )}
         </Card>
       )}

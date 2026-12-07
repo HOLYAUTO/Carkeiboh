@@ -147,6 +147,8 @@ export default function Settings() {
             <Divider />
             <ListRow title="スポンサー広告の管理" detail="広告枠の掲載・表示回数" onPress={() => router.push('/admin/sponsors')} />
             <Divider />
+            <ListRow title="掲載店の管理" detail="整備工場タブの掲載店・送客の数" onPress={() => router.push('/admin/shops')} />
+            <Divider />
             <ListRow
               title="整備工場の掲載の申し込み"
               detail="申し込みの審査・掲載店への登録"

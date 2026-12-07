@@ -105,3 +105,33 @@ export function useAnnouncementNotificationTaps() {
     router.push({ pathname: '/announcements/[id]', params: { id: data.announcementId } });
   }, [response, qc]);
 }
+
+function isShopApplication(data: unknown): data is { kind: 'shop_application'; applicationId?: string } {
+  return (data as { kind?: unknown } | undefined)?.kind === 'shop_application';
+}
+
+/**
+ * 運営スタッフへの「掲載の申し込みが届きました」の通知を押したら、審査の画面（複数なら一覧）を開く。
+ * 届いたときは、運営メニューの件数と一覧を読み直す
+ */
+export function useShopApplicationNotificationTaps() {
+  const qc = useQueryClient();
+  const response = Notifications.useLastNotificationResponse();
+
+  useEffect(() => {
+    const sub = Notifications.addNotificationReceivedListener((notification) => {
+      if (isShopApplication(notification.request.content.data)) qc.invalidateQueries({ queryKey: ['managedShopApplications'] });
+    });
+    return () => sub.remove();
+  }, [qc]);
+
+  useEffect(() => {
+    if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const data = response.notification.request.content.data;
+    if (!isShopApplication(data)) return;
+    Notifications.clearLastNotificationResponse();
+    qc.invalidateQueries({ queryKey: ['managedShopApplications'] });
+    if (typeof data.applicationId === 'string') router.push({ pathname: '/admin/shop-applications/[id]', params: { id: data.applicationId } });
+    else router.push('/admin/shop-applications');
+  }, [response, qc]);
+}

@@ -2,7 +2,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth';
 import { unwrap } from '../db';
+import { isShopLive, type ShopListingKind } from '../shop-listing';
 import { supabase } from '../supabase';
+import { todayJst } from './vehicles';
+
+export type { ShopListingKind };
 
 export interface ShopRow {
   id: string;
@@ -18,11 +22,14 @@ export interface ShopRow {
   display_priority: number;
   /** own：たにぐち自動車の自社の店舗／ad：掲載料をいただいている宣伝広告（競合他社など） */
   listing_kind: ShopListingKind;
+  is_published: boolean;
+  listing_starts_on: string;
+  listing_ends_on: string | null;
 }
 
-export type ShopListingKind = 'own' | 'ad';
-
-/** 掲載中の整備工場（掲載期間外・非公開の店舗は RLS で返らない） */
+/**
+ * 掲載中の整備工場。利用者には掲載期間外・非公開の店舗は RLS で返らないが、運営スタッフには返るため、ここでも掲載中に絞る
+ */
 export function useShops() {
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -30,13 +37,20 @@ export function useShops() {
     queryKey: ['shops', userId],
     enabled: !!userId,
     staleTime: 10 * 60_000,
-    queryFn: async () =>
-      unwrap(
+    queryFn: async () => {
+      const today = todayJst();
+      const rows = unwrap(
         await supabase
           .from('shops')
-          .select('id, name, address, phone, latitude, longitude, business_hours, description, website_url, services, display_priority, listing_kind')
+          .select(
+            'id, name, address, phone, latitude, longitude, business_hours, description, website_url, services, display_priority, listing_kind, is_published, listing_starts_on, listing_ends_on',
+          )
+          .eq('is_published', true)
+          .lte('listing_starts_on', today)
           .order('name'),
-      ) as ShopRow[],
+      ) as ShopRow[];
+      return rows.filter((s) => isShopLive(s, today));
+    },
   });
 }
 
