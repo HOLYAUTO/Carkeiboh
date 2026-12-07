@@ -901,9 +901,11 @@ describe.skipIf(!pool)('RLS', () => {
           await expectFail(c, () => c.query(`select public.withdraw_shop_application($1)`, [bobApp.rows[0].id]), /application_not_pending/);
           await expectFail(c, () => c.query(`select public.reject_shop_application($1, 'x')`, [ins.rows[0].id]), /not_staff/);
           await expectFail(c, () => c.query(`select public.approve_shop_application($1, 35, 135, true, null, null, null)`, [ins.rows[0].id]), /not_staff/);
-          // 取り下げたら、もう一度申し込める
+          // 取り下げたら、もう一度申し込める。古い版のアプリが店舗の位置（端末の現在地）を送っても残さない
           await c.query(`select public.withdraw_shop_application($1)`, [ins.rows[0].id]);
-          await apply(c, '申込アリス3');
+          const again = await apply(c, '申込アリス3', '35.1, 135.1');
+          const loc = await c.query(`select latitude, longitude from public.shop_applications where id = $1`, [again.rows[0].id]);
+          expect(loc.rows).toEqual([{ latitude: null, longitude: null }]);
         });
         await asUser(null, async (c) => {
           await expectFail(c, () => c.query(`select * from public.shop_applications`), /permission denied/);
@@ -942,7 +944,7 @@ describe.skipIf(!pool)('RLS', () => {
         const apps = await asAdmin(
           `insert into public.shop_applications (user_id, name, address, phone, contact_name, latitude, longitude, services) values
              ($1, '申込承認', '住所', '0000-00-0000', 'アリス', null, null, '{車検}'),
-             ($2, '申込見送り', '住所', '0000-00-0000', 'ボブ', 35.1, 135.1, '{}')
+             ($2, '申込見送り', '住所', '0000-00-0000', 'ボブ', null, null, '{}')
            returning id, name`,
           [alice, bob],
         );

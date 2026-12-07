@@ -2,8 +2,6 @@
  * 整備工場の掲載の申し込みの入力を確かめる（画面から切り離して試験できるよう、React Native に依存しない）。
  * 長さ・形の決まりは DB（マイグレーション 20261205000001_shop_applications.sql）の制約と同じにする
  */
-import type { LatLng } from './geo';
-
 /** 対応できる作業の選択肢（一覧のラベルに出す）。仮の並び（社内資料/要確認一覧.md 105） */
 export const SHOP_SERVICE_OPTIONS = [
   'オイル交換',
@@ -26,7 +24,6 @@ export interface ShopApplicationValues {
   description: string;
   websiteUrl: string;
   services: string[];
-  location: LatLng | null;
   contactName: string;
   contactEmail: string;
   message: string;
@@ -37,8 +34,6 @@ export interface ShopApplicationInput {
   name: string;
   address: string;
   phone: string;
-  latitude: number | null;
-  longitude: number | null;
   business_hours: string | null;
   description: string | null;
   website_url: string | null;
@@ -96,8 +91,6 @@ export function validateShopApplication(v: ShopApplicationValues): { errors: str
       name,
       address,
       phone,
-      latitude: v.location?.latitude ?? null,
-      longitude: v.location?.longitude ?? null,
       business_hours: businessHours || null,
       description: description || null,
       website_url: websiteUrl || null,

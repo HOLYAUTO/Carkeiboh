@@ -7,7 +7,7 @@ import { AppText, Badge, Button, Card, DateField, Divider, ErrorView, Field, Que
 import { alertError, askToConfirm } from '../../../lib/alerts';
 import { todayJst } from '../../../lib/data';
 import { jstDateTime } from '../../../lib/format';
-import { formatLatLng, mapSearchUrl, parseLatLng, pinUrl, telUrl } from '../../../lib/geo';
+import { mapSearchUrl, parseLatLng, pinUrl, telUrl } from '../../../lib/geo';
 import { openUrl } from '../../../lib/maps';
 import {
   approveShopApplication,
@@ -44,8 +44,7 @@ function Row({ label, value }: { label: string; value: string | null }) {
 
 function Review({ app }: { app: ShopApplicationRow }) {
   const qc = useQueryClient();
-  const applied = app.latitude != null && app.longitude != null ? { latitude: app.latitude, longitude: app.longitude } : null;
-  const [locationText, setLocationText] = useState(applied ? formatLatLng(applied) : '');
+  const [locationText, setLocationText] = useState('');
   const [publish, setPublish] = useState(false);
   const [startsOn, setStartsOn] = useState<string | null>(todayJst());
   const [endsOn, setEndsOn] = useState<string | null>(null);
@@ -136,7 +135,6 @@ function Review({ app }: { app: ShopApplicationRow }) {
         <Row label="Webサイト" value={app.website_url} />
         <Row label="対応できる作業" value={app.services.length > 0 ? app.services.join('・') : null} />
         <Row label="お店の紹介" value={app.description} />
-        <Row label="店舗の位置（申し込んだ方が現在地で送ったもの）" value={applied ? formatLatLng(applied) : '（なし）'} />
       </Card>
 
       <SectionTitle>ご担当者さま（掲載しない）</SectionTitle>

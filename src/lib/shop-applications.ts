@@ -23,8 +23,6 @@ export interface ShopApplicationRow {
   name: string;
   address: string;
   phone: string;
-  latitude: number | null;
-  longitude: number | null;
   business_hours: string | null;
   description: string | null;
   website_url: string | null;
@@ -40,7 +38,7 @@ export interface ShopApplicationRow {
 }
 
 const COLUMNS =
-  'id, name, address, phone, latitude, longitude, business_hours, description, website_url, services, contact_name, contact_email, message, status, review_note, reviewed_at, shop_id, created_at';
+  'id, name, address, phone, business_hours, description, website_url, services, contact_name, contact_email, message, status, review_note, reviewed_at, shop_id, created_at';
 
 /** 審査中のものが無くなった（ほかのスタッフが審査した・本人が取り下げた）ときの DB のエラーを、専用のコードにする */
 function rethrowNotPending(e: unknown): never {
