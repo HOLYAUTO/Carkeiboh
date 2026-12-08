@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { businessAmount, withConsumptionTax } from '@domain/bookkeeping.ts';
+import { findPossibleDuplicates } from '@domain/duplicates.ts';
 import { calculateFuelCost, fuelEconomySegments, isValidFuelLiters, isValidFuelUnitPrice } from '@domain/fuel.ts';
 import { checkOdoEntry } from '@domain/odo.ts';
 import { distanceUnitLabel, fromKm, toKm } from '@domain/units.ts';
@@ -9,6 +10,7 @@ import type { RecordDraft } from '@shared/record-draft.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { alertError, askToConfirm } from '../lib/alerts';
 import {
+  expensesForMatch,
   fuelFills,
   saveExpense,
   saveOdoReading,
@@ -268,6 +270,24 @@ export function RecordForm({
     return askToConfirm('入力を確認してください', warnings.map((w) => w.message).join('\n\n'), { cancel: '修正する', ok: 'このまま登録' });
   };
 
+  /**
+   * 新しく入れる支出が、登録済みの支出と重なっていないかを確かめる（二重計上の防止。開発構想 2章・6章）。
+   * 止めはせず、重なりそうな記録を見せて「このまま登録」か「見直す」かを選んでもらう
+   */
+  const confirmNotDuplicate = async (): Promise<boolean> => {
+    if (target || isOdoOnly || isWearKind(kind) || amountYen == null) return true;
+    const category = kind;
+    const matches = findPossibleDuplicates({ date, category, amountYen, fuelLiters: isFuel ? litersN : null }, expensesForMatch(bundle.expenses));
+    if (matches.length === 0) return true;
+    const lines = matches.slice(0, 3).map((m) => `・${m.message}`);
+    if (matches.length > 3) lines.push(`ほか${matches.length - 3}件`);
+    return askToConfirm(
+      '同じ支出が登録済みかもしれません',
+      `${lines.join('\n')}\n\n同じ支出を二度登録すると、維持費が多く数えられます。別の支出なら、このまま登録してください。`,
+      { cancel: '見直す', ok: 'このまま登録' },
+    );
+  };
+
   /** 項目に合わせて保存し、`/records/[id]` で開くための ID を返す */
   const saveRecord = async (): Promise<string> => {
     const vehicleId = bundle.vehicle.id;
@@ -302,7 +322,7 @@ export function RecordForm({
   };
 
   const save = async () => {
-    if (!valid || !(await confirmOdo())) return;
+    if (!valid || !(await confirmOdo()) || !(await confirmNotDuplicate())) return;
     setBusy(true);
     try {
       const recordRef = await saveRecord();
