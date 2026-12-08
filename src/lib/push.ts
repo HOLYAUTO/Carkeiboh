@@ -58,6 +58,23 @@ export async function registerForPush(ask: boolean): Promise<PushStatus> {
   return status;
 }
 
+/**
+ * この端末の通知の宛先をサーバーから外す（ログアウトの前）。機種変更で古い端末からログアウトしたあとに、
+ * 古い端末へ通知が届き続けないようにする。許可が無い・失敗したときは何もしない（ログアウトは止めない）
+ */
+export async function unregisterPushToken(): Promise<void> {
+  try {
+    if (!Device.isDevice) return;
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
+    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    await supabase.from('push_tokens').delete().eq('token', token);
+  } catch {
+    // 外せなくても、送れなくなった宛先はサーバーが送信のときに消す
+  }
+}
+
 function isFuelVisit(data: unknown): data is { kind: 'fuel_visit'; station?: string } {
   return (data as { kind?: unknown } | undefined)?.kind === 'fuel_visit';
 }
