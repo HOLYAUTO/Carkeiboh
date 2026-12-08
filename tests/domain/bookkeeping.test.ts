@@ -3,6 +3,8 @@ import {
   annualBookkeeping,
   bookkeepingCsv,
   bookkeepingLine,
+  bookkeepingLines,
+  loanKindForAcquisition,
   canBeOnAccount,
   consumptionTaxPercentOn,
   defaultBookkeepingYear,
@@ -144,5 +146,42 @@ describe('defaultBookkeepingYear', () => {
     expect(defaultBookkeepingYear('2027-02-15')).toBe(2026);
     expect(defaultBookkeepingYear('2027-03-31')).toBe(2026);
     expect(defaultBookkeepingYear('2026-11-07')).toBe(2026);
+  });
+});
+
+describe('ローンの元金と利息', () => {
+  const loan: BookkeepingExpense = { ...base, category: 'loan_lease', amountYen: 30000, loanKind: 'loan', interestYen: 1200 };
+
+  it('ローンは利息（支払利息・消費税なし）と元金（経費にしない）に分ける', () => {
+    const lines = bookkeepingLines(loan, 50);
+    expect(lines.map((l) => [l.account, l.amountYen, l.consumptionTaxYen, l.businessYen])).toEqual([
+      ['支払利息', 1200, 0, 600],
+      ['元金の返済（経費にしない）', 28800, 0, 0],
+    ]);
+  });
+
+  it('利息が分からなければ、全額を元金の行にして知らせる（経費を多く数えない）', () => {
+    const lines = bookkeepingLines({ ...loan, interestYen: null });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ account: '元金の返済（経費にしない）', businessYen: 0, loanInterestMissing: true });
+  });
+
+  it('リース・未設定は今までどおりリース料（消費税あり）', () => {
+    expect(bookkeepingLines({ ...loan, loanKind: 'lease', interestYen: null })[0]).toMatchObject({ account: 'リース料', consumptionTaxYen: 2727 });
+    expect(bookkeepingLines({ ...loan, loanKind: null, interestYen: null })[0].account).toBe('リース料');
+  });
+
+  it('記録に無ければ、車両の取得・契約の形を使う', () => {
+    expect(loanKindForAcquisition('residual_loan')).toBe('loan');
+    expect(loanKindForAcquisition('residual_lease')).toBe('lease');
+    expect(loanKindForAcquisition('cash')).toBeNull();
+    expect(bookkeepingLines({ ...loan, loanKind: null }, null, 'loan')[0].account).toBe('支払利息');
+  });
+
+  it('年のまとめで、利息の分からないローンの件数を数える', () => {
+    const r = annualBookkeeping([loan, { ...loan, interestYen: null }], 2026, null);
+    expect(r.loanInterestMissingCount).toBe(1);
+    expect(r.businessYen).toBe(1200);
+    expect(r.totalYen).toBe(60000);
   });
 });

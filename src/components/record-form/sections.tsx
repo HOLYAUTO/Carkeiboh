@@ -70,12 +70,25 @@ export function WearFields({
 }
 
 /** 自動車税・重量税を計算できないときの案内 */
-export function TaxSpecNotice({ kind, specComplete, specLabel }: { kind: 'car_tax' | 'shaken'; specComplete: boolean; specLabel: string }) {
+export function TaxSpecNotice({
+  kind,
+  specComplete,
+  specLabel,
+  reason,
+}: {
+  kind: 'car_tax' | 'shaken';
+  specComplete: boolean;
+  specLabel: string;
+  /** 自動で計算できない理由（グリーン化特例・エコカー減税・特種用途車など） */
+  reason?: string | null;
+}) {
   const tax = kind === 'car_tax' ? '自動車税' : '重量税';
   return (
     <>
       <AppText variant="caption">
-        {specComplete
+        {specComplete && reason
+          ? reason
+          : specComplete
           ? `このクルマ（${specLabel}）の${tax}は自動で計算できません。${kind === 'car_tax' ? '納付書' : '請求書'}の金額を入れてください。`
           : `車検証の内容を入れると、${tax}を自動で計算します。`}
       </AppText>

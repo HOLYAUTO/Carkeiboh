@@ -50,7 +50,7 @@ export function useVehicleCertificate(vehicle: VehicleRow | undefined) {
  * 車検証を保存する。
  * ナンバーが未登録なら車検証のナンバーを入れ、満了日が今の車検の期限と違えば期限も更新する
  */
-export async function saveVehicleCertificate(vehicle: VehicleRow, cert: VehicleCertificate, currentShakenDueOn: IsoDate | null) {
+export async function saveVehicleCertificate(vehicle: Pick<VehicleRow, 'id' | 'plate_number'>, cert: VehicleCertificate, currentShakenDueOn: IsoDate | null) {
   const certRow: Record<string, unknown> = { vehicle_id: vehicle.id };
   for (const k of CERTIFICATE_TABLE_FIELDS) certRow[snake(k)] = cert[k];
   unwrap(await supabase.from('vehicle_certificates').upsert(certRow, { onConflict: 'vehicle_id' }));

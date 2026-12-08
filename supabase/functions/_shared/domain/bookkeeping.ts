@@ -7,6 +7,8 @@
  * - 仕事で使う割合（家事按分）を掛けて、経費にする額を出す
  * - 年（1月〜12月）ごとに勘定科目でまとめ、表（CSV）にする
  *
+ * - ローンの支払いは、元金（経費にしない）と利息（支払利息・消費税なし）に分ける（要確認一覧 61・114）
+ *
  * 区分・科目・端数はいずれも仮の値（社内資料/要確認一覧.md の 59〜63）。税理士の確認で変わりうる。
  */
 import type { ExpenseCategory } from './costs.ts';
@@ -40,7 +42,7 @@ export const CATEGORY_BOOKKEEPING: Record<ExpenseCategory, { account: string; ta
   insurance: { account: '損害保険料', taxable: false },
   car_tax: { account: '租税公課', taxable: false },
   parking_toll: { account: '旅費交通費', taxable: true },
-  // ローンの元金は経費にならない（利息は支払利息）。仮にリース料として数える（社内資料/要確認一覧.md の 61）
+  // リース料。ローン（loanKind が loan）は bookkeepingLines で元金と利息に分ける（社内資料/要確認一覧.md の 61・114）
   loan_lease: { account: 'リース料', taxable: true },
   other: { account: '雑費', taxable: true },
 };
@@ -63,6 +65,23 @@ export function withConsumptionTax(baseYen: number, date: IsoDate, exemptYen = 0
   return { totalYen: baseYen + consumptionTaxYen, consumptionTaxYen };
 }
 
+export type LoanKind = 'loan' | 'lease';
+
+/** ローンの利息の勘定科目（消費税なし） */
+export const LOAN_INTEREST_ACCOUNT = '支払利息';
+/** ローンの元金の返済。経費にしない（帳簿では借入金を減らす） */
+export const LOAN_PRINCIPAL_ACCOUNT = '元金の返済（経費にしない）';
+
+/**
+ * 車両の「取得・契約の形」から、ローン・リースの支出の既定の扱い。
+ * 現金一括・その他・未設定は決めない（リース料として数える。今までどおり）
+ */
+export function loanKindForAcquisition(acquisitionType: string | null | undefined): LoanKind | null {
+  if (acquisitionType === 'loan' || acquisitionType === 'residual_loan') return 'loan';
+  if (acquisitionType === 'lease' || acquisitionType === 'residual_lease') return 'lease';
+  return null;
+}
+
 export interface BookkeepingExpense {
   date: IsoDate;
   category: ExpenseCategory;
@@ -76,6 +95,10 @@ export interface BookkeepingExpense {
   exemptYen: number | null;
   fuel: { fuelType: FuelType | null; liters: number | null; unitPrice: number | null; basis: FuelPriceBasis | null } | null;
   note: string | null;
+  /** ローン・リースの支出：ローンかリースか（null は車両の取得・契約の形から決める） */
+  loanKind?: LoanKind | null;
+  /** ローンの支払いのうち利息。null は分からない */
+  interestYen?: number | null;
 }
 
 export interface BookkeepingLine {
@@ -94,6 +117,8 @@ export interface BookkeepingLine {
   /** 経費にする額に含まれる消費税 */
   businessConsumptionTaxYen: number;
   note: string | null;
+  /** ローンの支払いで、利息が分からず元金と利息に分けられなかった */
+  loanInterestMissing?: boolean;
 }
 
 /** 税込の金額に含まれる消費税（消費税のかからない分を除いて逆算。1円未満切り捨て） */
@@ -158,6 +183,40 @@ export function bookkeepingLine(e: BookkeepingExpense, businessPercent: number |
   };
 }
 
+/**
+ * 支出1件を帳簿の行にする。ふつうは1行。ローンの支払いは、利息（支払利息・消費税なし）と元金（経費にしない）の2行に分ける。
+ * 利息が分からないローンの支払いは、経費を多く数えないよう全額を元金の行にし、loanInterestMissing を付ける。
+ * defaultLoanKind：loanKind が無い記録の扱い（車両の取得・契約の形。loanKindForAcquisition）
+ */
+export function bookkeepingLines(e: BookkeepingExpense, businessPercent: number | null = null, defaultLoanKind: LoanKind | null = null): BookkeepingLine[] {
+  const loanKind = e.category === 'loan_lease' ? (e.loanKind ?? defaultLoanKind) : null;
+  if (loanKind !== 'loan') return [bookkeepingLine(e, businessPercent)];
+  const pct = clampPercent(businessPercent);
+  const line = (account: string, amountYen: number, isExpense: boolean, extra: Partial<BookkeepingLine> = {}): BookkeepingLine => ({
+    date: e.date,
+    category: e.category,
+    account,
+    amountYen,
+    consumptionTaxYen: 0,
+    exemptYen: amountYen,
+    onAccount: e.onAccount,
+    businessPercent: pct,
+    businessYen: isExpense ? businessAmount(amountYen, pct) : 0,
+    businessConsumptionTaxYen: 0,
+    note: e.note,
+    ...extra,
+  });
+  const interest = e.interestYen;
+  if (interest == null || !Number.isFinite(interest) || interest < 0) {
+    return [line(LOAN_PRINCIPAL_ACCOUNT, e.amountYen, false, { loanInterestMissing: true })];
+  }
+  const interestYen = Math.min(Math.round(interest), e.amountYen);
+  const lines: BookkeepingLine[] = [];
+  if (interestYen > 0) lines.push(line(LOAN_INTEREST_ACCOUNT, interestYen, true));
+  if (e.amountYen - interestYen > 0) lines.push(line(LOAN_PRINCIPAL_ACCOUNT, e.amountYen - interestYen, false));
+  return lines;
+}
+
 export interface AccountTotal {
   account: string;
   amountYen: number;
@@ -180,15 +239,22 @@ export interface AnnualBookkeeping {
   /** かけ（後払い）で記録した件数と金額（年末に未払いが残っていないか確かめるため） */
   onAccountCount: number;
   onAccountYen: number;
+  /** 利息が分からず、元金と利息に分けられなかったローンの支払いの件数（画面で入力を勧める） */
+  loanInterestMissingCount: number;
 }
 
 /** 1年分（1月1日〜12月31日）の帳簿。確定申告は1月〜12月の分を翌年に申告する */
-export function annualBookkeeping(expenses: BookkeepingExpense[], year: number, businessPercent: number | null = null): AnnualBookkeeping {
+export function annualBookkeeping(
+  expenses: BookkeepingExpense[],
+  year: number,
+  businessPercent: number | null = null,
+  defaultLoanKind: LoanKind | null = null,
+): AnnualBookkeeping {
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
   const lines = expenses
     .filter((e) => e.date >= from && e.date <= to)
-    .map((e) => bookkeepingLine(e, businessPercent))
+    .flatMap((e) => bookkeepingLines(e, businessPercent, defaultLoanKind))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const totals = new Map<string, AccountTotal>();
   for (const l of lines) {
@@ -212,6 +278,7 @@ export function annualBookkeeping(expenses: BookkeepingExpense[], year: number, 
     businessConsumptionTaxYen: lines.reduce((s, l) => s + l.businessConsumptionTaxYen, 0),
     onAccountCount: onAccount.length,
     onAccountYen: onAccount.reduce((s, l) => s + l.amountYen, 0),
+    loanInterestMissingCount: lines.filter((l) => l.loanInterestMissing).length,
   };
 }
 
