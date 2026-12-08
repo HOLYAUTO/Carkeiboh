@@ -1,5 +1,5 @@
 /** 記録フォームの入力値と、その初期値・税額の計算 */
-import { automobileTaxFor, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor } from '@domain/vehicle-tax.ts';
+import { automobileTaxFor, automobileTaxUnsupportedReason, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor, weightTaxUnsupportedReason } from '@domain/vehicle-tax.ts';
 import { canBeOnAccount, loanKindForAcquisition, type LoanKind } from '@domain/bookkeeping.ts';
 import { calculateFuelCost, type FuelType } from '@domain/fuel.ts';
 import { dailyPace, estimatedMeterReading } from '@domain/pace.ts';
@@ -129,5 +129,10 @@ export function recordTaxes(kind: RecordKind, vehicle: VehicleRow, certificate: 
     specComplete: !!(spec.vehicleClass && spec.firstRegisteredOn && spec.powertrain),
     /** 税額を出したい項目なのに、計算できない */
     needsSpec: (kind === 'car_tax' && !carTax) || (kind === 'shaken' && !weightTax),
+    /** 自動で計算できない理由（グリーン化特例・エコカー減税・特種用途車など） */
+    unsupportedReason:
+      kind === 'car_tax' ? automobileTaxUnsupportedReason(spec, fiscalYearOf(date)) : kind === 'shaken' ? weightTaxUnsupportedReason(spec, date) : null,
+    /** 計算した額への断り */
+    note: carTax?.note ?? weightTax?.note ?? null,
   };
 }
