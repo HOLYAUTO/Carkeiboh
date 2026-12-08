@@ -1181,6 +1181,155 @@ describe.skipIf(!pool)('RLS', () => {
     }
   });
 
+  describe('運営スタッフの招待', () => {
+    const holy = randomUUID();
+    const taniguchi = randomUUID();
+    const newcomer = randomUUID();
+
+    beforeAll(async () => {
+      await asAdmin(`insert into auth.users (id) values ($1), ($2), ($3)`, [holy, taniguchi, newcomer]);
+      await asAdmin(`insert into public.staff_members (user_id, org, display_name) values ($1, 'holy', 'HOLY'), ($2, 'taniguchi', '店長')`, [holy, taniguchi]);
+    });
+
+    afterAll(async () => {
+      await asAdmin(`delete from public.staff_invites`);
+      await asAdmin(`delete from auth.users where id = any($1)`, [[holy, taniguchi, newcomer]]);
+    });
+
+    it('招待コードを作れるのはスタッフだけ。たにぐち自動車は自社の分だけ、HOLY は両社の分を作れる', async () => {
+      await asUser(alice, async (c) => {
+        await expectFail(c, () => c.query(`select public.create_staff_invite('taniguchi', '山田')`), /not_staff/);
+        await expectFail(c, () => c.query(`insert into public.staff_invites (code, org, display_name) values ('ABCDEFGH', 'holy', 'x')`), /permission denied/);
+        const r = await c.query(`select count(*)::int as n from public.staff_invites`);
+        expect(r.rows[0].n).toBe(0);
+      });
+      await asUser(null, async (c) => {
+        await expectFail(c, () => c.query(`select public.create_staff_invite('holy', 'x')`), /permission denied/);
+      });
+      await asUser(taniguchi, async (c) => {
+        await expectFail(c, () => c.query(`select public.create_staff_invite('holy', '山田')`), /not_staff/);
+        const r = await c.query(`select * from public.create_staff_invite('taniguchi', ' 山田 ')`);
+        expect(r.rows[0]).toMatchObject({ org: 'taniguchi', display_name: '山田', created_by: taniguchi, used_at: null });
+        expect(r.rows[0].code).toMatch(/^[2-9A-HJ-NP-Z]{8}$/);
+        await expectFail(c, () => c.query(`select public.create_staff_invite('taniguchi', '  ')`), /staff_invites_display_name_check/);
+      });
+      await asUser(holy, async (c) => {
+        const a = await c.query(`select org from public.create_staff_invite('holy', '佐藤')`);
+        const b = await c.query(`select org from public.create_staff_invite('taniguchi', '鈴木')`);
+        expect([a.rows[0].org, b.rows[0].org]).toEqual(['holy', 'taniguchi']);
+      });
+    });
+
+    it('招待コードは、追加・解除できる会社の分だけ見える', async () => {
+      await asAdmin(
+        `insert into public.staff_invites (code, org, display_name) values ('HHHHHHHH', 'holy', 'H'), ('TTTTTTTT', 'taniguchi', 'T')`,
+      );
+      try {
+        await asUser(taniguchi, async (c) => {
+          const r = await c.query(`select code from public.staff_invites order by code`);
+          expect(r.rows.map((x) => x.code)).toEqual(['TTTTTTTT']);
+          await expectFail(c, () => c.query(`update public.staff_invites set used_at = now()`), /permission denied/);
+        });
+        await asUser(holy, async (c) => {
+          const r = await c.query(`select code from public.staff_invites order by code`);
+          expect(r.rows.map((x) => x.code)).toEqual(['HHHHHHHH', 'TTTTTTTT']);
+        });
+      } finally {
+        await asAdmin(`delete from public.staff_invites`);
+      }
+    });
+
+    it('コードを入れるとその会社のスタッフになり、コードは1回だけ使える', async () => {
+      await asAdmin(`insert into public.staff_invites (code, org, display_name) values ('K7M2Q9XA', 'taniguchi', '新人')`);
+      try {
+        await asUser(newcomer, async (c) => {
+          await expectFail(c, () => c.query(`select public.redeem_staff_invite('ZZZZZZZZ')`), /invite_invalid/);
+          // 小文字・区切り・空白は読み替える
+          const r = await c.query(`select public.redeem_staff_invite(' k7m2-q9xa ') as org`);
+          expect(r.rows[0].org).toBe('taniguchi');
+          const me = await c.query(`select org, display_name from public.staff_members`);
+          expect(me.rows).toEqual([{ org: 'taniguchi', display_name: '新人' }]);
+          await expectFail(c, () => c.query(`select public.redeem_staff_invite('K7M2Q9XA')`), /already_staff/);
+          // 使ったことは記録され（たにぐち自動車のスタッフになったので見える）、ほかの人はもう使えない
+          const used = await c.query(`select used_by from public.staff_invites where code = 'K7M2Q9XA'`);
+          expect(used.rows[0].used_by).toBe(newcomer);
+          await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [alice]);
+          await expectFail(c, () => c.query(`select public.redeem_staff_invite('K7M2Q9XA')`), /invite_invalid/);
+        });
+        // スタッフが既にいる人は、ほかのコードも使えない
+        await asAdmin(`insert into public.staff_invites (code, org, display_name) values ('HQLY2345', 'holy', '別の会社')`);
+        await asUser(taniguchi, async (c) => {
+          await expectFail(c, () => c.query(`select public.redeem_staff_invite('HQLY2345')`), /already_staff/);
+        });
+        await asUser(null, async (c) => {
+          await expectFail(c, () => c.query(`select public.redeem_staff_invite('HQLY2345')`), /permission denied/);
+        });
+      } finally {
+        await asAdmin(`delete from public.staff_members where user_id = $1`, [newcomer]);
+        await asAdmin(`delete from public.staff_invites`);
+      }
+    });
+
+    it('期限切れ・取り消したコードは使えない。取り消せるのは管理できる会社の、使われる前のコードだけ', async () => {
+      const inv = await asAdmin(
+        `insert into public.staff_invites (code, org, display_name, expires_at) values
+           ('EXP23456', 'taniguchi', '期限切れ', now() - interval '1 minute'),
+           ('REV23456', 'taniguchi', '取り消す', now() + interval '7 days'),
+           ('HLY23456', 'holy', 'HOLYの分', now() + interval '7 days')
+         returning id, code`,
+      );
+      const id = (code: string) => inv.rows.find((r) => r.code === code).id;
+      try {
+        await asUser(newcomer, async (c) => {
+          await expectFail(c, () => c.query(`select public.redeem_staff_invite('EXP23456')`), /invite_invalid/);
+        });
+        await asUser(alice, async (c) => {
+          await expectFail(c, () => c.query(`select public.revoke_staff_invite($1)`, [id('REV23456')]), /not_staff/);
+        });
+        await asUser(taniguchi, async (c) => {
+          await expectFail(c, () => c.query(`select public.revoke_staff_invite($1)`, [id('HLY23456')]), /not_staff/);
+          await expectFail(c, () => c.query(`select public.revoke_staff_invite($1)`, [id('EXP23456')]), /invite_not_active/);
+        });
+        await asUser(taniguchi, async (c) => {
+          await c.query(`select public.revoke_staff_invite($1)`, [id('REV23456')]);
+          await expectFail(c, () => c.query(`select public.revoke_staff_invite($1)`, [id('REV23456')]), /invite_not_active/);
+          await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [newcomer]);
+          await expectFail(c, () => c.query(`select public.redeem_staff_invite('REV23456')`), /invite_invalid/);
+        });
+      } finally {
+        await asAdmin(`delete from public.staff_invites`);
+      }
+    });
+
+    it('スタッフの一覧と解除は、管理できる会社の分だけ。自分は外せない', async () => {
+      await asUser(alice, async (c) => {
+        const r = await c.query(`select * from public.list_staff_members()`);
+        expect(r.rows).toEqual([]);
+        await expectFail(c, () => c.query(`select public.remove_staff_member($1)`, [taniguchi]), /not_staff/);
+      });
+      await asUser(taniguchi, async (c) => {
+        const r = await c.query(`select org, display_name, is_me from public.list_staff_members()`);
+        expect(r.rows).toEqual([{ org: 'taniguchi', display_name: '店長', is_me: true }]);
+        await expectFail(c, () => c.query(`select public.remove_staff_member($1)`, [holy]), /not_staff/);
+        await expectFail(c, () => c.query(`select public.remove_staff_member($1)`, [taniguchi]), /cannot_remove_self/);
+      });
+      await asUser(holy, async (c) => {
+        const r = await c.query(`select org, is_me from public.list_staff_members()`);
+        expect(r.rows).toEqual([
+          { org: 'holy', is_me: true },
+          { org: 'taniguchi', is_me: false },
+        ]);
+        await expectFail(c, () => c.query(`select public.remove_staff_member($1)`, [holy]), /cannot_remove_self/);
+        await c.query(`select public.remove_staff_member($1)`, [taniguchi]);
+        const after = await c.query(`select count(*)::int as n from public.list_staff_members()`);
+        expect(after.rows[0].n).toBe(1);
+      });
+      // asUser はロールバックするので、たにぐち自動車のスタッフは残っている
+      const kept = await asAdmin(`select count(*)::int as n from public.staff_members where user_id = $1`, [taniguchi]);
+      expect(kept.rows[0].n).toBe(1);
+    });
+  });
+
   describe('複数台プランの課金', () => {
     const erin = randomUUID();
     const vehicles: string[] = [];
