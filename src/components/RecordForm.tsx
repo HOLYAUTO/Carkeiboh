@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { businessAmount, withConsumptionTax } from '@domain/bookkeeping.ts';
+import { businessAmount, withConsumptionTax, type LoanKind } from '@domain/bookkeeping.ts';
+import { findPossibleDuplicates } from '@domain/duplicates.ts';
+import { checkPhotoDate } from '@domain/photo-date.ts';
 import { calculateFuelCost, fuelEconomySegments, isValidFuelLiters, isValidFuelUnitPrice } from '@domain/fuel.ts';
 import { checkOdoEntry } from '@domain/odo.ts';
 import { distanceUnitLabel, fromKm, toKm } from '@domain/units.ts';
@@ -9,6 +11,7 @@ import type { RecordDraft } from '@shared/record-draft.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { alertError, askToConfirm } from '../lib/alerts';
 import {
+  expensesForMatch,
   fuelFills,
   saveExpense,
   saveOdoReading,
@@ -47,6 +50,27 @@ function litersText(n: number | null): string {
 }
 
 
+/** レシートの品目ごとの判定（車に関係しない品目を除いた・分からない品目がある）を、利用者に知らせる文 */
+function receiptItemNotes(d: RecordDraft, usesAmount: boolean): string[] {
+  if (!usesAmount) return [];
+  const list = (items: { name: string; amountYen: number }[]) => items.map((i) => `${i.name} ${yen(i.amountYen)}`).join('、');
+  const notes: string[] = [];
+  if (d.excludedItems?.length && d.receiptTotalYen != null) {
+    notes.push(
+      d.amountYen != null
+        ? `車に関係しない品目（${list(d.excludedItems)}）を除いた金額を入れました（レシートの合計 ${yen(d.receiptTotalYen)}）。${d.excludedEstimated ? '税の書き方から、割合で分けた見込みです。' : ''}`
+        : `レシートの品目（${list(d.excludedItems)}）は、車に関係しないようです。金額は入れていません。`,
+    );
+  }
+  if (d.uncertainItems?.length) notes.push(`車に関係するか分からない品目（${list(d.uncertainItems)}）は、金額に含めています。`);
+  return notes;
+}
+
+const LOAN_KIND_OPTIONS: { value: LoanKind; label: string }[] = [
+  { value: 'loan', label: 'ローン（残価設定型を含む）' },
+  { value: 'lease', label: 'リース' },
+];
+
 const WORK_KIND_OPTIONS = (Object.keys(WORK_KIND_LABELS) as WorkKind[]).map((v) => ({ value: v, label: WORK_KIND_LABELS[v] }));
 /** 1件の記録を入れる・直すフォーム。項目（kind）によって出す入力欄を変える */
 export function RecordForm({
@@ -74,7 +98,8 @@ export function RecordForm({
   const [initial] = useState(() => initialValues(bundle, kind, unit, target, prefill?.note));
   const [form, setForm] = useState(initial);
   const update = (patch: Partial<FormValues>) => setForm((f) => ({ ...f, ...patch }));
-  const { date, liters, unitPrice, fuelType, onAccount, fullTank, note, replaced, remaining, filterChanged, workKind, parts } = form;
+  const { date, liters, unitPrice, fuelType, onAccount, fullTank, note, replaced, remaining, filterChanged, workKind, parts, loanKind, interest } = form;
+  const isLoan = kind === 'loan_lease';
   const hasWork = kind === 'maintenance' || kind === 'repair';
   // 新しい記録は、走行距離にペースからの見込みを最初から入れておく（自分で入れるまで。日付を変えたら見込みも変わる）
   const [odoTouched, setOdoTouched] = useState(!!target);
@@ -157,7 +182,10 @@ export function RecordForm({
   const amountValid = amountYen == null ? !amountRequired : Number.isFinite(amountYen) && amountYen > 0 && amountYen < 100_000_000;
   const remainingValid = remainingMm == null || (Number.isFinite(remainingMm) && remainingMm <= 30);
   const fuelValid = !isFuel || (litersValid && unitPriceValid);
-  const valid = !!date && odoValid && amountValid && remainingValid && fuelValid && exemptOk;
+  // ローンのうち利息（任意）。金額より大きくはできない
+  const interestN = isLoan && loanKind === 'loan' ? parseInteger(interest) : null;
+  const interestOk = interestN == null || (Number.isFinite(interestN) && interestN >= 0 && (amountYen == null || interestN <= amountYen));
+  const valid = !!date && odoValid && amountValid && remainingValid && fuelValid && exemptOk && interestOk;
 
   // 見込みの走行距離や自動で入れた金額だけでは、入力途中にしない（比べるのは入力欄に入れた値）
   const dirty = isDirty(form, initial);
@@ -178,6 +206,10 @@ export function RecordForm({
     if (d.date) {
       patch.date = drafted.date = d.date;
       filled.push('日付');
+    } else if (d.odo != null && d.photoTakenOn && d.photoTakenOn <= bundle.today) {
+      // メーターの写真の走行距離は、写真を撮った日の値
+      patch.date = drafted.date = d.photoTakenOn;
+      filled.push('日付（写真を撮った日）');
     }
     if (d.odo != null) {
       patch.odoText = drafted.odo = String(d.odo);
@@ -230,10 +262,17 @@ export function RecordForm({
     // タイヤ・ブレーキは走行距離を中心に読み取る（金額は使わない）。整備・走行距離と出ても選び直しを勧めない
     const sameKind = d.category === kind || (wear && (d.category === 'maintenance' || d.category === 'odometer'));
     const otherKind = d.category && !sameKind ? `内容は「${kindLabel(d.category)}」のようです。項目が違う場合は選び直してください。` : '';
+    const checks = [
+      ...receiptItemNotes(d, !isOdoOnly && !wear),
+      ...checkPhotoDate({ takenOn: d.photoTakenOn ?? null, recordDate: d.date ?? null, hasOdo: d.odo != null, today: bundle.today }).map((w) => w.message),
+    ];
     setDraftNotice(
-      filled.length > 0
-        ? `${filled.join('・')}を入れました。間違いがないか確かめてから記録してください。${otherKind}`
-        : `読み取れる内容がありませんでした。もう一度試すか、手で入力してください。${otherKind}`,
+      [
+        filled.length > 0
+          ? `${filled.join('・')}を入れました。間違いがないか確かめてから記録してください。${otherKind}`
+          : `読み取れる内容がありませんでした。もう一度試すか、手で入力してください。${otherKind}`,
+        ...checks,
+      ].join('\n\n'),
     );
   };
 
@@ -268,6 +307,24 @@ export function RecordForm({
     return askToConfirm('入力を確認してください', warnings.map((w) => w.message).join('\n\n'), { cancel: '修正する', ok: 'このまま登録' });
   };
 
+  /**
+   * 新しく入れる支出が、登録済みの支出と重なっていないかを確かめる（二重計上の防止。開発構想 2章・6章）。
+   * 止めはせず、重なりそうな記録を見せて「このまま登録」か「見直す」かを選んでもらう
+   */
+  const confirmNotDuplicate = async (): Promise<boolean> => {
+    if (target || isOdoOnly || isWearKind(kind) || amountYen == null) return true;
+    const category = kind;
+    const matches = findPossibleDuplicates({ date, category, amountYen, fuelLiters: isFuel ? litersN : null }, expensesForMatch(bundle.expenses));
+    if (matches.length === 0) return true;
+    const lines = matches.slice(0, 3).map((m) => `・${m.message}`);
+    if (matches.length > 3) lines.push(`ほか${matches.length - 3}件`);
+    return askToConfirm(
+      '同じ支出が登録済みかもしれません',
+      `${lines.join('\n')}\n\n同じ支出を二度登録すると、維持費が多く数えられます。別の支出なら、このまま登録してください。`,
+      { cancel: '見直す', ok: 'このまま登録' },
+    );
+  };
+
   /** 項目に合わせて保存し、`/records/[id]` で開くための ID を返す */
   const saveRecord = async (): Promise<string> => {
     const vehicleId = bundle.vehicle.id;
@@ -296,13 +353,14 @@ export function RecordForm({
       note: note.trim() || null,
       work: hasWork ? { kind: workKind || null, parts: parts.trim() || null } : null,
       fuel: isFuel ? { liters: litersN, unitPrice: unitPriceN, priceBasis: unitPriceN != null ? basis : null, fuelType, fullTank } : null,
+      loan: isLoan ? { kind: loanKind || null, interestYen: interestN } : null,
       payment,
     });
     return `expense:${saved.id}`;
   };
 
   const save = async () => {
-    if (!valid || !(await confirmOdo())) return;
+    if (!valid || !(await confirmOdo()) || !(await confirmNotDuplicate())) return;
     setBusy(true);
     try {
       const recordRef = await saveRecord();
@@ -418,7 +476,8 @@ export function RecordForm({
             mismatch={mismatchWith(carTax.amountYen) != null ? { enteredYen: fieldYen!, onUseComputed: () => applyComputedAmount('') } : null}
           />
         )}
-        {taxes.needsSpec && (kind === 'car_tax' || kind === 'shaken') && <TaxSpecNotice kind={kind} specComplete={taxes.specComplete} specLabel={taxes.specLabel} />}
+        {taxes.needsSpec && (kind === 'car_tax' || kind === 'shaken') && <TaxSpecNotice kind={kind} specComplete={taxes.specComplete} specLabel={taxes.specLabel} reason={taxes.unsupportedReason} />}
+        {taxes.note && <AppText variant="caption">{taxes.note}</AppText>}
         {!fuelCost && onAccountTotal && (
           <ComputedAmount
             input={`税抜 ${yen(fieldYen!)}${exemptN ? `（うち法定費用 ${yen(exemptN)}）` : ''}`}
@@ -435,6 +494,26 @@ export function RecordForm({
             value={filterChanged}
             onChange={(v) => update({ filterChanged: v })}
           />
+        )}
+        {isLoan && (
+          <>
+            <AppText variant="label">ローンかリースか</AppText>
+            <ChoiceChips options={LOAN_KIND_OPTIONS} value={loanKind || null} onChange={(v) => update({ loanKind: loanKind === v ? '' : v })} />
+            {loanKind === 'loan' && (
+              <Field
+                label="うち利息（任意）"
+                value={interest}
+                onChangeText={(v) => update({ interest: v })}
+                keyboardType="number-pad"
+                suffix="円"
+                hint={
+                  !interestOk
+                    ? '金額より小さい数字を入れてください'
+                    : '返済予定表の「利息」の欄の額です。確定申告のまとめで、利息は経費（支払利息）、元金は経費にしない額として分けます。'
+                }
+              />
+            )}
+          </>
         )}
         {kind === 'maintenance' && (
           <>
