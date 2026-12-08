@@ -172,6 +172,31 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
+  it('ローンの利息は、ローン・リースの支出のローンにだけ、金額の範囲で付けられる', async () => {
+    await asUser(alice, async (c) => {
+      const ok = await c.query(
+        `insert into public.expenses (vehicle_id, spent_on, category, amount_yen, loan_kind, interest_yen) values ($1, '2026-11-27', 'loan_lease', 30000, 'loan', 1200) returning interest_yen`,
+        [aliceVehicle],
+      );
+      expect(ok.rows[0].interest_yen).toBe(1200);
+      await expectFail(
+        c,
+        () => c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen, loan_kind) values ($1, '2026-11-27', 'fuel', 100, 'loan')`, [aliceVehicle]),
+        /expenses_loan_only_for_loan_lease/,
+      );
+      await expectFail(
+        c,
+        () => c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen, loan_kind, interest_yen) values ($1, '2026-11-27', 'loan_lease', 100, 'lease', 10)`, [aliceVehicle]),
+        /expenses_interest_only_for_loan/,
+      );
+      await expectFail(
+        c,
+        () => c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen, loan_kind, interest_yen) values ($1, '2026-11-27', 'loan_lease', 100, 'loan', 101)`, [aliceVehicle]),
+        /expenses_interest_within_amount/,
+      );
+    });
+  });
+
   it('かけ（後払い）の税抜の金額と、消費税のかからない分を DB でも確かめる', async () => {
     await asUser(alice, async (c) => {
       const ok = await c.query(
