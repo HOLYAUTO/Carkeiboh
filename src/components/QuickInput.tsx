@@ -3,7 +3,9 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-native';
+import { exifTakenOn } from '@domain/photo-date.ts';
 import {
+  hasSeveralItemLines,
   isDraftSufficient,
   mergeDrafts,
   parseReceiptText,
@@ -87,10 +89,13 @@ export function QuickInput({
         return;
       }
     }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
+    // EXIF は撮影日だけを読む（古い写真・別の写真の照合。サーバーには送らない）
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, exif: true };
     const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     if (result.canceled) return;
     const asset = result.assets[0];
+    const takenOn = exifTakenOn(asset.exif);
+    const withTakenOn = (d: RecordDraft): RecordDraft => (takenOn ? { ...d, photoTakenOn: takenOn } : d);
 
     setReading(true);
     try {
@@ -104,8 +109,9 @@ export function QuickInput({
       // まず端末の中で読む（外部に送らない・無料）。決まった書き方のレシートやメーターはここで足りる
       const lines = await recognizeTextOnDevice(saved.uri);
       const onDevice = lines ? parseReceiptText(lines, kind, today) : {};
-      if (isDraftSufficient(kind, onDevice)) {
-        onDraft(onDevice, 'photo');
+      // 品目が何行もあるレシートは、車に関係しない品目が混ざっているかもしれないので、サーバーで品目ごとに読む
+      if (isDraftSufficient(kind, onDevice) && !(lines && hasSeveralItemLines(lines))) {
+        onDraft(withTakenOn(onDevice), 'photo');
         return;
       }
 
@@ -115,10 +121,10 @@ export function QuickInput({
         const { odoKm, ...onServer } = await invokeFunction<RecordDraft & { odoKm?: number }>('read-record-photo', { image: saved.base64, kind, unit });
         // 2026-11-05 より前のサーバーは走行距離を odoKm で返す
         if (onServer.odo == null && odoKm != null) onServer.odo = odoKm;
-        onDraft(mergeDrafts(onDevice, onServer), 'photo');
+        onDraft(withTakenOn(mergeDrafts(onDevice, onServer)), 'photo');
       } catch (e) {
         if (Object.keys(onDevice).length === 0) throw e;
-        onDraft(onDevice, 'photo');
+        onDraft(withTakenOn(onDevice), 'photo');
       }
     } catch (e) {
       alertError('読み取れませんでした', e);

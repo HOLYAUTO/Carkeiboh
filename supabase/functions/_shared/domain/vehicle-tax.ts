@@ -9,7 +9,11 @@
  *   （2026-04-01 に名称が「自動車税種別割」から「自動車税」に変わったが、税額は変わらない）
  * - 重量税：継続検査の「当分の間税率」（エコカーは本則税率）。13年・18年経過で重くなる
  * 対応していない区分（特種用途車、事業用のバス、51人以上のバス、重課のかかる貨客兼用車、事業用・貨物の電気自動車の重量税など）は null を返す。
- * エコカー減税（重量税の免税・減免）、グリーン化特例（翌年度の軽課）、新車登録の年の月割は入れていない。
+ * グリーン化特例（新車登録の翌年度の軽課）：軽自動車の電気自動車（自家用・事業用の乗用）だけ、公表の額で計算する。
+ * それ以外で軽課になりうる年度（普通車の電気・ハイブリッド、燃費の軽課が残る 2026年度までの新車の翌年度）は、
+ * 額を確かめられないので null（自動で計算できません）にし、理由を taxUnsupportedReason で返す（社内資料/要確認一覧.md の 115）。
+ * エコカー減税：電気自動車の初回の車検（免税になりうる）は null。燃費の基準で本則税率になりうる車は、計算した額に note を付ける。
+ * 新車登録の年の月割は入れていない。
  * 税率が変わったら、下の表を直す。
  */
 import { addMonths, type IsoDate } from './dates.ts';
@@ -130,6 +134,56 @@ export interface VehicleTaxAmount {
   amountYen: number;
   /** 経年で重くなった税額か */
   heavy: boolean;
+  /** 計算した額についての断り（グリーン化特例を当てた・エコカー減税で安くなりうる、など） */
+  note?: string;
+}
+
+/**
+ * グリーン化特例（軽課）を確かめた範囲。新車新規登録がこの期間なら、翌年度の軽自動車税（電気自動車の乗用）を公表の額にする。
+ * 2025-04〜2026-03 登録（2026年度分）と、2026-04〜2028-03 登録（2027・2028年度分）。それより前の登録は確かめていない
+ */
+const GREEN_CONFIRMED_FROM: IsoDate = '2025-04-01';
+const GREEN_CONFIRMED_TO: IsoDate = '2028-03-31';
+/** 軽自動車税のグリーン化特例（概ね75%軽減）の額。電気自動車などの四輪乗用 */
+const KEI_GREEN_75 = { privatePassenger: 2700, commercialPassenger: 1800 };
+/** 燃費の基準による軽課（概ね50%）が残る最後の年度（2026年度税制改正で延長されなかった） */
+const LAST_FUEL_ECONOMY_GREEN_FISCAL_YEAR = 2026;
+
+/** 新車新規登録の翌年度か（グリーン化特例の軽課がかかりうる年度） */
+function isGreenYear(spec: VehicleTaxSpec, fiscalYear: number): boolean {
+  return !!spec.firstRegisteredOn && fiscalYearOf(spec.firstRegisteredOn) + 1 === fiscalYear;
+}
+
+/**
+ * 自動車税（軽自動車税）を自動で計算できない理由（グリーン化特例・特種用途車など）。計算できる・項目が足りないだけなら null
+ */
+export function automobileTaxUnsupportedReason(spec: VehicleTaxSpec, fiscalYear: number): string | null {
+  if (!spec.vehicleClass || !spec.firstRegisteredOn || !spec.powertrain) return null;
+  const usage = spec.usage ?? 'passenger';
+  if (usage === 'special') return '特種用途車（キャンピング車など）の税額は、確かめられていないため自動で計算できません。';
+  if (isGreenYear(spec, fiscalYear)) {
+    const kei = spec.vehicleClass === 'kei';
+    if (spec.powertrain === 'electric' && kei && usage === 'passenger' && spec.firstRegisteredOn >= GREEN_CONFIRMED_FROM && spec.firstRegisteredOn <= GREEN_CONFIRMED_TO) return null;
+    if (spec.powertrain === 'electric' || spec.powertrain === 'hybrid' || fiscalYear <= LAST_FUEL_ECONOMY_GREEN_FISCAL_YEAR) {
+      return '新車で登録した翌年度は、グリーン化特例で税が軽くなることがあります（電気自動車・プラグインハイブリッド車、燃費の良い車）。軽くなった額は自動で計算できないので、納付書の金額を入れてください。';
+    }
+  }
+  return null;
+}
+
+/** 重量税を自動で計算できない理由（電気自動車の初回の車検など）。計算できる・項目が足りないだけなら null */
+export function weightTaxUnsupportedReason(spec: VehicleTaxSpec, inspectedOn: IsoDate): string | null {
+  if (!spec.vehicleClass || !spec.firstRegisteredOn || !spec.powertrain) return null;
+  if ((spec.usage ?? 'passenger') === 'special') return '特種用途車（キャンピング車など）の重量税は、確かめられていないため自動で計算できません。';
+  if (spec.powertrain === 'electric' && isFirstContinuedInspection(spec.firstRegisteredOn, inspectedOn)) {
+    return '電気自動車などは、エコカー減税で最初の車検の重量税が免税になることがあります。自動で計算できないので、請求書の金額を入れてください。';
+  }
+  return null;
+}
+
+/** 新車から最初の継続検査か（乗用は新車から3年。前後の余裕を見て、初度登録から3年2か月まで） */
+function isFirstContinuedInspection(firstRegisteredOn: IsoDate, inspectedOn: IsoDate): boolean {
+  return inspectedOn.slice(0, 7) + '-01' <= addMonths(firstRegisteredOn.slice(0, 7) + '-01', 38);
 }
 
 function validPositive(n: number | null | undefined): n is number {
@@ -176,11 +230,15 @@ function standardAutomobileTax(spec: VehicleTaxSpec, heavy: boolean): number | n
 /** その年度の自動車税（軽自動車税）の年額。車検証の項目が足りない・対応していない区分なら null */
 export function automobileTaxFor(spec: VehicleTaxSpec, fiscalYear: number): VehicleTaxAmount | null {
   if (!spec.vehicleClass || !spec.firstRegisteredOn || !spec.powertrain) return null;
+  if (automobileTaxUnsupportedReason(spec, fiscalYear)) return null;
   const heavy = isHeavyAutomobileTax(spec, fiscalYear);
   if (spec.vehicleClass === 'kei') {
     const usage = spec.usage ?? 'passenger';
     if (usage !== 'passenger' && usage !== 'cargo') return null;
     const commercial = spec.businessClass === 'commercial';
+    if (isGreenYear(spec, fiscalYear) && spec.powertrain === 'electric' && usage === 'passenger') {
+      return { amountYen: commercial ? KEI_GREEN_75.commercialPassenger : KEI_GREEN_75.privatePassenger, heavy: false, note: 'グリーン化特例（新車登録の翌年度、概ね75%軽減）の額です。' };
+    }
     const t = KEI_TAX[`${commercial ? 'commercial' : 'private'}${usage === 'cargo' ? 'Cargo' : 'Passenger'}`];
     // 軽自動車税は市町村税。標準税率を超える市町村は無い（社内資料/要確認一覧.md の 70）
     return { amountYen: heavy ? t.heavy : spec.firstRegisteredOn >= '2015-04-01' ? t.since2015Apr : t.before, heavy };
@@ -238,6 +296,7 @@ export interface WeightTaxAmount extends VehicleTaxAmount {
  */
 export function weightTaxFor(spec: VehicleTaxSpec, inspectedOn: IsoDate, years?: number): WeightTaxAmount | null {
   if (!spec.vehicleClass || !spec.firstRegisteredOn || !spec.powertrain) return null;
+  if (weightTaxUnsupportedReason(spec, inspectedOn)) return null;
   const usage = spec.usage ?? 'passenger';
   if (usage !== 'passenger' && usage !== 'cargo') return null;
   const commercial = spec.businessClass === 'commercial';
@@ -247,15 +306,20 @@ export function weightTaxFor(spec: VehicleTaxSpec, inspectedOn: IsoDate, years?:
   const heavy = !eco && age !== 'normal';
   const rate = (t: WeightRates): number | null => (eco ? t.eco : t[age]);
 
+  // 燃費の基準を満たす自家用の乗用・軽は、継続検査でも本則税率（エコカーの欄）になりうる。車検証からは分からないので断りを付ける
+  const ecoNote =
+    !eco && !heavy && !commercial && usage === 'passenger'
+      ? '燃費の基準を満たす車は、エコカー減税でこれより安くなることがあります。正確な額は国土交通省の「次回自動車重量税額照会サービス」で確かめられます。'
+      : undefined;
   if (spec.vehicleClass === 'kei') {
     const r = rate(commercial ? WEIGHT_TAX_PER_YEAR.commercialKei : WEIGHT_TAX_PER_YEAR.privateKei);
-    return r == null ? null : { amountYen: r * y, heavy, years: y };
+    return r == null ? null : { amountYen: r * y, heavy, years: y, ...(ecoNote ? { note: ecoNote } : {}) };
   }
   if (usage === 'passenger') {
     const kg = spec.vehicleWeightKg;
     if (!validPositive(kg)) return null;
     const r = rate(commercial ? WEIGHT_TAX_PER_YEAR.commercialPassengerPerHalfTon : WEIGHT_TAX_PER_YEAR.privatePassengerPerHalfTon);
-    return r == null ? null : { amountYen: r * Math.ceil(kg / 500) * y, heavy, years: y };
+    return r == null ? null : { amountYen: r * Math.ceil(kg / 500) * y, heavy, years: y, ...(ecoNote ? { note: ecoNote } : {}) };
   }
   const gross = spec.grossWeightKg;
   if (!validPositive(gross)) return null;
