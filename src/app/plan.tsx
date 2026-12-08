@@ -107,12 +107,14 @@ export default function Plan() {
             <Button title="もう一度読み込む" variant="plain" loading={products.isFetching} onPress={() => products.refetch()} />
           </>
         )}
-        {storefrontIsJapan === false && (
+        {/* 商品を読めて申し込めるときは出さない。Sandbox（TestFlight・ad hoc 版）ではストアの国・地域が USA と出ることが多く、
+            購入できるのに IJ-BIL-003 が出て原因を取り違えたため（2026-12-02）。購入に失敗したときは、エラーの括弧内に国・地域を出す */}
+        {storefrontIsJapan === false && !plus && !products.isPending && (
           <AppText variant="caption">
             {describeError(
               new AppError(
                 'IJ-BIL-003',
-                `${STORE_NAME}の国・地域が日本になっていないため、料金が日本円で表示されず、申し込みもできないことがあります。`,
+                `${STORE_NAME}の国・地域が日本になっていないため、複数台プランを読み込めないことがあります。`,
                 `ストアの国・地域：${storefront}`,
               ),
             )}
