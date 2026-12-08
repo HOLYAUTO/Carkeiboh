@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>イジログ（旧称 カーケイボー）開発構想への対応状況のご報告</title>
+<!-- 同じ名前の PDF の元。Chromium（Playwright の page.pdf、A4）で PDF にした。直したら PDF も作り直す -->
+<style>
+  @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "IPAGothic", "IPAPGothic", sans-serif; color: #1f2933; font-size: 9.2pt; line-height: 1.6; margin: 0; }
+  .running { font-size: 8pt; color: #61707d; border-bottom: 1px solid #d5dde3; padding-bottom: 4px; margin-bottom: 14px; }
+  h1 { font-size: 17pt; line-height: 1.35; margin: 6px 0 4px; color: #1d3550; }
+  .sub { font-size: 10pt; color: #3d4f60; margin: 0 0 10px; }
+  .meta { font-size: 8.6pt; color: #3d4f60; margin-bottom: 14px; }
+  h2 { font-size: 12pt; color: #0f7a7a; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #0f7a7a; break-after: avoid; }
+  h3 { font-size: 10pt; color: #1d3550; margin: 12px 0 4px; break-after: avoid; }
+  p { margin: 4px 0 6px; }
+  ul { margin: 4px 0 6px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 8.4pt; }
+  th { background: #1d3550; color: #fff; font-weight: bold; text-align: left; padding: 4px 6px; }
+  td { border-bottom: 1px solid #d5dde3; padding: 4px 6px; vertical-align: top; }
+  tr { break-inside: avoid; }
+  tbody tr:nth-child(even) td { background: #f3f6f8; }
+  .c-req { width: 26%; }
+  .c-st { width: 9%; white-space: nowrap; text-align: center; }
+  .c-now { width: 41%; }
+  .c-rest { width: 24%; }
+  .st { display: inline-block; min-width: 4.6em; text-align: center; border-radius: 3px; padding: 1px 4px; font-weight: bold; font-size: 8pt; }
+  .ok { background: #dff3e8; color: #17603a; }
+  .part { background: #fff1d6; color: #8a5a00; }
+  .no { background: #e9edf1; color: #4b5866; }
+  .summary { display: flex; gap: 8px; margin: 8px 0 10px; }
+  .box { flex: 1; border: 1px solid #d5dde3; border-radius: 4px; padding: 8px 10px; }
+  .box .n { font-size: 18pt; font-weight: bold; line-height: 1.2; }
+  .box .l { font-size: 8.4pt; color: #3d4f60; }
+  .note { font-size: 8pt; color: #61707d; }
+  .callout { border-left: 3px solid #0f7a7a; background: #f0f8f8; padding: 6px 10px; margin: 6px 0 10px; }
+  .pb { break-before: page; }
+  .muted { color: #61707d; }
+</style>
+</head>
+<body>
+
+<div class="running">イジログ（旧称 カーケイボー）｜開発構想・技術検証提案への対応状況のご報告</div>
+
+<h1>開発構想・技術検証提案への<br>対応状況のご報告</h1>
+<p class="sub">個人向け総合車両管理アプリ「イジログ」（ご提案時の名称：カーケイボー）</p>
+<div class="meta">
+  株式会社たにぐち自動車 御中<br>
+  株式会社HOLY（開発・管理の委託先）｜2026年12月8日<br>
+  対象の資料：「カーケイボー｜個人向け総合車両管理アプリ 開発構想・技術的実現可能性のご相談」（2026年10月23日）
+</div>
+
+<h2>1. まとめ</h2>
+<p>ご提案の資料の<strong>2〜6章（初期版の中核・オイル交換の予測通知・通知・専門性を生かした機能・写真の読み取り）は、42項目のうち31項目が対応済み、9項目が一部対応です</strong>。3章のオイル交換の予測通知と4章の通知は、すべて対応済みです。一部対応で残っているのは、車種ごとのオイル適合データ・レシートの品目ごとの判定・手入力での重複の検知など、外部のデータやご判断が要る部分が中心です。7章（追加価値機能）と9章の STEP 2・3 は、ご提案でも「初期実装は要協議」「将来」とされているため、12か月の維持費の予測など一部を除いて、まだ入れていません。</p>
+
+<div class="summary">
+  <div class="box"><div class="n" id="n-ok">–</div><div class="l"><span class="st ok">対応済み</span> ご提案のとおり動く</div></div>
+  <div class="box"><div class="n" id="n-part">–</div><div class="l"><span class="st part">一部対応</span> 主な部分は動く。残りあり</div></div>
+  <div class="box"><div class="n" id="n-no">–</div><div class="l"><span class="st no">未対応</span> 構想・要協議のもの</div></div>
+</div>
+<p class="note">数は下の表（2〜9章）の行の数です。章ごとの内訳：<span id="by-chapter"></span></p>
+
+<div class="callout">
+  <strong>いまの状態</strong>
+  <ul>
+    <li>iPhone は TestFlight、Android は Google Play の内部テストで配布しています（2026年12月1日に最新版を両方のストアに申請）。</li>
+    <li>他社の商標登録があるため、アプリ名を「カーケイボー」から<strong>「イジログ」</strong>に変えました（2026年10月31日）。</li>
+    <li>計算（オイル交換の予測・通知の時期・維持費・燃費・税）は自動の試験で確かめています。利用者ごとのデータの読み書きの制限も、試験で確かめています。</li>
+  </ul>
+</div>
+
+<h3>ご判断・ご確認をお願いしたいこと（くわしくは 5章）</h3>
+<ul>
+  <li>複数台プランの正式な料金（いまは仮に月額500円・税込）</li>
+  <li>消耗品の既定の周期と、「気になる症状」の案内文（いまは一般的な目安の仮の値・下書き）</li>
+  <li>7章の追加価値機能と、9章 STEP 2 のうち、次に入れるものと順番</li>
+</ul>
+
+<h2>2. 表の見方</h2>
+<ul>
+  <li><span class="st ok">対応済み</span> ご提案の内容どおりに動きます。</li>
+  <li><span class="st part">一部対応</span> 主な部分は動きますが、「残っていること」の欄に書いた部分がまだです。</li>
+  <li><span class="st no">未対応</span> まだ入れていません。多くはご提案でも「要協議」「将来」とされているものです。</li>
+</ul>
+<p class="note">「写真の読み取り（OCR）」は、まずスマホの中で文字を読み、足りないときだけ AI で読み直します。どちらも写真はサーバーに残しません。</p>
+
+<h2 class="pb">3. 章ごとの対応状況</h2>
+
+<h3>2章　初期版の中核機能</h3>
+<table data-chapter="2章">
+<thead><tr><th class="c-req">ご要望</th><th class="c-st">状況</th><th class="c-now">いまの対応</th><th class="c-rest">残っていること</th></tr></thead>
+<tbody>
+<tr><td>簡単な車両登録（車名の入力、初回設定1分以内、未確定の情報は後から補完）</td><td class="c-st"><span class="st ok">対応済み</span></td><td>車名と年間走行距離（選ぶだけ）で登録できます。そのほかの項目はすべて後から「設定」で足せます。</td><td>—</td></tr>
+<tr><td>車検証・記録事項の写真の読み取り</td><td class="c-st"><span class="st part">一部対応</span></td><td>「設定 → 車検証」で写真から車検証の全項目を読み取り、記録できます。満了日を入れると車検の期限も更新します。氏名・住所・車台番号は画面で伏せます。</td><td>最初の登録の画面からは、まだ読み取れません（登録のあとに設定から）。</td></tr>
+<tr><td>車両の写真1枚（任意）</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ホームの一番上に表示します。撮影・写真を選ぶ・外すができます。本人だけが見られる場所に保存します。</td><td>—</td></tr>
+<tr><td>走行距離：メーター写真の読み取り（アナログ・デジタル）、TRIP の区別</td><td class="c-st"><span class="st ok">対応済み</span></td><td>メーターの写真から総走行距離を読み取ります。トリップメーター・燃費・航続可能距離の数字は使いません。</td><td>実際の写真での精度の確かめ（10章③）。</td></tr>
+<tr><td>走行距離：km/mile、毎回の確認、年間走行距離</td><td class="c-st"><span class="st ok">対応済み</span></td><td>クルマごとに km／mile を選べます。読み取った値・見込みの値は、保存の前に必ず確かめてもらいます。年間走行距離は初回設定で選び、後から変えられます。</td><td>—</td></tr>
+<tr><td>走行距離：メーター交換・訂正履歴</td><td class="c-st"><span class="st ok">対応済み</span></td><td>メーター交換を登録すると、交換後の値を実際の走行距離に直して予測・集計します。前回より小さい値・急に増えた値は警告します。</td><td>—</td></tr>
+<tr><td>費用：給油・税金・保険・車検・整備・修理・駐車場・高速代・ローン／リース</td><td class="c-st"><span class="st ok">対応済み</span></td><td>すべて記録できます。給油は量と単価から金額・税の内訳を自動で計算します。整備と修理は分けて記録します。</td><td>—</td></tr>
+<tr><td>費用：購入・売却、残価設定型ローン・リース</td><td class="c-st"><span class="st part">一部対応</span></td><td>購入額・売却額を入れるとトータルコストを出します。取得・契約の形（残価設定型を含む6種類）を選べます。</td><td>ローンの元金と利息を分けて記録する欄（いまは全額をまとめて記録）。</td></tr>
+<tr><td>二重計上の防止</td><td class="c-st"><span class="st part">一部対応</span></td><td>レシートや掛けカードの明細をまとめて取り込むときは、登録済みのものを自動で外します。整備工場（Ledra）から届いた金額は、同じ作業の記録に結び付けます。</td><td>1件ずつ手で入力したときの重複の検知。</td></tr>
+<tr><td>整備・修理履歴（伝票・請求書の読み取り、作業日、走行距離、作業・交換部品、費用、点検と交換の区別）</td><td class="c-st"><span class="st ok">対応済み</span></td><td>整備明細の写真から、金額・日付・走行距離に加えて「点検だけか交換したか」と交換した部品を読み取ります。読めなかった項目は手で入れられます。</td><td>—</td></tr>
+<tr><td>燃費：満タン法（途中給油を含む）・燃費の推移・改善の助言</td><td class="c-st"><span class="st ok">対応済み</span></td><td>満タンから次の満タンまでで計算し、途中の給油も足します。直近の燃費の推移を出し、悪くなったときは確かめる項目を案内します（原因は決めつけません）。</td><td>案内文のご確認（下書き）。</td></tr>
+<tr><td>今後12か月の維持費の予測</td><td class="c-st"><span class="st ok">対応済み</span></td><td>直近の登録済みの支出から見込みを出し、画面に「推計」と書きます。たまにしかない修理は見込みに入れません。</td><td>—</td></tr>
+<tr><td>点検・消耗品（車検、法定／任意点検、オイル、フィルター、タイヤ、空気圧、ワイパー、エアコン／エアフィルター、燃料フィルターなど）</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ご提案の品目に、バッテリー・冷却水・ブレーキフルード・AT/CVT フルードなどを足して、品目ごとに記録・周期・お知らせを持ちます。タイヤ・ブレーキは残りの mm も記録できます。</td><td>既定の周期のご確認（一般的な目安の仮の値）。</td></tr>
+<tr><td>保険：自賠責・任意保険と更新の通知</td><td class="c-st"><span class="st ok">対応済み</span></td><td>どちらも満期を登録して通知します。自賠責が切れたら、更新を登録するまでホームに警告を出し続けます。</td><td>自賠責の通知の時期のご確認（いまは任意保険と同じ）。</td></tr>
+<tr><td>税金：自動車税・重量税・消費税・燃料税などの区分、推計の税額の明示</td><td class="c-st"><span class="st part">一部対応</span></td><td>車検証の内容から自動車税（年額）と車検の重量税を自動で計算し、計算の元（排気量・登録年月など）と一緒に出します。給油の税（揮発油税・軽油引取税・消費税など）は内訳を計算し、確定申告用のまとめに使います。</td><td>エコカー減税・グリーン化特例・一部の区分（特種用途車など）。この場合は実際より高く出るか、「自動で計算できません」と出ます。</td></tr>
+<tr><td>継続利用：無料の機種変更の引き継ぎ</td><td class="c-st"><span class="st ok">対応済み</span></td><td>データはサーバーに置いています。新しいスマホで同じ Apple・Google・メールでログインすれば、記録はそのまま使えます。</td><td>—</td></tr>
+<tr><td>継続利用：端末標準の認証</td><td class="c-st"><span class="st ok">対応済み</span></td><td>「設定 → アプリのロック」で、Face ID・Touch ID・指紋・顔認証で開くようにできます。</td><td>—</td></tr>
+<tr><td>継続利用：記念日</td><td class="c-st"><span class="st no">未対応</span></td><td>—</td><td>7章のお祝いの機能と一緒に検討。</td></tr>
+<tr><td>継続利用：長期履歴の有料保管</td><td class="c-st"><span class="st no">未対応</span></td><td>手放したクルマの記録は消さずにサーバーに残していますが、見返す画面と有料の保管はまだです。</td><td>料金・保管期間の決め方。</td></tr>
+</tbody>
+</table>
+
+<h3>3章　オイル交換時期の予測通知（重要な差別化機能）</h3>
+<table data-chapter="3章">
+<thead><tr><th class="c-req">ご要望</th><th class="c-st">状況</th><th class="c-now">いまの対応</th><th class="c-rest">残っていること</th></tr></thead>
+<tbody>
+<tr><td>交換時の ODO と次回までの距離（3,000／5,000／10,000km の入力補助、任意の距離も可）</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ご提案のとおりです。mile のクルマは入力欄だけにしています。</td><td>—</td></tr>
+<tr><td>経過期間は 3・6・9・12か月の4択。距離と期間の早い方を目安にする</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ご提案のとおりです。自動の試験で確かめています。</td><td>既定の周期のご確認（いまは仮に 5,000km・6か月）。</td></tr>
+<tr><td>年間走行距離の申告から予測を始め、確認済みの ODO で走行ペースを更新。予定距離と予測日を別に表示</td><td class="c-st"><span class="st ok">対応済み</span></td><td>記録が2件たまるまでは申告の値で、その後は直近1年の記録のペースで予測します。ホームに「推定であと○km」と予測日を分けて出します。</td><td>—</td></tr>
+<tr><td>オイルフィルターは独立した履歴・周期・通知。オイル交換時に交換の有無を確認</td><td class="c-st"><span class="st ok">対応済み</span></td><td>オイル交換の記録で「フィルターも交換した」を聞き、フィルターは別の周期・通知で管理します。</td><td>フィルターの既定の期間のご確認（いまは 10,000km・12か月）。</td></tr>
+<tr><td>メーカー指定の周期とユーザー設定を区別。推定は実測・確定でないことを明示</td><td class="c-st"><span class="st ok">対応済み</span></td><td>周期に「メーカー指定」「ご自身の設定」を付けられます。予測には「推定」の印を付け、期限を過ぎても「期限切れ」ではなく「目安超過」と書きます。</td><td>—</td></tr>
+</tbody>
+</table>
+
+<h3>4章　通知の確定方針</h3>
+<table data-chapter="4章">
+<thead><tr><th class="c-req">ご要望</th><th class="c-st">状況</th><th class="c-now">いまの対応</th><th class="c-rest">残っていること</th></tr></thead>
+<tbody>
+<tr><td>車検：満了3か月前／2か月前／1か月前／7日前／当日。満了翌日から更新確認までトップに継続警告</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ご提案のとおりです。毎朝9時にサーバーで計算して送ります。実機に届くことも確かめました（2026年11月4日）。</td><td>—</td></tr>
+<tr><td>定期点検：2か月前／1か月前／7日前／当日。法定点検と任意点検を別に管理し、車検切れの警告と混同しない</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ご提案のとおりです。法定・任意は別の期限として持ちます。</td><td>—</td></tr>
+<tr><td>自動車保険：満期2か月前／1か月前／14日前／7日前／前日。更新の登録後は古い契約の通知を止める</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ご提案のとおりです。更新を登録すると新しい満期で数え直します。期限はボタン1つで「1年後／2年後」に更新できます。</td><td>—</td></tr>
+<tr><td>その他：空気圧点検・消耗品交換を履歴と車両仕様に応じて通知。予約済みと実施済みを区別</td><td class="c-st"><span class="st ok">対応済み</span></td><td>消耗品は目安日の2週間前と当日に知らせます。整備工場に予約した日を入れると、その日までは知らせません。品目ごとに通知をオン・オフできます。</td><td>通知の時期のご確認。</td></tr>
+</tbody>
+</table>
+
+<h3>5章　車両情報と専門性を生かした機能</h3>
+<table data-chapter="5章">
+<thead><tr><th class="c-req">ご要望</th><th class="c-st">状況</th><th class="c-now">いまの対応</th><th class="c-rest">残っていること</th></tr></thead>
+<tbody>
+<tr><td>使用用途（自家用・個人配送／軽貨物・個人タクシー・業務用／営業用・その他）を車検証の区分と別に管理</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ご提案の5種類で選べます。車検証の用途・自家用／事業用とは別に持ちます。</td><td>税・帳簿の計算に使うか（いまは表示と記録だけ）。</td></tr>
+<tr><td>取得・契約形態（6種類）。減価償却の状態は任意の別項目</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ご提案の6種類で選べます。減価償却の状態は自由に書けるメモにしました。</td><td>—</td></tr>
+<tr><td>車種別のオイル適合（API・ILSAC・ACEA・JASO・OEM 規格、SAE 粘度、交換量、周期）。不明なときは推測しない</td><td class="c-st"><span class="st part">一部対応</span></td><td>規格・粘度・交換量を、利用者や整備工場が確かめて入れる欄を作りました。オイル交換の記録の画面に出します。推測はしません。</td><td>車種から適合を出すデータ（提供元・利用条件・更新の手間。10章の課題）。</td></tr>
+<tr><td>AT／MT／CVT、エンジン・駆動方式に応じて消耗品の候補を切り替え</td><td class="c-st"><span class="st ok">対応済み</span></td><td>AT・CVT は ATフルード、MT はミッションオイル、4WD はデフ・トランスファーオイル、電気自動車はエンジンの品目を出さない、のように切り替えます。仕様が未入力の間は、関わる品目を出しません。</td><td>—</td></tr>
+<tr><td>指定空気圧のラベルを撮影して前後輪の値を登録し、実測値と分ける</td><td class="c-st"><span class="st ok">対応済み</span></td><td>ラベルの写真をスマホの中だけで読み、前輪・後輪の値を入れます（写真は送らず残しません）。点検で測った値は別に記録します。</td><td>いろいろなラベルの書き方への対応。</td></tr>
+<tr><td>オイル消費・冷却水の減り・偏摩耗・燃費悪化などの症状に、確認項目と原因の候補を案内（断定しない）</td><td class="c-st"><span class="st ok">対応済み</span></td><td>「設定 → 気になる症状」に6つの症状の確かめることと原因の例を置きました。診断はしません。</td><td>文面のご確認（下書き）。</td></tr>
+</tbody>
+</table>
+
+<h3>6章　写真の読み取り・手入力・エラー対策</h3>
+<table data-chapter="6章">
+<thead><tr><th class="c-req">ご要望</th><th class="c-st">状況</th><th class="c-now">いまの対応</th><th class="c-rest">残っていること</th></tr></thead>
+<tbody>
+<tr><td>すべての項目を写真なしでも手入力でき、読み取りは入力補助として扱う</td><td class="c-st"><span class="st ok">対応済み</span></td><td>読み取った値は入力欄に入るだけで、確かめてから保存します。音声での入力もできます。</td><td>—</td></tr>
+<tr><td>レシートは品目ごとに車両との関係を判定。整備伝票では購入・点検・交換を区別</td><td class="c-st"><span class="st part">一部対応</span></td><td>レシートから項目（給油・整備など）と合計を読み、整備明細は点検か交換かを区別します。</td><td>1枚のレシートの中の品目ごとに、車に関係するかを分ける処理。</td></tr>
+<tr><td>原画像はサーバーに永続保存しない。車両の写真は別ルール</td><td class="c-st"><span class="st ok">対応済み</span></td><td>読み取りの写真は保存せず、読み取り後すぐ捨てます。車両の写真だけは本人専用の場所に保存します。</td><td>—</td></tr>
+<tr><td>別車両の ODO・古い写真・重複への対策</td><td class="c-st"><span class="st part">一部対応</span></td><td>過去の走行距離との照合（前回より小さい・急な増加の警告）と、まとめて取り込むときの重複の照合をしています。</td><td>写真の撮影日時との照合。</td></tr>
+<tr><td>ODO／TRIP・km／mile・桁戻りへの対策（表示の種類と単位の確認、異常値の警告、メーター交換の補正、距離は毎回承認）</td><td class="c-st"><span class="st ok">対応済み</span></td><td>2章の「走行距離」のとおりです。</td><td>—</td></tr>
+<tr><td>請求・支払・税額の二重計上への対策</td><td class="c-st"><span class="st part">一部対応</span></td><td>掛けカードの明細の取り込みでは、登録済みの給油を外します。給油の税は内訳として持ち、支出には二重に足しません。</td><td>2章の「二重計上の防止」と同じ。</td></tr>
+<tr><td>記録漏れ・推定値の誤解への対策（「登録済み合計」の表示、欠測・推計・実測の区別）</td><td class="c-st"><span class="st ok">対応済み</span></td><td>維持費は「登録済みの合計」と書きます。予測には「推定」、見込みには「推計」と書き、見込みの走行距離では燃費を出しません。</td><td>—</td></tr>
+<tr><td>通知の不達・データの消失への対策（アプリ内の期限表示、訂正後の再計算、無料の引き継ぎと復旧の試験）</td><td class="c-st"><span class="st part">一部対応</span></td><td>通知を許可していなくても、ホームと通知の画面に期限を出します。記録を直すと予測をすぐ計算し直します。引き継ぎは2章のとおりです。</td><td>機種変更を想定した復旧の試験の記録。</td></tr>
+</tbody>
+</table>
+
+<h3>7章　追加価値機能（ご提案でも「初期実装は要協議」）</h3>
+<table data-chapter="7章">
+<thead><tr><th class="c-req">ご要望</th><th class="c-st">状況</th><th class="c-now">いまの対応</th><th class="c-rest">残っていること</th></tr></thead>
+<tbody>
+<tr><td>12か月の維持費予測</td><td class="c-st"><span class="st ok">対応済み</span></td><td>2章のとおりです。</td><td>—</td></tr>
+<tr><td>タイヤの残溝</td><td class="c-st"><span class="st ok">対応済み</span></td><td>タイヤ・ブレーキの残り mm を記録できます。整備工場（Ledra）が測った値も取り込めます。</td><td>残りが少ないときの通知。</td></tr>
+<tr><td>愛車の健康診断レポート、タイヤ保管、家族共有、リコール情報、整備履歴の PDF、購入前の維持費比較、支出ランキング</td><td class="c-st"><span class="st no">未対応</span></td><td>—（確定申告用のまとめは CSV で出せます）</td><td>入れるもの・順番のご相談。</td></tr>
+<tr><td>誕生日・納車記念日・走行距離の節目のお祝い</td><td class="c-st"><span class="st no">未対応</span></td><td>—</td><td>同上。</td></tr>
+<tr><td>GPS の駐車位置、立体駐車場のフロア・柱番号、運転の傾向、休憩の案内、SA／PA までの距離</td><td class="c-st"><span class="st no">未対応</span></td><td>—（位置情報は、ガソリンスタンドに着いたときの給油の記録の案内にだけ使っています）</td><td>同上。</td></tr>
+<tr><td>緊急時の保険・ロードサービスの連絡先、医療情報</td><td class="c-st"><span class="st no">未対応</span></td><td>—</td><td>同上。</td></tr>
+</tbody>
+</table>
+
+<h3>8章　セキュリティ・課金・スポンサー</h3>
+<table data-chapter="8章">
+<thead><tr><th class="c-req">ご要望</th><th class="c-st">状況</th><th class="c-now">いまの対応</th><th class="c-rest">残っていること</th></tr></thead>
+<tbody>
+<tr><td>端末標準の生体認証を優先。独自の PIN・パターンは初期版で採用しない</td><td class="c-st"><span class="st ok">対応済み</span></td><td>2章のとおりです。独自の PIN・パターンは使っていません。</td><td>—</td></tr>
+<tr><td>パスキーなどによる本人確認と復旧</td><td class="c-st"><span class="st no">未対応</span></td><td>ログインは Apple・Google・メールに届く確認コードです。</td><td>パスキーの導入。</td></tr>
+<tr><td>1台目の基本利用と機種変更の引き継ぎは無料。2台目以降は有料</td><td class="c-st"><span class="st ok">対応済み</span></td><td>1台目は無料です。2台目からはアプリ内課金の「複数台プラン」（最大5台）です。解約後に上限を超えたら、残す1台を選んでもらい、ほかは消さずに休止にします。</td><td>正式な料金（いまは仮に月額500円・税込）。</td></tr>
+<tr><td>過去に所有したクルマの長期クラウド保管（有料）</td><td class="c-st"><span class="st no">未対応</span></td><td>2章の「長期履歴の有料保管」と同じ。</td><td>同左。</td></tr>
+<tr><td>車両・位置・医療情報の権限の分離、通信・保存時の暗号化、API の認可、端末紛失の対策</td><td class="c-st"><span class="st ok">対応済み</span></td><td>通信は暗号化し、利用者は自分のデータだけを読み書きできるように、データベースで制限しています（試験で確認）。正確な位置はサーバーに送りません。紛失の対策としてアプリのロックがあります。医療情報は扱っていません。</td><td>—</td></tr>
+<tr><td>自動車関連のスポンサー・広告。整備の推奨と広告をはっきり区別</td><td class="c-st"><span class="st ok">対応済み</span></td><td>外部の広告サービスは使わず、自前の広告枠に運営が登録した広告を出します。必ず「PR」と広告主の名前を表示します。整備工場の一覧でも、自社の店舗と広告の掲載を分けて表示します。</td><td>掲載料・載せてよい業種の基準のご確認。</td></tr>
+</tbody>
+</table>
+
+<h3>9章　事業展開の段階</h3>
+<table data-chapter="9章">
+<thead><tr><th class="c-req">ご要望</th><th class="c-st">状況</th><th class="c-now">いまの対応</th><th class="c-rest">残っていること</th></tr></thead>
+<tbody>
+<tr><td>STEP 1：個人の利用者（一般ドライバー・個人配送・個人タクシー）の1台の管理</td><td class="c-st"><span class="st ok">対応済み</span></td><td>この資料の 2〜6章のとおりです。事業用の税の区分と、確定申告用のまとめ（勘定科目ごとの合計・仕事で使う割合）も入れました。</td><td>—</td></tr>
+<tr><td>STEP 2：整備工場・レンタカー会社向けの兄弟アプリ（整備予約、案内はがきの代わり、代車・レンタカー管理、既存の整備システムとの連携）</td><td class="c-st"><span class="st part">一部対応</span></td><td>先に「既存の整備システムとの連携」を入れました。整備工場の QR を読むと、Ledra で作った整備・車検・オイル交換の記録と金額が、利用者の同意のうえで「証明付き」で届きます。アプリに「整備工場」のタブを作り、掲載の申し込みと送客の記録もできます。</td><td>兄弟アプリ、整備予約、案内はがきの代わり、代車・レンタカー管理。</td></tr>
+<tr><td>STEP 3：ディーラー・運送会社・タクシー会社向けの大量の車両管理、マネーフォワード等との連携</td><td class="c-st"><span class="st no">未対応</span></td><td>—（確定申告用のまとめを CSV で出せるため、会計ソフトに貼り付けることはできます）</td><td>将来のご相談。</td></tr>
+</tbody>
+</table>
+
+<h2 class="pb">4. 「ご回答いただきたいこと」（10章）へのお答え</h2>
+<table>
+<thead><tr><th style="width:24%">ご質問</th><th>お答え</th></tr></thead>
+<tbody>
+<tr><td>① 機能ごとの実現可否</td><td>3章の表のとおりです。<strong>未対応のものも、技術的には実現できる見込みです</strong>。ただし、次の3つは条件付きです。<br>・車種別のオイル適合：適合データの提供元と利用条件しだい<br>・リコール情報：公開データの取り込み方しだい<br>・立体駐車場の柱番号の読み取り：写真の読み取りの精度を確かめてから</td></tr>
+<tr><td>② 必要な外部データと利用条件</td><td>・車種別のオイル適合データ：未決定。提供元・利用料・更新の頻度を確かめる必要があります。<br>・ガソリンスタンドの位置：OpenStreetMap を利用中（無料。地図データの出典を画面に表示しています）<br>・税率の表：公表されている資料をもとに作っています（改正のときは表を直します）<br>・整備工場の記録：Ledra の外部 API（利用者の同意が必要）</td></tr>
+<tr><td>③ 最初の実写での読み取りの検証方法</td><td>お店で実際のレシート・整備伝票・メーター（アナログ・デジタル）・車検証・空気圧のラベルを撮り、正しく読めた項目の割合と、直した数を測る方法をご提案します。アプリには、写真・音声で入った項目の数と、保存までに直した数を数える仕組みをすでに入れています。</td></tr>
+<tr><td>④ 無料の引き継ぎと長期保管の設計</td><td>・引き継ぎ：データはサーバーに置き、同じアカウントでログインすれば引き継げます。端末にはデータを持たない作りです。<br>・長期保管：手放したクルマの記録は、消さずにサーバーに残しています。見返す画面と有料にする範囲（期間・台数）を決めていただければ、作れます。</td></tr>
+<tr><td>⑤ 初期版に含める範囲と段階的な開発案</td><td>・初期版：2〜6章と8章（パスキー・長期保管を除く）。主な部分は入れ終え、一部対応の残りを順に埋めています。<br>・次の段階（案）：7章から健康診断レポート・整備履歴の PDF・リコール情報を先に入れ、9章 STEP 2 の整備予約・案内はがきの代わりに進む順をご提案します。順番はご相談のうえで決めます。</td></tr>
+</tbody>
+</table>
+
+<h2>5. ご判断・ご確認をお願いしたいこと</h2>
+<p class="muted">決まっていない値は推測で埋めず、仮の値で作ってあります。決めていただければ、その値に差し替えます。</p>
+<table>
+<thead><tr><th style="width:30%">項目</th><th>いまの仮の値・状態</th></tr></thead>
+<tbody>
+<tr><td>複数台プランの正式な料金</td><td>月額500円・税込（仮）。復旧の事務手数料は1,000円・税込（仮）。</td></tr>
+<tr><td>オイル・フィルターの既定の周期</td><td>オイル 5,000km・6か月、フィルター 10,000km・12か月（利用者が変えられます）。</td></tr>
+<tr><td>消耗品の既定の周期</td><td>空気圧 1か月、ワイパー 12か月、エアクリーナー 30,000km・24か月、エアコンフィルター 10,000km・12か月、燃料フィルター 40,000km、バッテリー 36か月、冷却水 48か月、ブレーキフルード 24か月、AT/CVT フルード・ミッションオイル・デフ／トランスファーオイル 40,000km。<strong>車種ごとのメーカー指定ではありません。</strong></td></tr>
+<tr><td>「気になる症状」・燃費悪化の案内文</td><td>下書きです。専門の立場からのご確認をお願いします。</td></tr>
+<tr><td>自賠責の通知の時期</td><td>任意保険と同じ（2か月前・1か月前・14日前・7日前・前日）。</td></tr>
+<tr><td>かけ（掛けカード）の請求書</td><td>単価が税抜か税込か、端数の扱い（1件ごとか請求書でまとめてか）を、お店の請求書で確かめたいです。</td></tr>
+<tr><td>確定申告用のまとめ</td><td>勘定科目の分け方とローンの扱いについて、税理士の確認が必要です。</td></tr>
+<tr><td>7章・9章 STEP 2 の次の段階</td><td>入れるもの・順番（4章の⑤の案）。</td></tr>
+</tbody>
+</table>
+
+<h2>6. ご提案のあとにご要望をいただいて追加したもの（参考）</h2>
+<ul>
+  <li>給油：量と単価から金額と税の内訳を計算。かけ（掛けカード）の払い方と、明細の写真からのまとめての登録</li>
+  <li>ガソリンスタンドに着いた・出たときに、給油の記録を案内（どちらにするかは利用者が選ぶ）</li>
+  <li>レシートのまとめての取り込み、音声での入力、ホーム画面のアイコンの長押しからの記録</li>
+  <li>決まった支出（保険・駐車場・ローンなど）の登録と、その日にボタン1つで記録</li>
+  <li>車検証の記録と、自動車税・重量税の自動計算。確定申告用のまとめ（CSV）</li>
+  <li>整備工場のタブ（近い順・ルート検索・電話）、掲載の申し込み、Ledra との連携で証明付きの記録の取り込み</li>
+  <li>運営からのお知らせ・たにぐち自動車の最新情報（受け取ると選んだ人だけ）、画面の色の選択、アプリの紹介用 QR コード</li>
+  <li>クルマを手放す（乗り換え・廃車）、メーターの単位（km／mile）、アカウントの削除</li>
+</ul>
+
+<p class="note" style="margin-top:14px">本書は 2026年12月8日時点のアプリの状態をまとめたものです。「対応済み」は、テスト配布中のアプリとサーバーに入っている機能です（計算の部分は自動の試験で確かめています）。実機ですべての画面を確かめ終えたものではないため、ストアでの一般公開の前に、実際の利用者による確認を予定しています。</p>
+
+<script>
+  // 表の「状況」を数えて、まとめの数字を入れる（PDF にする前に実行される）
+  const count = (root) => ({
+    ok: root.querySelectorAll('td .st.ok').length,
+    part: root.querySelectorAll('td .st.part').length,
+    no: root.querySelectorAll('td .st.no').length,
+  });
+  const tables = [...document.querySelectorAll('table[data-chapter]')];
+  const total = { ok: 0, part: 0, no: 0 };
+  const parts = [];
+  for (const t of tables) {
+    const c = count(t);
+    total.ok += c.ok; total.part += c.part; total.no += c.no;
+    parts.push(`${t.dataset.chapter} 対応済み${c.ok}・一部${c.part}・未対応${c.no}`);
+  }
+  document.getElementById('n-ok').textContent = total.ok + ' 件';
+  document.getElementById('n-part').textContent = total.part + ' 件';
+  document.getElementById('n-no').textContent = total.no + ' 件';
+  document.getElementById('by-chapter').textContent = parts.join('／');
+</script>
+</body>
+</html>
