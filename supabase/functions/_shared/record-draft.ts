@@ -31,6 +31,69 @@ export interface RecordDraft {
   parts?: string;
   /** 内容から推定した項目。選んでいる項目と違えば利用者に知らせる */
   category?: DraftCategory;
+  /**
+   * 車に関係しない品目を除いたとき：レシートの支払合計（amountYen は車に関係する分だけになる）。
+   * 除いた品目（excludedItems）と、外税のレシートで按分した見込みか（excludedEstimated）も持つ
+   */
+  receiptTotalYen?: number;
+  excludedItems?: { name: string; amountYen: number }[];
+  excludedEstimated?: boolean;
+  /** 車に関係するか分からない品目（金額には含めたまま。利用者に確かめてもらう） */
+  uncertainItems?: { name: string; amountYen: number }[];
+  /** 写真の撮影日（EXIF。端末の中で読み、サーバーには送らない）。古い写真・別の写真の照合に使う */
+  photoTakenOn?: IsoDate;
+}
+
+/** レシートの1行（品目）。vehicleRelated：車の維持に関係する＝true、関係しない＝false、分からない＝null */
+export interface DraftItem {
+  name: string;
+  /** その行の金額（円、レシートに書かれたまま。値引きは負の数） */
+  amountYen: number;
+  vehicleRelated: boolean | null;
+}
+
+const MAX_ITEMS = 40;
+
+function sanitizeItems(value: unknown): DraftItem[] {
+  if (!Array.isArray(value)) return [];
+  const items: DraftItem[] = [];
+  for (const raw of value.slice(0, MAX_ITEMS)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const r = raw as Record<string, unknown>;
+    const name = typeof r.name === 'string' ? r.name.trim().slice(0, 40) : '';
+    const amount = typeof r.amountYen === 'number' && Number.isFinite(r.amountYen) ? Math.round(r.amountYen) : null;
+    if (!name || amount == null || Math.abs(amount) > MAX_AMOUNT_YEN) continue;
+    items.push({ name, amountYen: amount, vehicleRelated: typeof r.vehicleRelated === 'boolean' ? r.vehicleRelated : null });
+  }
+  return items;
+}
+
+/**
+ * レシートの品目から、車に関係する分の金額を出す（開発構想 6章「レシートは品目ごとに車両との関係を判定」）。
+ * - 車に関係しない品目（飲み物・日用品など）が無ければ、何も変えない
+ * - 品目の金額の合計が支払合計と同じ（内税）なら、関係しない品目を引く
+ * - 違う（外税・値引きの書き方の違い）なら、支払合計を品目の金額の割合で分ける（見込み。excludedEstimated）
+ * - すべて関係しなければ、金額を入れない（利用者に確かめてもらう）
+ * 分からない品目（null）は金額に含めたまま、uncertainItems に出す
+ */
+export function splitVehicleItems(draft: RecordDraft, items: DraftItem[]): RecordDraft {
+  const uncertain = items.filter((i) => i.vehicleRelated == null && i.amountYen > 0);
+  const excluded = items.filter((i) => i.vehicleRelated === false && i.amountYen > 0);
+  const out: RecordDraft = { ...draft };
+  if (uncertain.length > 0 && excluded.length > 0) out.uncertainItems = uncertain.map(({ name, amountYen }) => ({ name, amountYen }));
+  const total = draft.amountYen;
+  if (excluded.length === 0 || total == null) return out;
+  const itemsSum = items.reduce((sum, i) => sum + i.amountYen, 0);
+  const excludedSum = excluded.reduce((sum, i) => sum + i.amountYen, 0);
+  if (itemsSum <= 0 || excludedSum > itemsSum) return out;
+  const exact = itemsSum === total;
+  const vehicleYen = exact ? total - excludedSum : Math.round((total * (itemsSum - excludedSum)) / itemsSum);
+  out.receiptTotalYen = total;
+  out.excludedItems = excluded.map(({ name, amountYen }) => ({ name, amountYen }));
+  if (!exact) out.excludedEstimated = true;
+  if (vehicleYen > 0) out.amountYen = vehicleYen;
+  else delete out.amountYen;
+  return out;
 }
 
 const DRAFT_CATEGORIES: readonly string[] = [...EXPENSE_CATEGORIES, 'odometer'];
@@ -77,7 +140,8 @@ export function sanitizeDraft(input: Record<string, unknown>, today: IsoDate): R
   if (typeof input.category === 'string' && DRAFT_CATEGORIES.includes(input.category)) draft.category = input.category as DraftCategory;
   if (typeof input.workKind === 'string' && (DRAFT_WORK_KINDS as readonly string[]).includes(input.workKind)) draft.workKind = input.workKind as DraftWorkKind;
   if (typeof input.parts === 'string' && input.parts.trim()) draft.parts = input.parts.trim().slice(0, 200);
-  return draft;
+  const items = sanitizeItems(input.items);
+  return items.length > 0 ? splitVehicleItems(draft, items) : draft;
 }
 
 // ---------------------------------------------------------------------------
@@ -377,6 +441,18 @@ export function parseReceiptText(rawLines: string[], kind: DraftCategory, today:
     }
   }
   return draft;
+}
+
+const ITEM_LINE = /[ぁ-んァ-ヶ一-龠A-Za-z]{2,}.*?[¥￥]\s*\d[\d,]*\s*$|[ぁ-んァ-ヶ一-龠A-Za-z]{2,}.*?\d[\d,]*\s*円\s*$/;
+const NOT_ITEM_LINE = /\d\s*(L|ℓ|km)\b|\d{1,4}[/年.-]\d{1,2}[/月.-]\d{1,2}/i;
+
+/**
+ * 品目の行（品名と金額）が2行以上あるか。あれば、車に関係しない品目が混ざっているかもしれないので、
+ * 端末の読み取りで足りてもサーバー（AI）で品目ごとに読み直す
+ */
+export function hasSeveralItemLines(rawLines: string[]): boolean {
+  const lines = rawLines.map((l) => normalize(l).replace(/\s+/g, ' ').trim());
+  return lines.filter((l) => ITEM_LINE.test(l) && !TOTAL_LINE.test(l) && !NOT_TOTAL_LINE.test(l) && !NOT_ITEM_LINE.test(l)).length >= 2;
 }
 
 /** 端末の読み取りだけで足りるか。足りなければサーバー（AI）で読み直す */

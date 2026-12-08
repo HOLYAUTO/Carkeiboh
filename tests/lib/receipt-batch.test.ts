@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batchStatus, isDuplicate } from '../../src/lib/receipt-batch';
+import { batchCautions, batchStatus, isDuplicate } from '../../src/lib/receipt-batch';
 
 describe('batchStatus', () => {
   it('項目・日付・金額がそろえばそのまま登録できる', () => {
@@ -23,5 +23,19 @@ describe('isDuplicate', () => {
     const existing = [{ category: 'fuel' as const, spent_on: '2026-11-01', amount_yen: 5000 }];
     expect(isDuplicate({ category: 'fuel', date: '2026-11-01', amountYen: 5000 }, existing)).toBe(true);
     expect(isDuplicate({ category: 'fuel', date: '2026-11-02', amountYen: 5000 }, existing)).toBe(false);
+  });
+});
+
+describe('まとめての取り込みで確かめてほしいこと', () => {
+  it('車に関係しない品目を除いたもの・レシートより前に撮った写真を挙げる', () => {
+    const c = batchCautions(
+      { date: '2026-11-05', amountYen: 3150, receiptTotalYen: 3300, excludedItems: [{ name: 'お茶', amountYen: 150 }], photoTakenOn: '2026-11-01' },
+      '2026-12-08',
+    );
+    expect(c).toHaveLength(2);
+    expect(c[0]).toContain('お茶');
+  });
+  it('何もなければ空', () => {
+    expect(batchCautions({ date: '2026-11-05', amountYen: 3000, photoTakenOn: '2026-12-08' }, '2026-12-08')).toEqual([]);
   });
 });
