@@ -156,6 +156,7 @@ function RootNavigator() {
         <Stack.Screen name="settings/tax-report" options={{ title: '確定申告用のまとめ' }} />
         <Stack.Screen name="settings/certificate" options={{ title: '車検証' }} />
         <Stack.Screen name="fuel-detect" options={{ title: '給油の記録のしかた' }} />
+        <Stack.Screen name="parking" options={{ title: '駐車位置のメモ' }} />
         <Stack.Screen name="settings/recurring" options={{ title: '決まった支出' }} />
         <Stack.Screen name="consumables/index" options={{ title: '消耗品・空気圧' }} />
         <Stack.Screen name="consumables/[item]" options={{ title: '消耗品' }} />

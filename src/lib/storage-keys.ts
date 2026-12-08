@@ -13,4 +13,6 @@ export const STORAGE_KEYS = {
   fuelStationsTilePrefix: 'ijilog.fuelStations.',
   /** 後ろにスタンドの ID を付ける */
   fuelVisitEnterPrefix: 'ijilog.fuelVisit.enter.',
+  /** 駐車位置のメモ（端末の中だけ。サーバーに送らない） */
+  parkingMemo: 'ijilog.parkingMemo',
 } as const;

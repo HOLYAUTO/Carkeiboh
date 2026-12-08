@@ -159,6 +159,8 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
         <ListRow title="愛車の健康診断" detail="記録から見た、気をつけたいことのまとめ" onPress={() => router.push('/reports/health')} />
         <Divider />
         <ListRow title="緊急時の連絡先" detail="事故・故障のとき、保険会社・ロードサービスへ" onPress={() => router.push('/emergency')} />
+        <Divider />
+        <ListRow title="駐車位置のメモ" detail="停めた場所・階・柱の番号（端末の中だけに保存）" onPress={() => router.push('/parking')} />
       </Card>
 
       <Pressable accessibilityRole="button" accessibilityLabel="維持費を見る" onPress={() => router.push('/costs')}>
