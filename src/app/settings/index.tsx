@@ -157,6 +157,8 @@ export default function Settings() {
               right={pendingApplications > 0 ? <Badge label={`審査中 ${pendingApplications}件`} tone="caution" /> : undefined}
               onPress={() => router.push('/admin/shop-applications')}
             />
+            <Divider />
+            <ListRow title="運営スタッフの管理" detail="招待コードの発行・スタッフの解除" onPress={() => router.push('/admin/staff')} />
           </Card>
         </>
       )}
@@ -169,6 +171,12 @@ export default function Settings() {
         <Divider />
         <ListRow title="アプリのロック" detail="顔・指紋（端末の本人確認）で開く" onPress={() => router.push('/settings/security')} />
         <Divider />
+        {staff.isSuccess && !staff.data && (
+          <>
+            <ListRow title="運営スタッフの招待コードを入れる" detail="HOLY・たにぐち自動車のスタッフの方" onPress={() => router.push('/settings/staff-invite')} />
+            <Divider />
+          </>
+        )}
         <ListRow title="ログアウト" onPress={() => signOut()} />
         <Divider />
         <ListRow title="アカウントを削除する" destructive onPress={busy ? undefined : deleteAccount} />
