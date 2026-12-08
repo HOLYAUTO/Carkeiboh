@@ -49,6 +49,8 @@ export interface ExpenseRow {
   parts?: string | null;
   /** ledra：整備工場（Ledra）から取り込んだ金額。利用者は変えられない */
   source?: 'manual' | 'ledra';
+  /** 入れた人（家族での共有。持ち主以外が入れたとき「家族が入力」と出す）。古い記録は null */
+  created_by?: string | null;
   created_at: string;
 }
 
@@ -58,6 +60,7 @@ export interface OdometerReadingRow {
   read_on: IsoDate;
   odo_km: number;
   source: 'manual' | 'onboarding';
+  created_by?: string | null;
   created_at: string;
 }
 
@@ -76,6 +79,7 @@ export interface WearCheckRow {
   note: string | null;
   source: 'manual' | 'ledra';
   shop_name: string | null;
+  created_by?: string | null;
   created_at: string;
 }
 

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { AppText, Screen } from '../components/ui';
+import { router } from 'expo-router';
+import { AppText, Button, Screen } from '../components/ui';
 import { VehicleForm } from '../components/VehicleForm';
 import { selectVehicle } from '../lib/data';
 import { registerForPush } from '../lib/push';
@@ -20,6 +21,7 @@ export default function Onboarding() {
           await qc.invalidateQueries();
         }}
       />
+      <Button title="家族から招待コードをもらった方はこちら" variant="plain" onPress={() => router.push('/family/join')} />
     </Screen>
   );
 }

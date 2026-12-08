@@ -30,6 +30,7 @@ import { HomeNotices } from '../../components/HomeNotices';
 import { CelebrationCard } from '../../components/CelebrationCard';
 import { SponsorSlot } from '../../components/SponsorSlot';
 import { VehiclePhoto } from '../../components/VehiclePhoto';
+import { useAuth } from '../../lib/auth';
 import { useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, km, longDate, monthDay, weekday, yen } from '../../lib/format';
 import { cardShadow, fonts, radius, spacing, themedStyles, useColors } from '../../theme';
@@ -117,7 +118,10 @@ function NextAction({ data }: { data: VehicleBundle }) {
 
 function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; refreshing: boolean; onRefresh: () => void }) {
   const colors = useColors();
+  const { session } = useAuth();
   const { vehicle, state, today, expenses } = data;
+  // 家族から共有されたクルマ：期限の登録は持ち主だけ
+  const owner = vehicle.user_id === session?.user.id;
   const costs = useMemo(() => {
     const items = expenses.map((e) => ({ date: e.spent_on, amountYen: e.amount_yen, category: e.category }));
     return {
@@ -178,7 +182,7 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
       </Pressable>
       <AppText variant="caption" style={{ marginTop: -spacing.sm, marginLeft: spacing.xs }}>登録済みの合計です</AppText>
 
-      <SectionTitle action={{ label: '期限を登録', onPress: () => router.push('/settings/deadlines') }}>もうすぐの期限</SectionTitle>
+      <SectionTitle action={owner ? { label: '期限を登録', onPress: () => router.push('/settings/deadlines') } : undefined}>もうすぐの期限</SectionTitle>
       {state.upcoming.length === 0 ? (
         <Card>
           <AppText variant="caption">90日以内の期限はありません。車検・保険の日付は「期限を登録」から登録できます。</AppText>

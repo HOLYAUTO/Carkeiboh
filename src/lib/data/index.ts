@@ -19,3 +19,4 @@ export * from './metrics';
 export * from './tire-storage';
 export * from './celebrations';
 export * from './emergency-contacts';
+export * from './family';

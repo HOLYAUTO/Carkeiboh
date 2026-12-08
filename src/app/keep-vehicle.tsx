@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import { AppText, Button, ListCard, ListRow, Notice, QueryFallback, Screen, SectionTitle } from '../components/ui';
+import { useAuth } from '../lib/auth';
 import { keepVehicle, selectVehicle, useVehicles } from '../lib/data';
 import { useColors } from '../theme';
 import { describeError, withCode } from '../lib/error-codes';
@@ -17,11 +18,13 @@ export default function KeepVehicle() {
   const colors = useColors();
   const qc = useQueryClient();
   const vehicles = useVehicles();
+  const { session } = useAuth();
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (!vehicles.isSuccess) return <QueryFallback queries={[vehicles]} />;
-  const list = vehicles.data;
+  // 家族から共有されたクルマは、自分の台数に数えないので選ばない
+  const list = vehicles.data.filter((v) => v.user_id === session?.user.id);
   const chosen = list.find((v) => v.id === selected) ?? null;
 
   const confirm = () => {

@@ -60,7 +60,12 @@ Deno.serve(
       if (!vehicles || vehicles.length === 0) break;
 
       const ids = vehicles.map((v) => v.id as string);
-      const userIds = [...new Set(vehicles.map((v) => v.user_id as string))];
+      const ownerIds = [...new Set(vehicles.map((v) => v.user_id as string))];
+      // 家族での共有：「通知を受け取る」にしたメンバーにも送る（家族での共有、docs/family-sharing-design.md）
+      const memberRows = (await rowsFor<{ vehicle_id: string; user_id: string; notify: boolean }>(admin, 'vehicle_members', 'vehicle_id, user_id, notify', ids))
+        .filter((m) => m.notify);
+      const membersBy = groupBy(memberRows);
+      const userIds = [...new Set([...ownerIds, ...memberRows.map((m) => m.user_id)])];
       const [oil, points, meters, deadlines, logs, tokens, consumables, consumableSettings] = await Promise.all([
         rowsFor<OilChangeRow>(admin, 'oil_changes', '*', ids),
         rowsFor<OdometerPointRow>(admin, 'odometer_points', 'vehicle_id, date, odo_km, source', ids),
@@ -74,8 +79,8 @@ Deno.serve(
       if (tokens.error) throw tokens.error;
       // お祝い（誕生日・納車記念日・走行距離の節目）。誕生日は利用者ごとに1回なので、いちばん先に登録したクルマに付けて送る
       const [celebrationSettings, firstVehicles] = await Promise.all([
-        admin.from('celebration_settings').select('user_id, birthday_md, notify').in('user_id', userIds),
-        admin.from('vehicles_in_service').select('id, user_id').in('user_id', userIds).order('created_at').order('id'),
+        admin.from('celebration_settings').select('user_id, birthday_md, notify').in('user_id', ownerIds),
+        admin.from('vehicles_in_service').select('id, user_id').in('user_id', ownerIds).order('created_at').order('id'),
       ]);
       if (celebrationSettings.error) throw celebrationSettings.error;
       if (firstVehicles.error) throw firstVehicles.error;
@@ -95,8 +100,9 @@ Deno.serve(
       for (const v of vehicles as VehicleRow[]) {
         summary.vehicles++;
         const userTokens = tokensBy.get(v.user_id) ?? [];
+        const memberTokens = (membersBy.get(v.id) ?? []).flatMap((m) => tokensBy.get(m.user_id) ?? []);
         // 通知を許可していない利用者には送らない（記録もしないので、許可した後に今の段階が届く）
-        if (userTokens.length === 0 && !body.dryRun) continue;
+        if (userTokens.length === 0 && memberTokens.length === 0 && !body.dryRun) continue;
 
         const data = toVehicleData(v, {
           oilChanges: oilBy.get(v.id) ?? [],
@@ -107,7 +113,8 @@ Deno.serve(
           consumableSettings: consumableSettingsBy.get(v.id) ?? [],
         });
         const sent = new Set((logsBy.get(v.id) ?? []).map((l) => l.key));
-        const pending: { kind: string; keys: string[]; title: string; body: string }[] = vehicleNotifications(data, today, sent);
+        // ownerOnly：持ち主本人あての通知（誕生日）。家族には送らない
+        const pending: { kind: string; keys: string[]; title: string; body: string; ownerOnly?: boolean }[] = vehicleNotifications(data, today, sent);
         // お祝いの通知。設定が無い（登録していない）ときは納車日・走行距離の節目だけで、既定はオン
         const celebration = celebrationBy.get(v.user_id);
         if (celebration?.notify ?? true) {
@@ -122,7 +129,7 @@ Deno.serve(
             }),
           ];
           for (const c of found) {
-            if (c && !sent.has(c.key)) pending.push({ kind: 'celebration', keys: [c.key], title: c.title, body: c.body });
+            if (c && !sent.has(c.key)) pending.push({ kind: 'celebration', keys: [c.key], title: c.title, body: c.body, ownerOnly: c.kind === 'birthday' });
           }
         }
         summary.notifications += pending.length;
@@ -132,6 +139,9 @@ Deno.serve(
         }
 
         for (const n of pending) {
+          const recipients = [...new Set([...userTokens, ...(n.ownerOnly ? [] : memberTokens)])];
+          // 送り先がいない（持ち主が通知を許可していない誕生日など）ときは、記録もしない（許可した後に届くように）
+          if (recipients.length === 0) continue;
           // 先に送信済みとして記録し、同時実行や再実行で二重に送らないようにする
           const { data: claimed, error: claimError } = await admin
             .from('notification_log')
@@ -145,7 +155,7 @@ Deno.serve(
 
           try {
             const result = await sendPush(
-              userTokens.map((to) => ({ to, title: n.title, body: n.body, data: { kind: n.kind, vehicleId: v.id } })),
+              recipients.map((to) => ({ to, title: n.title, body: n.body, data: { kind: n.kind, vehicleId: v.id } })),
             );
             summary.sent += result.accepted.length;
             if (result.unregistered.length > 0) {

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { AppText, Badge, Card, Divider, ListRow, QueryFallback, Screen, SectionTitle } from '../../components/ui';
-import { signOut } from '../../lib/auth';
+import { signOut, useAuth } from '../../lib/auth';
 import { APP_OWNER, config, DEVELOPER } from '../../lib/config';
 import { useInvalidate, useVehicleBundle } from '../../lib/data';
 import { fullDate } from '../../lib/format';
@@ -23,6 +23,7 @@ const FUEL_DETECT_LABELS: Record<FuelDetectMode, string> = {
 
 export default function Settings() {
   const { bundle } = useVehicleBundle();
+  const { session } = useAuth();
   const invalidate = useInvalidate();
   const staff = useStaff();
   // 運営スタッフにだけ、審査中の掲載の申し込みの数を出す
@@ -34,6 +35,8 @@ export default function Settings() {
 
   if (!bundle.isSuccess) return <QueryFallback queries={[bundle]} />;
   const { vehicle, ledraLink } = bundle.data;
+  // 家族から共有されたクルマでは、持ち主だけが使う設定（車両情報・車検証・期限・決まった支出・確定申告・整備工場との連携）を出さない
+  const owner = vehicle.user_id === session?.user.id;
   const linked = ledraLink?.status === 'active';
 
   const unlink = () =>
@@ -74,12 +77,30 @@ export default function Settings() {
       <Card style={{ gap: 0, paddingVertical: 4 }}>
         <ListRow title="クルマの切り替え・追加" detail="2台目からは複数台プラン" onPress={() => router.push('/vehicles')} />
         <Divider />
-        <ListRow title="車両情報と周期" detail={`${vehicle.name}・オイル／フィルターの周期`} onPress={() => router.push('/settings/vehicle')} />
+        <ListRow
+          title="家族で共有"
+          detail={owner ? '家族のアカウントにこのクルマを見せる・記録してもらう' : '家族から共有されたクルマ・通知・共有をやめる'}
+          onPress={() => router.push('/family')}
+        />
         <Divider />
-        <ListRow title="車検証" detail="記載内容（個人情報は伏せて表示）・税金の自動計算" onPress={() => router.push('/settings/certificate')} />
-        <Divider />
-        <ListRow title="車検・点検・保険の期限" detail="車検・法定点検・任意点検・自動車保険・自賠責" onPress={() => router.push('/settings/deadlines')} />
-        <Divider />
+        {owner && (
+          <>
+          <ListRow title="車両情報と周期" detail={`${vehicle.name}・オイル／フィルターの周期`} onPress={() => router.push('/settings/vehicle')} />
+          <Divider />
+          </>
+        )}
+        {owner && (
+          <>
+          <ListRow title="車検証" detail="記載内容（個人情報は伏せて表示）・税金の自動計算" onPress={() => router.push('/settings/certificate')} />
+          <Divider />
+          </>
+        )}
+        {owner && (
+          <>
+          <ListRow title="車検・点検・保険の期限" detail="車検・法定点検・任意点検・自動車保険・自賠責" onPress={() => router.push('/settings/deadlines')} />
+          <Divider />
+          </>
+        )}
         <ListRow title="消耗品・空気圧" detail="ワイパー・エアクリーナー・バッテリーなどの交換と点検" onPress={() => router.push('/consumables')} />
         <Divider />
         <ListRow title="緊急時の連絡先" detail="保険会社・ロードサービスにすぐ電話" onPress={() => router.push('/emergency')} />
@@ -94,11 +115,15 @@ export default function Settings() {
         <Divider />
         <ListRow title="記録の一覧" onPress={() => router.push('/records')} />
         <Divider />
-        <ListRow title="決まった支出" detail="保険・ローン・駐車場・自動車税など（毎月・毎年）" onPress={() => router.push('/settings/recurring')} />
-        <Divider />
+        {owner && (
+          <>
+          <ListRow title="決まった支出" detail="保険・ローン・駐車場・自動車税など（毎月・毎年）" onPress={() => router.push('/settings/recurring')} />
+          <Divider />
+          </>
+        )}
         <ListRow title="購入前の維持費の比較" detail="候補のクルマの税金・燃料代などを1年あたりで比べる" onPress={() => router.push('/reports/purchase-compare')} />
         <Divider />
-        <ListRow title="確定申告用のまとめ" detail="1年分の経費と明細の表（CSV）" onPress={() => router.push('/settings/tax-report')} />
+        {owner && <ListRow title="確定申告用のまとめ" detail="1年分の経費と明細の表（CSV）" onPress={() => router.push('/settings/tax-report')} />}
       </Card>
 
       <SectionTitle>表示</SectionTitle>
@@ -117,7 +142,8 @@ export default function Settings() {
         <ListRow title="アプリを紹介する" detail="QRコード・リンクでダウンロードページを案内" onPress={() => router.push('/share')} />
       </Card>
 
-      <SectionTitle>整備工場との連携</SectionTitle>
+      {owner && <SectionTitle>整備工場との連携</SectionTitle>}
+      {owner && (
       <Card>
         {linked ? (
           <>
@@ -147,6 +173,7 @@ export default function Settings() {
           </>
         )}
       </Card>
+      )}
 
       {staff.data && (
         <>
