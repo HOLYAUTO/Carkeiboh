@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Share, View } from 'react-native';
-import { annualBookkeeping, bookkeepingCsv, defaultBookkeepingYear } from '@domain/bookkeeping.ts';
+import { annualBookkeeping, bookkeepingCsv, defaultBookkeepingYear, loanKindForAcquisition } from '@domain/bookkeeping.ts';
 import { EXPENSE_CATEGORY_LABELS } from '@domain/costs.ts';
 import { AppText, Button, Card, Divider, Field, Num, QueryFallback, Screen, SectionTitle, Segmented } from '../../components/ui';
 import { bookkeepingExpenses, updateVehicle, useInvalidate, useVehicleBundle, type VehicleBundle } from '../../lib/data';
@@ -36,7 +36,11 @@ function Report({ bundle }: { bundle: VehicleBundle }) {
   const percentN = parseInteger(percentText);
   const percentValid = percentN == null || (Number.isFinite(percentN) && percentN >= 0 && percentN <= 100);
   const percent = percentValid ? percentN : savedPercent;
-  const report = useMemo(() => annualBookkeeping(bookkeepingExpenses(expenses), year, percent), [expenses, year, percent]);
+  const defaultLoanKind = loanKindForAcquisition(vehicle.acquisition_type);
+  const report = useMemo(
+    () => annualBookkeeping(bookkeepingExpenses(expenses), year, percent, defaultLoanKind),
+    [expenses, year, percent, defaultLoanKind],
+  );
 
   const savePercent = async () => {
     if (!percentValid) return;
@@ -85,6 +89,9 @@ function Report({ bundle }: { bundle: VehicleBundle }) {
               <Num>{yen(report.businessConsumptionTaxYen)}</Num>
             </View>
           </>
+        )}
+        {report.loanInterestMissingCount > 0 && (
+          <AppText variant="caption">{`ローンの支払いが ${report.loanInterestMissingCount}件、利息が分からないため経費に入れていません（元金は経費になりません）。記録を開いて「うち利息」を入れると、利息を支払利息として経費にします。`}</AppText>
         )}
         {report.onAccountCount > 0 && (
           <AppText variant="caption">{`掛けカードで給油した分が ${report.onAccountCount}件・${yen(report.onAccountYen)} あります。年内に支払っていない分も、使った日の年の経費になります。`}</AppText>
