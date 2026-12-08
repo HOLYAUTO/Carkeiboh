@@ -1,5 +1,6 @@
 /** 記録（オイル交換・支出・タイヤ／ブレーキ・走行距離・メーター交換）の書き込み */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { LoanKind } from '@domain/bookkeeping.ts';
 import type { ExpenseCategory } from '@domain/costs.ts';
 import type { IsoDate } from '@domain/dates.ts';
 import type { FuelPriceBasis, FuelType } from '@domain/fuel.ts';
@@ -98,6 +99,8 @@ export interface ExpenseInput {
   note: string | null;
   /** 整備・修理のときだけ。点検か交換か、交換した部品・作業 */
   work?: { kind: WorkKind | null; parts: string | null } | null;
+  /** ローン・リースのときだけ。ローンかリースかと、ローンのうち利息（分からなければ null） */
+  loan?: { kind: LoanKind | null; interestYen: number | null } | null;
   /** 給油のときだけ。給油以外は null を入れる */
   fuel: FuelDetails | null;
   payment: PaymentDetails;
@@ -126,6 +129,8 @@ export async function saveExpense(input: ExpenseInput): Promise<{ id: string }> 
       exempt_yen: input.payment.exemptYen,
       work_kind: input.work?.kind ?? null,
       parts: input.work?.parts ?? null,
+      loan_kind: input.category === 'loan_lease' ? (input.loan?.kind ?? null) : null,
+      interest_yen: input.category === 'loan_lease' && input.loan?.kind === 'loan' ? (input.loan.interestYen ?? null) : null,
     },
     input.id,
   );

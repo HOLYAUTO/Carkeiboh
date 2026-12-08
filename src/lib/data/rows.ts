@@ -1,6 +1,7 @@
 /** DB の行の形と、行を計算（@domain）の形に詰め替える関数 */
-import type { BookkeepingExpense } from '@domain/bookkeeping.ts';
+import type { BookkeepingExpense, LoanKind } from '@domain/bookkeeping.ts';
 import type { ExpenseCategory } from '@domain/costs.ts';
+import type { ExpenseForMatch } from '@domain/duplicates.ts';
 import type { IsoDate } from '@domain/dates.ts';
 import type { FuelFill, FuelPriceBasis, FuelType } from '@domain/fuel.ts';
 import type { VehicleState } from '@domain/vehicle.ts';
@@ -47,6 +48,9 @@ export interface ExpenseRow {
   /** 整備・修理：点検だけか、交換したか。交換した部品・作業 */
   work_kind?: WorkKind | null;
   parts?: string | null;
+  /** ローン・リース：ローンかリースか（null は車両の取得・契約の形から決める）と、ローンのうち利息 */
+  loan_kind?: LoanKind | null;
+  interest_yen?: number | null;
   /** ledra：整備工場（Ledra）から取り込んだ金額。利用者は変えられない */
   source?: 'manual' | 'ledra';
   /** 入れた人（家族での共有。持ち主以外が入れたとき「家族が入力」と出す）。古い記録は null */
@@ -132,6 +136,18 @@ export function fuelFills(expenses: ExpenseRow[]): FuelFill[] {
     }));
 }
 
+/** 支出の行を、二重計上の照合（@domain/duplicates）の形にする */
+export function expensesForMatch(expenses: ExpenseRow[]): ExpenseForMatch[] {
+  return expenses.map((e) => ({
+    id: e.id,
+    date: e.spent_on,
+    category: e.category,
+    amountYen: e.amount_yen,
+    fuelLiters: e.fuel_liters != null ? Number(e.fuel_liters) : null,
+    source: e.source,
+  }));
+}
+
 /** 支出の行を確定申告のまとめの形にする */
 export function bookkeepingExpenses(expenses: ExpenseRow[]): BookkeepingExpense[] {
   return expenses.map((e) => ({
@@ -151,5 +167,7 @@ export function bookkeepingExpenses(expenses: ExpenseRow[]): BookkeepingExpense[
           }
         : null,
     note: e.note,
+    loanKind: e.loan_kind ?? null,
+    interestYen: e.interest_yen ?? null,
   }));
 }
