@@ -12,7 +12,7 @@ export interface PickedPhoto {
 }
 
 /** source が camera なら1枚、library なら multiple のとき複数（最大 limit 枚） */
-export async function pickPhotos(source: 'camera' | 'library', opts: { maxSide: number; multiple?: boolean; limit?: number }): Promise<PickedPhoto[]> {
+export async function pickPhotos(source: 'camera' | 'library', opts: { maxSide: number; multiple?: boolean; limit?: number; compress?: number }): Promise<PickedPhoto[]> {
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
@@ -38,7 +38,7 @@ export async function pickPhotos(source: 'camera' | 'library', opts: { maxSide: 
       context.resize(asset.width >= asset.height ? { width: opts.maxSide } : { height: opts.maxSide });
     }
     const image = await context.renderAsync();
-    const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.75, base64: true });
+    const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: opts.compress ?? 0.75, base64: true });
     if (saved.base64) out.push({ uri: saved.uri, base64: saved.base64 });
   }
   return out;
