@@ -476,7 +476,8 @@ export function RecordForm({
             mismatch={mismatchWith(carTax.amountYen) != null ? { enteredYen: fieldYen!, onUseComputed: () => applyComputedAmount('') } : null}
           />
         )}
-        {taxes.needsSpec && (kind === 'car_tax' || kind === 'shaken') && <TaxSpecNotice kind={kind} specComplete={taxes.specComplete} specLabel={taxes.specLabel} />}
+        {taxes.needsSpec && (kind === 'car_tax' || kind === 'shaken') && <TaxSpecNotice kind={kind} specComplete={taxes.specComplete} specLabel={taxes.specLabel} reason={taxes.unsupportedReason} />}
+        {taxes.note && <AppText variant="caption">{taxes.note}</AppText>}
         {!fuelCost && onAccountTotal && (
           <ComputedAmount
             input={`税抜 ${yen(fieldYen!)}${exemptN ? `（うち法定費用 ${yen(exemptN)}）` : ''}`}

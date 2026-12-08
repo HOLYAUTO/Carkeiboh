@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import type { CertificateDraft } from '@shared/certificate-draft.ts';
 import { maskCertificate, taxPrefecture, type VehicleCertificate } from '@domain/vehicle-certificate.ts';
-import { automobileTaxFor, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor } from '@domain/vehicle-tax.ts';
+import { automobileTaxFor, automobileTaxUnsupportedReason, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor, weightTaxUnsupportedReason } from '@domain/vehicle-tax.ts';
 import { vehicleTaxSpec } from '@shared/db-mapping.ts';
 import { yen } from '../../lib/format';
 import { AppText, Button, Card, Divider, Field, Notice, Num, QueryFallback, Screen, SectionTitle, Segmented } from '../../components/ui';
@@ -58,6 +58,8 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
   const nextInspection = saved.expiresOn && saved.expiresOn > bundle.today ? saved.expiresOn : bundle.today;
   const weightTax = weightTaxFor(taxSpec, nextInspection);
   const specLabel = vehicleTaxSpecLabel(taxSpec, true);
+  // 自動で計算できない理由（グリーン化特例・エコカー減税・特種用途車など）
+  const taxReasons = [...new Set([automobileTaxUnsupportedReason(taxSpec, fiscalYear), weightTaxUnsupportedReason(taxSpec, nextInspection)].filter((r): r is string => !!r))];
 
   const setText = (key: CertKey, v: string) => setTexts((t) => ({ ...t, [key]: v }));
 
@@ -130,8 +132,20 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
           <Divider />
           {carTax && <TaxRow label={`${fiscalYear}年度の${taxSpec.vehicleClass === 'kei' ? '軽自動車税' : '自動車税'}`} value={yen(carTax.amountYen)} />}
           {weightTax && <TaxRow label={`次の車検の重量税（${weightTax.years}年分）`} value={yen(weightTax.amountYen)} />}
+          {[carTax?.note, weightTax?.note].filter(Boolean).map((n) => (
+            <AppText key={n} variant="caption">
+              {n}
+            </AppText>
+          ))}
         </Card>
       )}
+
+      {!editing &&
+        taxReasons.map((r) => (
+          <AppText key={r} variant="caption">
+            {r}
+          </AppText>
+        ))}
 
       {CERTIFICATE_SECTIONS.map((section) => (
         <View key={section.title} style={{ gap: spacing.sm }}>
