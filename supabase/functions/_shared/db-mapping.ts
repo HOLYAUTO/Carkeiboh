@@ -77,6 +77,8 @@ export interface VehicleRow {
   /** 手放したか（active：使っている、transferred：乗り換え・売却、scrapped：廃車）と、手放した日 */
   status?: 'active' | 'transferred' | 'scrapped';
   released_on?: string | null;
+  /** 納車日（納車記念日に使う。未入力なら購入日） */
+  delivered_on?: string | null;
   purchase_price_yen?: number | null;
   sold_on?: string | null;
   sale_price_yen?: number | null;

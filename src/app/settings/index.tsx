@@ -101,6 +101,8 @@ export default function Settings() {
       <Card style={{ gap: 0, paddingVertical: 4 }}>
         <ListRow title="給油の記録のしかた" detail={FUEL_DETECT_LABELS[fuelMode.data ?? 'off']} onPress={() => router.push('/fuel-detect')} />
         <Divider />
+        <ListRow title="お祝い・記念日" detail="誕生日・納車記念日・走行距離の節目（任意）" onPress={() => router.push('/settings/celebrations')} />
+        <Divider />
         <ListRow title="画面の色" detail={`${BASES[choice.base].label}・${ACCENTS[choice.accent].label}`} onPress={() => router.push('/settings/appearance')} />
         <Divider />
         <ListRow title="お知らせ" detail="アップデート・修正、たにぐち自動車の最新情報" onPress={() => router.push('/announcements')} />
