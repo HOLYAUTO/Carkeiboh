@@ -5,7 +5,7 @@ import { selectVehicle } from '../lib/data';
 import { registerForPush } from '../lib/push';
 import { useColors } from '../theme';
 
-/** 初回設定。1分以内で終わる量に絞る（周期は既定値で始め、あとから設定で変えられる） */
+/** 初回設定。1分以内で終わる量に絞る（周期は既定値で始め、あとから設定で変えられる）。車検証の写真からも入れられる（任意） */
 export default function Onboarding() {
   const colors = useColors();
   const qc = useQueryClient();

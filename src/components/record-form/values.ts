@@ -1,6 +1,6 @@
 /** 記録フォームの入力値と、その初期値・税額の計算 */
-import { automobileTaxFor, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor } from '@domain/vehicle-tax.ts';
-import { canBeOnAccount } from '@domain/bookkeeping.ts';
+import { automobileTaxFor, automobileTaxUnsupportedReason, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor, weightTaxUnsupportedReason } from '@domain/vehicle-tax.ts';
+import { canBeOnAccount, loanKindForAcquisition, type LoanKind } from '@domain/bookkeeping.ts';
 import { calculateFuelCost, type FuelType } from '@domain/fuel.ts';
 import { dailyPace, estimatedMeterReading } from '@domain/pace.ts';
 import { fromKm, type DistanceUnit } from '@domain/units.ts';
@@ -31,6 +31,9 @@ export interface FormValues {
   /** 整備・修理：点検か交換か（未選択は ''）と、交換した部品・作業 */
   workKind: WorkKind | '';
   parts: string;
+  /** ローン・リース：ローンかリースか（未選択は ''）と、ローンのうち利息 */
+  loanKind: LoanKind | '';
+  interest: string;
 }
 
 /** かけ（後払い）で払える項目か */
@@ -77,6 +80,13 @@ export function initialValues(bundle: VehicleBundle, kind: RecordKind, unit: Dis
     filterChanged: target?.type === 'oil' ? target.row.filter_changed : false,
     workKind: expenseRow?.work_kind ?? '',
     parts: expenseRow?.parts ?? '',
+    // 新しい記録は、前回のローン・リースの記録か、車両の取得・契約の形から始める
+    loanKind: expenseRow
+      ? (expenseRow.loan_kind ?? '')
+      : kind === 'loan_lease'
+        ? (lastSameKind?.loan_kind ?? loanKindForAcquisition(bundle.vehicle.acquisition_type) ?? '')
+        : '',
+    interest: expenseRow?.interest_yen != null ? String(expenseRow.interest_yen) : '',
   };
 }
 
@@ -119,5 +129,10 @@ export function recordTaxes(kind: RecordKind, vehicle: VehicleRow, certificate: 
     specComplete: !!(spec.vehicleClass && spec.firstRegisteredOn && spec.powertrain),
     /** 税額を出したい項目なのに、計算できない */
     needsSpec: (kind === 'car_tax' && !carTax) || (kind === 'shaken' && !weightTax),
+    /** 自動で計算できない理由（グリーン化特例・エコカー減税・特種用途車など） */
+    unsupportedReason:
+      kind === 'car_tax' ? automobileTaxUnsupportedReason(spec, fiscalYearOf(date)) : kind === 'shaken' ? weightTaxUnsupportedReason(spec, date) : null,
+    /** 計算した額への断り */
+    note: carTax?.note ?? weightTax?.note ?? null,
   };
 }
