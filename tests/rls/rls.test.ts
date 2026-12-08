@@ -978,6 +978,26 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
+  it('トリガー用の関数は API から呼べず、トリガーとしては動く', async () => {
+    const fns = await asAdmin(
+      `select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.prorettype = 'trigger'::regtype order by 1`,
+    );
+    expect(fns.rows.length).toBeGreaterThan(0);
+    const callable = await asAdmin(
+      `select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.prorettype = 'trigger'::regtype
+          and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`,
+    );
+    expect(callable.rows).toEqual([]);
+    await asUser(alice, async (c) => {
+      await expectFail(c, () => c.query(`select public.handle_new_user()`), /permission denied/);
+      // トリガー（updated_at の更新など）は、権限を外しても利用者の書き込みで動く
+      const u = await c.query(`update public.vehicles set name = name where id = $1 returning updated_at`, [aliceVehicle]);
+      expect(u.rowCount).toBe(1);
+    });
+  });
+
   it('タイヤ・ブレーキ：他人の記録は見えず、Ledra から来た記録は書き換えられない', async () => {
     const link = await asAdmin(`select id from public.ledra_links where user_id = $1`, [alice]);
     await asAdmin(
