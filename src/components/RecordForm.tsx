@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { businessAmount, withConsumptionTax } from '@domain/bookkeeping.ts';
 import { findPossibleDuplicates } from '@domain/duplicates.ts';
+import { checkPhotoDate } from '@domain/photo-date.ts';
 import { calculateFuelCost, fuelEconomySegments, isValidFuelLiters, isValidFuelUnitPrice } from '@domain/fuel.ts';
 import { checkOdoEntry } from '@domain/odo.ts';
 import { distanceUnitLabel, fromKm, toKm } from '@domain/units.ts';
@@ -48,6 +49,22 @@ function litersText(n: number | null): string {
   return n == null ? '' : n.toLocaleString('ja-JP', { maximumFractionDigits: 2 });
 }
 
+
+/** レシートの品目ごとの判定（車に関係しない品目を除いた・分からない品目がある）を、利用者に知らせる文 */
+function receiptItemNotes(d: RecordDraft, usesAmount: boolean): string[] {
+  if (!usesAmount) return [];
+  const list = (items: { name: string; amountYen: number }[]) => items.map((i) => `${i.name} ${yen(i.amountYen)}`).join('、');
+  const notes: string[] = [];
+  if (d.excludedItems?.length && d.receiptTotalYen != null) {
+    notes.push(
+      d.amountYen != null
+        ? `車に関係しない品目（${list(d.excludedItems)}）を除いた金額を入れました（レシートの合計 ${yen(d.receiptTotalYen)}）。${d.excludedEstimated ? '税の書き方から、割合で分けた見込みです。' : ''}`
+        : `レシートの品目（${list(d.excludedItems)}）は、車に関係しないようです。金額は入れていません。`,
+    );
+  }
+  if (d.uncertainItems?.length) notes.push(`車に関係するか分からない品目（${list(d.uncertainItems)}）は、金額に含めています。`);
+  return notes;
+}
 
 const WORK_KIND_OPTIONS = (Object.keys(WORK_KIND_LABELS) as WorkKind[]).map((v) => ({ value: v, label: WORK_KIND_LABELS[v] }));
 /** 1件の記録を入れる・直すフォーム。項目（kind）によって出す入力欄を変える */
@@ -180,6 +197,10 @@ export function RecordForm({
     if (d.date) {
       patch.date = drafted.date = d.date;
       filled.push('日付');
+    } else if (d.odo != null && d.photoTakenOn && d.photoTakenOn <= bundle.today) {
+      // メーターの写真の走行距離は、写真を撮った日の値
+      patch.date = drafted.date = d.photoTakenOn;
+      filled.push('日付（写真を撮った日）');
     }
     if (d.odo != null) {
       patch.odoText = drafted.odo = String(d.odo);
@@ -232,10 +253,17 @@ export function RecordForm({
     // タイヤ・ブレーキは走行距離を中心に読み取る（金額は使わない）。整備・走行距離と出ても選び直しを勧めない
     const sameKind = d.category === kind || (wear && (d.category === 'maintenance' || d.category === 'odometer'));
     const otherKind = d.category && !sameKind ? `内容は「${kindLabel(d.category)}」のようです。項目が違う場合は選び直してください。` : '';
+    const checks = [
+      ...receiptItemNotes(d, !isOdoOnly && !wear),
+      ...checkPhotoDate({ takenOn: d.photoTakenOn ?? null, recordDate: d.date ?? null, hasOdo: d.odo != null, today: bundle.today }).map((w) => w.message),
+    ];
     setDraftNotice(
-      filled.length > 0
-        ? `${filled.join('・')}を入れました。間違いがないか確かめてから記録してください。${otherKind}`
-        : `読み取れる内容がありませんでした。もう一度試すか、手で入力してください。${otherKind}`,
+      [
+        filled.length > 0
+          ? `${filled.join('・')}を入れました。間違いがないか確かめてから記録してください。${otherKind}`
+          : `読み取れる内容がありませんでした。もう一度試すか、手で入力してください。${otherKind}`,
+        ...checks,
+      ].join('\n\n'),
     );
   };
 

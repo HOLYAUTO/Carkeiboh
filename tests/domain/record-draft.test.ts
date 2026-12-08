@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hasSeveralItemLines,
+  splitVehicleItems,
   isDraftSufficient,
   mergeDrafts,
   parseJapaneseNumber,
@@ -240,5 +242,74 @@ describe('給油の詳細（2026-11-05）', () => {
       fullTank: true,
     });
     expect(sanitizeDraft({ fuelLiters: -1, fuelUnitPrice: 0, fuelType: 'gasoline', fullTank: 'yes' }, TODAY)).toEqual({});
+  });
+});
+
+describe('レシートの品目ごとの判定', () => {
+  const today = '2026-12-08';
+  const base = { category: 'maintenance', date: '2026-12-01', amountYen: 3300 };
+
+  it('内税：品目の合計が支払合計と同じなら、関係しない品目を引く', () => {
+    const d = sanitizeDraft(
+      {
+        ...base,
+        items: [
+          { name: 'エンジンオイル 4L', amountYen: 3150, vehicleRelated: true },
+          { name: 'お茶', amountYen: 150, vehicleRelated: false },
+        ],
+      },
+      today,
+    );
+    expect(d.amountYen).toBe(3150);
+    expect(d.receiptTotalYen).toBe(3300);
+    expect(d.excludedItems).toEqual([{ name: 'お茶', amountYen: 150 }]);
+    expect(d.excludedEstimated).toBeUndefined();
+  });
+
+  it('外税：品目の合計と支払合計が違えば、割合で分けた見込みにする', () => {
+    const d = splitVehicleItems({ amountYen: 3300 }, [
+      { name: 'ワイパー', amountYen: 2000, vehicleRelated: true },
+      { name: '雑誌', amountYen: 1000, vehicleRelated: false },
+    ]);
+    expect(d.amountYen).toBe(2200);
+    expect(d.excludedEstimated).toBe(true);
+  });
+
+  it('関係しない品目が無ければ変えない。分からない品目だけなら金額はそのまま', () => {
+    const items = [
+      { name: 'レギュラー', amountYen: 5000, vehicleRelated: true },
+      { name: '???', amountYen: 300, vehicleRelated: null },
+    ];
+    expect(splitVehicleItems({ amountYen: 5300 }, items)).toEqual({ amountYen: 5300 });
+  });
+
+  it('関係しない品目と分からない品目があれば、分からない品目を知らせる（金額には含める）', () => {
+    const d = splitVehicleItems({ amountYen: 1000 }, [
+      { name: '洗車', amountYen: 500, vehicleRelated: true },
+      { name: 'ジュース', amountYen: 200, vehicleRelated: false },
+      { name: 'くじ', amountYen: 300, vehicleRelated: null },
+    ]);
+    expect(d.amountYen).toBe(800);
+    expect(d.uncertainItems).toEqual([{ name: 'くじ', amountYen: 300 }]);
+  });
+
+  it('すべて車に関係しなければ、金額を入れない', () => {
+    const d = splitVehicleItems({ amountYen: 300 }, [{ name: 'パン', amountYen: 300, vehicleRelated: false }]);
+    expect(d.amountYen).toBeUndefined();
+    expect(d.receiptTotalYen).toBe(300);
+  });
+
+  it('形の違う品目は捨てる', () => {
+    const d = sanitizeDraft({ ...base, items: [{ name: '', amountYen: 100 }, { name: 'x', amountYen: 'a' }, 'bad'] }, today);
+    expect(d).toEqual(base);
+  });
+});
+
+describe('品目の行が何行もあるか（端末の読み取り）', () => {
+  it('品名と金額の行が2行以上あれば true', () => {
+    expect(hasSeveralItemLines(['ローソン', 'お茶 ¥150', 'エンジンオイル ¥3,150', '合計 ¥3,300'])).toBe(true);
+  });
+  it('品目が1行・合計や給油量の行は数えない', () => {
+    expect(hasSeveralItemLines(['ENEOS', 'レギュラー 30.00L', '単価 170円', '合計 ¥5,100'])).toBe(false);
   });
 });
