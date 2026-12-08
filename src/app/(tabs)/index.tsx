@@ -153,6 +153,9 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
       )}
       {state.oil && <OilCard forecast={state.oil.forecast} unit={vehicleUnit(data.vehicle)} />}
       {state.filter && <FilterRow forecast={state.filter.forecast} unit={vehicleUnit(data.vehicle)} />}
+      <Card style={{ paddingVertical: 4 }}>
+        <ListRow title="愛車の健康診断" detail="記録から見た、気をつけたいことのまとめ" onPress={() => router.push('/reports/health')} />
+      </Card>
 
       <Pressable accessibilityRole="button" accessibilityLabel="維持費を見る" onPress={() => router.push('/costs')}>
         <Card style={{ flexDirection: 'row', gap: spacing.lg }}>

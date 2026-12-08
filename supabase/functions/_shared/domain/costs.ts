@@ -248,3 +248,52 @@ export function ownershipCost(purchaseYen: number | null, saleYen: number | null
   const sale = saleYen ?? 0;
   return { totalYen: purchaseYen + runningYen - sale, purchaseYen, runningYen, saleYen: sale };
 }
+
+export interface CostRankingItem {
+  rank: number;
+  category: ExpenseCategory;
+  totalYen: number;
+  /** 期間の合計に占める割合（0〜1） */
+  ratio: number;
+  count: number;
+  /** 前の同じ長さの期間の合計。前の期間に記録が1件も無ければ null（比べられない） */
+  previousYen: number | null;
+}
+
+export interface CostRanking {
+  from: IsoDate;
+  to: IsoDate;
+  totalYen: number;
+  items: CostRankingItem[];
+}
+
+/**
+ * 支出ランキング（開発構想 7章）。直近 months か月（今日を含む）の項目ごとの合計を、多い順に並べる。
+ * 同じ額は記録の多い順。前の同じ長さの期間と比べられるよう、その期間の合計も付ける
+ */
+export function costRanking(expenses: ExpenseLike[], today: IsoDate, months = 12): CostRanking {
+  const from = addDays(addMonths(today, -months), 1);
+  const prevFrom = addDays(addMonths(today, -months * 2), 1);
+  const inRange = expenses.filter((e) => e.date >= from && e.date <= today);
+  const prev = expenses.filter((e) => e.date >= prevFrom && e.date < from);
+  const totalYen = inRange.reduce((s, e) => s + e.amountYen, 0);
+  const groups = new Map<ExpenseCategory, { totalYen: number; count: number }>();
+  for (const e of inRange) {
+    const g = groups.get(e.category) ?? { totalYen: 0, count: 0 };
+    g.totalYen += e.amountYen;
+    g.count++;
+    groups.set(e.category, g);
+  }
+  const hasPrevious = prev.length > 0;
+  const items = [...groups.entries()]
+    .sort((a, b) => b[1].totalYen - a[1].totalYen || b[1].count - a[1].count)
+    .map(([category, g], i) => ({
+      rank: i + 1,
+      category,
+      totalYen: g.totalYen,
+      ratio: totalYen > 0 ? g.totalYen / totalYen : 0,
+      count: g.count,
+      previousYen: hasPrevious ? prev.filter((e) => e.category === category).reduce((s, e) => s + e.amountYen, 0) : null,
+    }));
+  return { from, to: today, totalYen, items };
+}

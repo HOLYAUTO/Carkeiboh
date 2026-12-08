@@ -1,0 +1,219 @@
+/**
+ * 愛車の健康診断レポート（開発構想 7章）。記録・期限・消耗品・タイヤとブレーキ・燃費から、気をつけたいことをまとめる。
+ * クルマを見て確かめたものではないため、診断は断定しない（「記録から見ると」「確かめてください」と書く）。
+ * アプリ（@domain/health.ts）からも Edge Functions からも使えるよう、外部のパッケージに依存しない。
+ */
+import { addMonths, diffDays, type IsoDate } from './dates.ts';
+import type { ConsumableState } from './consumables.ts';
+import type { FuelEconomyTrend } from './fuel.ts';
+import { DEADLINE_LABELS, SOON_DAYS, type DeadlineKind, type ServiceReminderInput } from './reminders.ts';
+
+/** attention：期限切れ・目安超え。soon：30日以内。ok：記録の上では問題ない。unknown：記録が無く分からない */
+export type HealthLevel = 'attention' | 'soon' | 'ok' | 'unknown';
+export type HealthArea = 'deadline' | 'oil' | 'consumable' | 'wear' | 'fuel';
+
+export const HEALTH_AREA_LABELS: Record<HealthArea, string> = {
+  deadline: '車検・点検・保険',
+  oil: 'オイル・フィルター',
+  consumable: '消耗品',
+  wear: 'タイヤ・ブレーキ',
+  fuel: '燃費',
+};
+
+export const HEALTH_LEVEL_LABELS: Record<HealthLevel, string> = {
+  attention: '確かめてください',
+  soon: 'もうすぐ',
+  ok: '記録の上では問題なし',
+  unknown: '記録がありません',
+};
+
+export interface HealthItem {
+  area: HealthArea;
+  label: string;
+  level: HealthLevel;
+  message: string;
+  dueOn?: IsoDate | null;
+}
+
+export interface HealthWearCheck {
+  kind: 'tire' | 'brake';
+  date: IsoDate;
+  replaced: boolean;
+  remainingMm: number | null;
+}
+
+export interface HealthInput {
+  today: IsoDate;
+  deadlines: { kind: DeadlineKind; dueOn: IsoDate }[];
+  oil: ServiceReminderInput | null;
+  filter: ServiceReminderInput | null;
+  consumables: ConsumableState[];
+  wearChecks: HealthWearCheck[];
+  fuelTrend: FuelEconomyTrend | null;
+}
+
+export interface HealthReport {
+  items: HealthItem[];
+  counts: Record<HealthLevel, number>;
+  /** 一言のまとめ（断定しない） */
+  summary: string;
+}
+
+/**
+ * 【要確認】タイヤの溝・ブレーキパッドの残りの目安（仮の値。社内資料/要確認一覧.md 140）。
+ * タイヤは法令の使用限度が 1.6mm（スリップサイン）。それより前の 4mm で交換を考える目安にした。
+ * ブレーキパッドは新品が約10mm、3mm 前後で交換を勧められることが多い
+ */
+export const WEAR_THRESHOLDS_MM: Record<'tire' | 'brake', { attention: number; soon: number }> = {
+  tire: { attention: 1.6, soon: 4 },
+  brake: { attention: 2, soon: 3 },
+};
+/** 【要確認】タイヤ・ブレーキの点検の記録がこれより古ければ「点検から時間が経っています」とする（仮の値。140） */
+export const WEAR_CHECK_STALE_MONTHS = 12;
+
+/** 必ず登録しておきたい期限。無ければ「未登録」として出す */
+const REQUIRED_DEADLINES: DeadlineKind[] = ['shaken', 'compulsory_insurance'];
+const DEADLINE_ORDER: DeadlineKind[] = ['shaken', 'compulsory_insurance', 'insurance', 'inspection_legal', 'inspection_voluntary'];
+
+function levelByDays(remainingDays: number): HealthLevel {
+  return remainingDays < 0 ? 'attention' : remainingDays <= SOON_DAYS ? 'soon' : 'ok';
+}
+
+function deadlineItems(input: HealthInput): HealthItem[] {
+  const items: HealthItem[] = [];
+  for (const kind of DEADLINE_ORDER) {
+    const d = input.deadlines.filter((x) => x.kind === kind).sort((a, b) => (a.dueOn < b.dueOn ? -1 : 1))[0];
+    const label = DEADLINE_LABELS[kind];
+    if (!d) {
+      if (REQUIRED_DEADLINES.includes(kind)) {
+        items.push({ area: 'deadline', label, level: 'unknown', message: '期限が登録されていません。車検証・保険証券で確かめて登録すると、前もって知らせます。' });
+      }
+      continue;
+    }
+    const days = diffDays(input.today, d.dueOn);
+    const level = levelByDays(days);
+    const message =
+      level === 'attention'
+        ? `期限を${-days}日過ぎています。更新済みなら、新しい期限を登録してください。`
+        : level === 'soon'
+          ? `あと${days}日です。早めに予約・手続きをしてください。`
+          : `あと${days}日です。`;
+    items.push({ area: 'deadline', label, level, message, dueOn: d.dueOn });
+  }
+  return items;
+}
+
+function serviceItem(label: string, s: ServiceReminderInput | null): HealthItem {
+  if (!s) return { area: 'oil', label, level: 'unknown', message: '交換の記録がありません。前回の交換を記録すると、次の目安を出します。' };
+  const f = s.forecast;
+  const days = f.remainingDays;
+  if (days == null) return { area: 'oil', label, level: 'unknown', message: '周期が設定されていないため、目安を出せません。' };
+  const level = levelByDays(days);
+  const message =
+    level === 'attention'
+      ? '記録と走行ペースから見ると、交換の目安を過ぎているかもしれません。'
+      : level === 'soon'
+        ? `目安まであと${days}日ほど（推定）です。`
+        : `目安まであと${days}日ほど（推定）です。`;
+  return { area: 'oil', label, level, message, dueOn: f.dueDate };
+}
+
+/** 記録のある品目は1件ずつ、記録の無い品目は1件にまとめる（品目が多く、並べると読みにくいため） */
+function consumableItems(states: ConsumableState[]): HealthItem[] {
+  const unrecorded = states.filter((c) => !c.forecast);
+  const recorded = states.flatMap((c): HealthItem[] => {
+    if (!c.forecast) return [];
+    const days = c.forecast.remainingDays;
+    if (days == null) return [{ area: 'consumable', label: c.label, level: 'unknown', message: '周期が設定されていません。' }];
+    const level = levelByDays(days);
+    const message = c.reservedOn
+      ? `${c.reservedOn} に予約済みです。`
+      : level === 'attention'
+        ? '記録から見ると、目安を過ぎているかもしれません。'
+        : `目安まであと${days}日ほど（推定）です。`;
+    return [{ area: 'consumable' as const, label: c.label, level: c.reservedOn && level !== 'ok' ? ('soon' as const) : level, message, dueOn: c.forecast.dueDate }];
+  });
+  if (unrecorded.length === 0) return recorded;
+  return [
+    ...recorded,
+    {
+      area: 'consumable',
+      label: '記録の無い消耗品',
+      level: 'unknown',
+      message: `${unrecorded.map((c) => c.label).join('・')}は、交換・点検の記録がありません。前回の交換を記録すると、目安を出します。`,
+    },
+  ];
+}
+
+function wearItem(kind: 'tire' | 'brake', checks: HealthWearCheck[], today: IsoDate): HealthItem {
+  const label = kind === 'tire' ? 'タイヤの溝' : 'ブレーキパッドの残り';
+  const last = checks.filter((c) => c.kind === kind).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  if (!last) return { area: 'wear', label, level: 'unknown', message: '点検の記録がありません。点検や交換のときに残りの厚さを記録すると、ここに出ます。' };
+  const stale = addMonths(last.date, WEAR_CHECK_STALE_MONTHS) < today;
+  if (last.remainingMm == null) {
+    return {
+      area: 'wear',
+      label,
+      level: stale ? 'soon' : 'ok',
+      message: `${last.date} に${last.replaced ? '交換' : '点検'}した記録があります（残りの厚さの記録は無し）。${stale ? '前回から1年以上たっています。点検をおすすめします。' : ''}`,
+    };
+  }
+  const t = WEAR_THRESHOLDS_MM[kind];
+  const mm = last.remainingMm;
+  const level: HealthLevel = mm <= t.attention ? 'attention' : mm <= t.soon || stale ? 'soon' : 'ok';
+  const tail =
+    level === 'attention'
+      ? kind === 'tire'
+        ? '使用限度（1.6mm）に近いか、下回っている可能性があります。早めに整備工場で確かめてください。'
+        : '交換の目安を下回っている可能性があります。早めに整備工場で確かめてください。'
+      : mm <= t.soon
+        ? '交換を考える目安に近づいています。'
+        : stale
+          ? '前回の点検から1年以上たっています。点検をおすすめします。'
+          : '';
+  return { area: 'wear', label, level, message: `${last.date} の記録で残り ${mm}mm。${tail}` };
+}
+
+function fuelItem(trend: FuelEconomyTrend | null): HealthItem {
+  const label = '燃費の推移';
+  if (!trend) return { area: 'fuel', label, level: 'unknown', message: '満タンの給油を走行距離つきで4回以上記録すると、推移を見られます。' };
+  if (trend.trend === 'worse') {
+    return {
+      area: 'fuel',
+      label,
+      level: 'soon',
+      message: `直近の燃費が、その前の平均より${Math.abs(trend.changePercent)}%悪くなっています。季節や乗り方でも変わるため、空気圧などを確かめてください。`,
+    };
+  }
+  return { area: 'fuel', label, level: 'ok', message: trend.trend === 'better' ? '直近の燃費は、その前の平均よりよくなっています。' : '燃費は、その前の平均とほぼ同じです。' };
+}
+
+const LEVEL_RANK: Record<HealthLevel, number> = { attention: 0, soon: 1, unknown: 2, ok: 3 };
+
+/** 健康診断レポート。気をつけたい順（確かめてください → もうすぐ → 記録なし → 問題なし）に並べる */
+export function vehicleHealthReport(input: HealthInput): HealthReport {
+  const items = [
+    ...deadlineItems(input),
+    serviceItem('エンジンオイル', input.oil),
+    serviceItem('オイルフィルター', input.filter),
+    ...consumableItems(input.consumables),
+    wearItem('tire', input.wearChecks, input.today),
+    wearItem('brake', input.wearChecks, input.today),
+    fuelItem(input.fuelTrend),
+  ];
+  const sorted = items
+    .map((item, i) => ({ item, i }))
+    .sort((a, b) => LEVEL_RANK[a.item.level] - LEVEL_RANK[b.item.level] || a.i - b.i)
+    .map((x) => x.item);
+  const counts: Record<HealthLevel, number> = { attention: 0, soon: 0, ok: 0, unknown: 0 };
+  for (const i of items) counts[i.level]++;
+  const summary =
+    counts.attention > 0
+      ? `記録から見ると、確かめてほしいことが${counts.attention}件あります。`
+      : counts.soon > 0
+        ? `記録から見ると、もうすぐ時期が来るものが${counts.soon}件あります。`
+        : counts.ok > 0
+          ? '記録の上では、気をつけたいことは見つかりませんでした。'
+          : 'まだ記録が少ないため、状態をまとめられません。';
+  return { items: sorted, counts, summary };
+}

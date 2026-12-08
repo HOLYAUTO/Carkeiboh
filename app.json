@@ -89,7 +89,8 @@
         {
           "faceIDPermission": "アプリのロックを解除するために Face ID を使います。"
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

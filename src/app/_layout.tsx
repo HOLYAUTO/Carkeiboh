@@ -160,6 +160,7 @@ function RootNavigator() {
         <Stack.Screen name="consumables/index" options={{ title: '消耗品・空気圧' }} />
         <Stack.Screen name="consumables/[item]" options={{ title: '消耗品' }} />
         <Stack.Screen name="settings/symptoms" options={{ title: '気になる症状' }} />
+        <Stack.Screen name="reports/health" options={{ title: '愛車の健康診断' }} />
         <Stack.Screen name="settings/security" options={{ title: 'アプリのロック' }} />
         <Stack.Screen name="announcements/index" options={{ title: 'お知らせ' }} />
         <Stack.Screen name="announcements/[id]" options={{ title: 'お知らせ' }} />
