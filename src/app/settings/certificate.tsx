@@ -1,7 +1,5 @@
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { View } from 'react-native';
 import type { CertificateDraft } from '@shared/certificate-draft.ts';
 import { maskCertificate, taxPrefecture, type VehicleCertificate } from '@domain/vehicle-certificate.ts';
 import { automobileTaxFor, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor } from '@domain/vehicle-tax.ts';
@@ -19,13 +17,9 @@ import {
   type FieldSpec,
 } from '../../lib/certificate-fields';
 import { saveVehicleCertificate, useInvalidate, useVehicleBundle, useVehicleCertificate, type VehicleBundle } from '../../lib/data';
-import { invokeFunction } from '../../lib/supabase';
+import { chooseCertificatePhotoSource, readCertificatePhoto } from '../../lib/certificate-photo';
 import { spacing } from '../../theme';
 import { alertError } from '../../lib/alerts';
-import { withCode } from '../../lib/error-codes';
-
-/** 車検証の写真は細かい字が多いので、レシートより大きめにして送る */
-const PHOTO_MAX_SIDE = 2000;
 
 /**
  * 車検証の記載内容。ふだんは個人情報（所有者・使用者の氏名・住所、使用の本拠の位置）と車台番号を伏せて見せ、
@@ -83,31 +77,9 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
   };
 
   const readPhoto = async (source: 'camera' | 'library') => {
-    if (source === 'camera') {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        if (!permission.canAskAgain)
-          Alert.alert('カメラを使えません', withCode('設定でカメラの使用を許可してください。', 'IJ-PERM-001'), [
-            { text: 'キャンセル', style: 'cancel' },
-            { text: '設定を開く', onPress: () => Linking.openSettings() },
-          ]);
-        return;
-      }
-    }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
-    const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-    if (result.canceled) return;
-    const asset = result.assets[0];
-    setReading(true);
     try {
-      const context = ImageManipulator.manipulate(asset.uri);
-      if (Math.max(asset.width, asset.height) > PHOTO_MAX_SIDE) {
-        context.resize(asset.width >= asset.height ? { width: PHOTO_MAX_SIDE } : { height: PHOTO_MAX_SIDE });
-      }
-      const image = await context.renderAsync();
-      const photo = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
-      if (!photo.base64) throw new Error('写真を読み込めませんでした。');
-      applyDraft(await invokeFunction<CertificateDraft>('read-vehicle-certificate', { image: photo.base64 }));
+      const draft = await readCertificatePhoto(source, () => setReading(true));
+      if (draft) applyDraft(draft);
     } catch (e) {
       alertError('読み取れませんでした', e);
     } finally {
@@ -115,12 +87,7 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
     }
   };
 
-  const choosePhoto = () =>
-    Alert.alert('車検証を写真で読み取る', '車検証（電子車検証は「自動車検査証記録事項」）の全体が写るように撮ってください。写真は読み取りだけに使い、保存しません。', [
-      { text: 'キャンセル', style: 'cancel' },
-      { text: 'アルバムから選ぶ', onPress: () => readPhoto('library') },
-      { text: '撮影する', onPress: () => readPhoto('camera') },
-    ]);
+  const choosePhoto = () => chooseCertificatePhotoSource(readPhoto);
 
   const save = async () => {
     if (invalid.length > 0) return;
