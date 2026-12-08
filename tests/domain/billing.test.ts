@@ -8,7 +8,7 @@ import {
   matchesKind,
   type AppleTransaction,
 } from '../../supabase/functions/_shared/billing-stores.ts';
-import { BILLING_PRODUCTS, billingKindOf, restoreFreeDaysLeft } from '../../supabase/functions/_shared/domain/billing.ts';
+import { BILLING_PRODUCTS, billingKindOf, pastVehicleAccess, restoreFreeDaysLeft } from '../../supabase/functions/_shared/domain/billing.ts';
 
 const user = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
 
@@ -136,5 +136,26 @@ describe('購入とアカウントの結びつき', () => {
 
   it('利用者IDの付いていない購入は、だれのものとしても受け付ける（同じ購入を2人目は使えない。DB の一意制約で止める）', () => {
     expect(accountMatches(fromAppleSubscription(1, appleTx({ appAccountToken: undefined }), null), user)).toBe(true);
+  });
+});
+
+describe('過去に所有したクルマを見られる範囲（仮）', () => {
+  const vs = [
+    { id: 'old', releasedOn: '2023-12-07' },
+    { id: 'mid', releasedOn: '2024-06-01' },
+    { id: 'new', releasedOn: '2026-01-10' },
+  ];
+  it('無料プランは、3年以内に手放したいちばん新しい1台だけ', () => {
+    const a = pastVehicleAccess('free', vs, '2026-12-08');
+    expect(a.get('new')).toBe('open');
+    expect(a.get('mid')).toBe('needs_plus');
+    expect(a.get('old')).toBe('needs_plus');
+  });
+  it('3年を過ぎた1台だけなら、無料プランでは見られない', () => {
+    expect(pastVehicleAccess('free', [vs[0]], '2026-12-08').get('old')).toBe('needs_plus');
+    expect(pastVehicleAccess('free', [{ id: 'x', releasedOn: '2023-12-08' }], '2026-12-08').get('x')).toBe('open');
+  });
+  it('複数台プランはすべて見られる', () => {
+    expect([...pastVehicleAccess('plus', vs, '2026-12-08').values()]).toEqual(['open', 'open', 'open']);
   });
 });
