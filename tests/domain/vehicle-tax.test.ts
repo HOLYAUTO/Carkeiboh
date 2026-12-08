@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyPrefectureRate,
   automobileTaxFor,
+  automobileTaxUnsupportedReason,
+  weightTaxUnsupportedReason,
   inspectionYears,
   fiscalYearOf,
   parseYearMonth,
@@ -77,7 +79,7 @@ describe('automobileTaxFor（自動車税）', () => {
 
 describe('weightTaxFor（車検の重量税・2年）', () => {
   it('0.5t ごとに 8,200円（1,180kg → 1.5t 以下）', () => {
-    expect(weightTaxFor(car, '2026-06-10')).toEqual({ amountYen: 24600, heavy: false, years: 2 });
+    expect(weightTaxFor(car, '2026-06-10')).toMatchObject({ amountYen: 24600, heavy: false, years: 2 });
     expect(weightTaxFor({ ...car, vehicleWeightKg: 1500 }, '2026-06-10')?.amountYen).toBe(24600);
     expect(weightTaxFor({ ...car, vehicleWeightKg: 1501 }, '2026-06-10')?.amountYen).toBe(32800);
   });
@@ -218,5 +220,49 @@ describe('用途・自家用/事業用ごとの重量税', () => {
     expect(weightTaxFor(kei, '2026-06-01')?.amountYen).toBe(5200);
     expect(weightTaxFor({ ...kei, powertrain: 'electric' }, '2026-06-01')).toBeNull();
     expect(weightTaxFor({ ...base, usage: 'bus' }, '2026-06-01')).toBeNull();
+  });
+});
+
+describe('グリーン化特例・エコカー減税・特種用途車', () => {
+  const keiEv: VehicleTaxSpec = { vehicleClass: 'kei', displacementCc: null, firstRegisteredOn: '2026-06-01', powertrain: 'electric', vehicleWeightKg: 1070 };
+
+  it('軽の電気自動車（乗用）は、新車登録の翌年度だけ公表の軽課の額（自家用 2,700円・事業用 1,800円）', () => {
+    expect(automobileTaxFor(keiEv, 2027)).toMatchObject({ amountYen: 2700 });
+    expect(automobileTaxFor({ ...keiEv, businessClass: 'commercial' }, 2027)).toMatchObject({ amountYen: 1800 });
+    expect(automobileTaxFor(keiEv, 2028)).toMatchObject({ amountYen: 10800 });
+  });
+
+  it('確かめていない期間の登録の翌年度は、自動で計算しない', () => {
+    expect(automobileTaxFor({ ...keiEv, firstRegisteredOn: '2023-06-01' }, 2024)).toBeNull();
+  });
+
+  it('普通車の電気・ハイブリッドの翌年度は、軽課の額を確かめられないので計算しない（理由を返す）', () => {
+    const ev: VehicleTaxSpec = { ...car, powertrain: 'electric', firstRegisteredOn: '2026-06-01' };
+    expect(automobileTaxFor(ev, 2027)).toBeNull();
+    expect(automobileTaxUnsupportedReason(ev, 2027)).toContain('グリーン化特例');
+    expect(automobileTaxFor({ ...ev, powertrain: 'hybrid' }, 2027)).toBeNull();
+    expect(automobileTaxFor(ev, 2028)).toMatchObject({ amountYen: 25000 });
+  });
+
+  it('燃費の軽課が残る 2026年度までは、ガソリン車も新車の翌年度は計算しない。2027年度からは計算する', () => {
+    expect(automobileTaxFor({ ...car, firstRegisteredOn: '2025-06-01' }, 2026)).toBeNull();
+    expect(automobileTaxFor({ ...car, firstRegisteredOn: '2026-06-01' }, 2027)).toMatchObject({ amountYen: 30500 });
+  });
+
+  it('電気自動車の初回の車検は、免税になりうるので重量税を計算しない。2回目からは本則税率', () => {
+    const ev: VehicleTaxSpec = { ...car, powertrain: 'electric', firstRegisteredOn: '2023-06-01' };
+    expect(weightTaxFor(ev, '2026-06-10')).toBeNull();
+    expect(weightTaxUnsupportedReason(ev, '2026-06-10')).toContain('免税');
+    expect(weightTaxFor(ev, '2028-06-10')).toMatchObject({ amountYen: 15000 });
+  });
+
+  it('ガソリン車の重量税には、エコカー減税で安くなりうる断りを付ける。重課の車には付けない', () => {
+    expect(weightTaxFor(car, '2026-06-10')?.note).toContain('エコカー減税');
+    expect(weightTaxFor({ ...car, firstRegisteredOn: '2010-01-01' }, '2026-06-10')?.note).toBeUndefined();
+  });
+
+  it('特種用途車は理由を付けて計算しない', () => {
+    expect(automobileTaxUnsupportedReason({ ...car, usage: 'special' }, 2026)).toContain('特種用途車');
+    expect(weightTaxFor({ ...car, usage: 'special' }, '2026-06-10')).toBeNull();
   });
 });
