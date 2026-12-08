@@ -474,6 +474,23 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
+  it('緊急時の連絡先：本人だけが読み書きでき、他人の車両には付けられず、電話番号の形を DB でも確かめる', async () => {
+    await asUser(alice, async (c) => {
+      await c.query(`insert into public.emergency_contacts (kind, name, phone) values ('road_service', 'JAF', '#8139')`);
+      await c.query(`insert into public.emergency_contacts (vehicle_id, kind, name, phone, note) values ($1, 'insurance', '保険会社', '0120-000-000', '証券番号 123')`, [aliceVehicle]);
+      const own = await c.query(`select count(*)::int as n from public.emergency_contacts`);
+      expect(own.rows[0].n).toBe(2);
+      await expectFail(c, () => c.query(`insert into public.emergency_contacts (vehicle_id, kind, name, phone) values ($1, 'insurance', '保険', '0120')`, [bobVehicle]), /row-level security|foreign key/);
+      await expectFail(c, () => c.query(`insert into public.emergency_contacts (kind, name, phone) values ('road_service', 'x', 'abc')`), /check constraint/);
+      await expectFail(c, () => c.query(`insert into public.emergency_contacts (kind, name, phone) values ('medical', 'x', '119')`), /check constraint/);
+      await expectFail(c, () => c.query(`insert into public.emergency_contacts (user_id, kind, name, phone) values ($1, 'other', 'x', '119')`, [bob]), /row-level security/);
+    });
+    await asUser(bob, async (c) => {
+      const r = await c.query(`select count(*)::int as n from public.emergency_contacts`);
+      expect(r.rows[0].n).toBe(0);
+    });
+  });
+
   it('車両のプロフィール・自賠責・修理は決まった値だけを受け付ける', async () => {
     await asUser(alice, async (c) => {
       const u = await c.query(
