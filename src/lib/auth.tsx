@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { withFreshSignIn } from './app-lock';
+import { unregisterPushToken } from './push';
 import { supabase } from './supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -90,5 +91,7 @@ async function signInWithOAuth(provider: 'google' | 'apple') {
 }
 
 export async function signOut() {
+  // ログアウトした端末に、その人の通知が届き続けないよう、先に宛先を外す
+  await unregisterPushToken();
   await supabase.auth.signOut();
 }

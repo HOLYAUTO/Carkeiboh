@@ -10,7 +10,7 @@ import { AppText, Badge, Button, Card, Divider, Notice, Num, QueryFallback, Scre
 import { PAID_NOW, saveExpense, useInvalidate, useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, yen } from '../../lib/format';
 import { pickPhotos } from '../../lib/photo';
-import { batchStatus, isDuplicate, type BatchStatus } from '../../lib/receipt-batch';
+import { batchCautions, batchStatus, isDuplicate, type BatchStatus } from '../../lib/receipt-batch';
 import { invokeFunction } from '../../lib/supabase';
 import { radius, spacing, useColors } from '../../theme';
 import { describeError } from '../../lib/error-codes';
@@ -24,6 +24,8 @@ interface Item {
   draft: RecordDraft | null;
   status: BatchStatus;
   duplicate: boolean;
+  /** 確かめてほしいこと（撮影日の照合・車に関係しない品目を除いた）。あれば最初は選ばない */
+  cautions: string[];
   selected: boolean;
   /** 開いて入力・登録した */
   done: boolean;
@@ -59,13 +61,23 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
       let draft: RecordDraft | null = null;
       try {
         const { odoKm, ...d } = await invokeFunction<RecordDraft & { odoKm?: number }>('read-record-photo', { image: photo.base64, unit });
-        draft = { ...d, odo: d.odo ?? odoKm };
+        draft = { ...d, odo: d.odo ?? odoKm, ...(photo.takenOn ? { photoTakenOn: photo.takenOn } : {}) };
       } catch {
         draft = null;
       }
       const status = batchStatus(draft);
       const duplicate = status === 'ready' && isDuplicate(draft!, bundle.expenses);
-      added.push({ key: `${Date.now()}-${i}`, uri: photo.uri, draft, status, duplicate, selected: status === 'ready' && !duplicate, done: false });
+      const cautions = draft ? batchCautions(draft, bundle.today) : [];
+      added.push({
+        key: `${Date.now()}-${i}`,
+        uri: photo.uri,
+        draft,
+        status,
+        duplicate,
+        cautions,
+        selected: status === 'ready' && !duplicate && cautions.length === 0,
+        done: false,
+      });
     }
     setProgress(null);
     setItems((prev) => [...prev, ...added]);
@@ -169,6 +181,7 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
                     <AppText variant="caption">{detail}</AppText>
                     {it.done && <Badge label="登録済み" tone="accent" />}
                     {!it.done && it.duplicate && <Badge label="登録済みと思われます" tone="neutral" />}
+                    {!it.done && it.cautions.map((c) => <AppText key={c} variant="caption">{c}</AppText>)}
                     {!it.done && it.status === 'needs_input' && <Button title="開いて入力" variant="plain" onPress={() => openOne(it)} />}
                   </View>
                   <Num>{d?.amountYen != null ? yen(d.amountYen) : '—'}</Num>
