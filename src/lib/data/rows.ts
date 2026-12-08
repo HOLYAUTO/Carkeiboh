@@ -1,6 +1,7 @@
 /** DB の行の形と、行を計算（@domain）の形に詰め替える関数 */
 import type { BookkeepingExpense } from '@domain/bookkeeping.ts';
 import type { ExpenseCategory } from '@domain/costs.ts';
+import type { ExpenseForMatch } from '@domain/duplicates.ts';
 import type { IsoDate } from '@domain/dates.ts';
 import type { FuelFill, FuelPriceBasis, FuelType } from '@domain/fuel.ts';
 import type { VehicleState } from '@domain/vehicle.ts';
@@ -126,6 +127,18 @@ export function fuelFills(expenses: ExpenseRow[]): FuelFill[] {
       fullTank: e.fuel_full_tank === true,
       amountYen: e.amount_yen,
     }));
+}
+
+/** 支出の行を、二重計上の照合（@domain/duplicates）の形にする */
+export function expensesForMatch(expenses: ExpenseRow[]): ExpenseForMatch[] {
+  return expenses.map((e) => ({
+    id: e.id,
+    date: e.spent_on,
+    category: e.category,
+    amountYen: e.amount_yen,
+    fuelLiters: e.fuel_liters != null ? Number(e.fuel_liters) : null,
+    source: e.source,
+  }));
 }
 
 /** 支出の行を確定申告のまとめの形にする */
