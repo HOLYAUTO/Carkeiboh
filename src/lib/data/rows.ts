@@ -1,5 +1,5 @@
 /** DB の行の形と、行を計算（@domain）の形に詰め替える関数 */
-import type { BookkeepingExpense } from '@domain/bookkeeping.ts';
+import type { BookkeepingExpense, LoanKind } from '@domain/bookkeeping.ts';
 import type { ExpenseCategory } from '@domain/costs.ts';
 import type { ExpenseForMatch } from '@domain/duplicates.ts';
 import type { IsoDate } from '@domain/dates.ts';
@@ -48,6 +48,9 @@ export interface ExpenseRow {
   /** 整備・修理：点検だけか、交換したか。交換した部品・作業 */
   work_kind?: WorkKind | null;
   parts?: string | null;
+  /** ローン・リース：ローンかリースか（null は車両の取得・契約の形から決める）と、ローンのうち利息 */
+  loan_kind?: LoanKind | null;
+  interest_yen?: number | null;
   /** ledra：整備工場（Ledra）から取り込んだ金額。利用者は変えられない */
   source?: 'manual' | 'ledra';
   created_at: string;
@@ -160,5 +163,7 @@ export function bookkeepingExpenses(expenses: ExpenseRow[]): BookkeepingExpense[
           }
         : null,
     note: e.note,
+    loanKind: e.loan_kind ?? null,
+    interestYen: e.interest_yen ?? null,
   }));
 }
