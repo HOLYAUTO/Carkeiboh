@@ -82,6 +82,8 @@ export default function Settings() {
         <Divider />
         <ListRow title="消耗品・空気圧" detail="ワイパー・エアクリーナー・バッテリーなどの交換と点検" onPress={() => router.push('/consumables')} />
         <Divider />
+        <ListRow title="タイヤの保管" detail="預け先・預けた日・本数・溝の残り" onPress={() => router.push('/tire-storage')} />
+        <Divider />
         <ListRow title="愛車の健康診断" detail="気をつけたいこと・支出ランキング・整備履歴の PDF" onPress={() => router.push('/reports/health')} />
         <Divider />
         <ListRow title="気になる症状" detail="オイルの減り・燃費の悪化などの確認のしかた" onPress={() => router.push('/settings/symptoms')} />

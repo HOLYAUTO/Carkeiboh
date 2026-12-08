@@ -159,6 +159,8 @@ function RootNavigator() {
         <Stack.Screen name="settings/recurring" options={{ title: '決まった支出' }} />
         <Stack.Screen name="consumables/index" options={{ title: '消耗品・空気圧' }} />
         <Stack.Screen name="consumables/[item]" options={{ title: '消耗品' }} />
+        <Stack.Screen name="tire-storage/index" options={{ title: 'タイヤの保管' }} />
+        <Stack.Screen name="tire-storage/edit" options={{ title: 'タイヤの保管の記録' }} />
         <Stack.Screen name="settings/symptoms" options={{ title: '気になる症状' }} />
         <Stack.Screen name="reports/health" options={{ title: '愛車の健康診断' }} />
         <Stack.Screen name="settings/security" options={{ title: 'アプリのロック' }} />

@@ -431,6 +431,31 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
+  it('タイヤの保管：本人だけが読み書きでき、他人の車両には付けられず、値を DB でも確かめる', async () => {
+    await asUser(alice, async (c) => {
+      await c.query(
+        `insert into public.tire_storages (vehicle_id, season, storage_place, stored_on, tire_count, tread_mm)
+         values ($1, 'summer', 'たにぐち自動車', '2026-12-01', 4, 5.5)`,
+        [aliceVehicle],
+      );
+      const own = await c.query(`select count(*)::int as n from public.tire_storages where vehicle_id = $1`, [aliceVehicle]);
+      expect(own.rows[0].n).toBe(1);
+      await expectFail(c, () => c.query(`insert into public.tire_storages (vehicle_id, storage_place, stored_on) values ($1, '店', '2026-12-01')`, [bobVehicle]), /row-level security|foreign key/);
+      await expectFail(c, () => c.query(`insert into public.tire_storages (vehicle_id, storage_place, stored_on, tire_count) values ($1, '店', '2026-12-01', 9)`, [aliceVehicle]), /check constraint/);
+      await expectFail(c, () => c.query(`insert into public.tire_storages (vehicle_id, storage_place, stored_on) values ($1, '  ', '2026-12-01')`, [aliceVehicle]), /check constraint/);
+      await expectFail(
+        c,
+        () => c.query(`insert into public.tire_storages (vehicle_id, storage_place, stored_on, returned_on) values ($1, '店', '2026-12-01', '2026-11-01')`, [aliceVehicle]),
+        /check constraint/,
+      );
+    });
+    await asUser(bob, async (c) => {
+      await c.query(`insert into public.tire_storages (vehicle_id, storage_place, stored_on) values ($1, 'ボブの家', '2026-12-01')`, [bobVehicle]);
+      const r = await c.query(`select storage_place from public.tire_storages`);
+      expect(r.rows.map((x) => x.storage_place)).toEqual(['ボブの家']);
+    });
+  });
+
   it('車両のプロフィール・自賠責・修理は決まった値だけを受け付ける', async () => {
     await asUser(alice, async (c) => {
       const u = await c.query(
