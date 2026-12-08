@@ -168,6 +168,7 @@ function RootNavigator() {
         <Stack.Screen name="emergency/index" options={{ title: '緊急時の連絡先' }} />
         <Stack.Screen name="emergency/edit" options={{ title: '連絡先の登録' }} />
         <Stack.Screen name="settings/security" options={{ title: 'アプリのロック' }} />
+        <Stack.Screen name="settings/staff-invite" options={{ title: '運営スタッフの招待コード' }} />
         <Stack.Screen name="announcements/index" options={{ title: 'お知らせ' }} />
         <Stack.Screen name="announcements/[id]" options={{ title: 'お知らせ' }} />
         <Stack.Screen name="admin/announcements/index" options={{ title: 'お知らせの管理' }} />
@@ -178,6 +179,7 @@ function RootNavigator() {
         <Stack.Screen name="admin/shops/[id]" options={{ title: '掲載店の編集' }} />
         <Stack.Screen name="admin/shop-applications/index" options={{ title: '掲載の申し込み' }} />
         <Stack.Screen name="admin/shop-applications/[id]" options={{ title: '申し込みの審査' }} />
+        <Stack.Screen name="admin/staff/index" options={{ title: '運営スタッフの管理' }} />
         <Stack.Screen name="vehicles/index" options={{ title: 'クルマの切り替え・追加' }} />
         <Stack.Screen name="vehicles/new" options={{ title: 'クルマを追加' }} />
         <Stack.Screen name="vehicles/release" options={{ title: 'クルマを手放す' }} />
