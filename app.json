@@ -90,7 +90,35 @@
           "faceIDPermission": "アプリのロックを解除するために Face ID を使います。"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "app.ijilog.ExpoWidgetsTarget",
+          "groupIdentifier": "group.app.ijilog",
+          "widgets": [
+            {
+              "name": "IjilogWidget",
+              "displayName": "イジログ",
+              "description": "次にやること・今月の維持費・お知らせを、時間に合わせて出します。ボタンから給油・距離・レシート・駐車をすぐ記録できます。",
+              "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge", "accessoryCircular", "accessoryRectangular", "accessoryInline"],
+              "configuration": {
+                "title": "表示するクルマ",
+                "description": "家族から共有されたクルマも選べます",
+                "parameters": {
+                  "vehicle": {
+                    "title": "クルマ",
+                    "type": "enum",
+                    "dynamic": true,
+                    "values": [{ "name": "アプリで選んでいるクルマ", "value": "current" }],
+                    "default": "current"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

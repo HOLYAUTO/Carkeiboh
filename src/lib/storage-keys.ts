@@ -15,4 +15,6 @@ export const STORAGE_KEYS = {
   fuelVisitEnterPrefix: 'ijilog.fuelVisit.enter.',
   /** 駐車位置のメモ（端末の中だけ。サーバーに送らない） */
   parkingMemo: 'ijilog.parkingMemo',
+  /** ウィジェットの材料（クルマごとの次の予定・今月の維持費・お知らせ）。アプリとウィジェットのあいだだけで使う */
+  widgetSnapshots: 'ijilog.widgetSnapshots',
 } as const;
