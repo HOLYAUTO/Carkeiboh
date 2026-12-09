@@ -12,6 +12,7 @@
       "bundleIdentifier": "app.ijilog",
       "supportsTablet": false,
       "usesAppleSignIn": true,
+      "associatedDomains": ["webcredentials:holy-inc.jp"],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }

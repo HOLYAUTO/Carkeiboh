@@ -1,6 +1,17 @@
 # パスキーの設計案（開発構想 8章）
 
-2026-12-08 作成。**設計案だけで、実装はしていない**（社内資料/要確認一覧.md 146）。
+2026-12-08 作成。**2026-12-09 に試験版を実装した**（運営スタッフだけ。社内資料/要確認一覧.md 146）。
+
+## 2026-12-09 の実装
+
+- 決めたこと：RP ID は `holy-inc.jp`。ベータのまま入れ、運営スタッフだけで試してから全員に出す。部品は `react-native-passkeys`（0.4.2。組み立て済みの部品を含まず、ソースから組み立てるので `scripts/check-ios-prebuilds.sh` の対象外）
+- アプリ：`src/lib/passkey.ts`（登録・ログイン・一覧・削除）、`src/lib/passkey-errors.ts`（IJ-AUTH-003〜007）、設定 → 運営メニュー →「パスキー（試験中）」（`src/app/settings/passkeys.tsx`）、ログインの画面の「パスキーでログイン」（**この端末で登録したことがあるときだけ**出す）、`app.json` の `ios.associatedDomains: ["webcredentials:holy-inc.jp"]`
+- ホームページ：holy-auto/holy-inc のブランチ `claude/ijilog-passkey`（`public/.well-known/apple-app-site-association`・`assetlinks.json`、`vercel.json` で `/.well-known/` を書き換えから外す）
+- **残っている作業（人が行う）**
+  1. Supabase のダッシュボード → Authentication → Passkeys をオンにし、Relying Party Display Name「イジログ」、ID `holy-inc.jp`、Origins `https://holy-inc.jp,android:apk-key-hash:pScLlb1lgzOUn1YSy-yojTMKTlL6dc6ZXdMIVAU8_PA`（＋ Play のアプリ署名鍵の分）を入れる。今は `passkey_disabled`
+  2. holy-inc のブランチをマージして公開し、`https://holy-inc.jp/.well-known/apple-app-site-association` が**リダイレクトせずに**返ることを確かめる（Apple はリダイレクトを追わない。`holy-inc.jp` を `www` へ転送している場合は、RP ID を決め直す必要がある）
+  3. Google Play Console → アプリの完全性 → アプリ署名 の「アプリ署名鍵」の SHA-256 を、`assetlinks.json` と Supabase の Origins（base64url）に足す
+  4. ストア用ビルド（ネイティブの部品と Associated Domains が増えるため）
 
 ## 結論
 

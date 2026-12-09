@@ -1,11 +1,12 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { AppText, Button, Card, Field, Screen } from '../components/ui';
 import { APP_OWNER } from '../lib/config';
 import { sendEmailCode, signInWithApple, signInWithGoogle, verifyEmailCode } from '../lib/auth';
 import { radius, spacing, useColors } from '../theme';
 import { alertError } from '../lib/alerts';
+import { hasPasskeyOnDevice, isPasskeyCancel, isPasskeySupported, signInWithPasskey } from '../lib/passkey';
 
 export default function Login() {
   const colors = useColors();
@@ -13,12 +14,21 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // パスキーは試験中：この端末で登録したことがあるときだけ出す（docs/passkey-design.md）
+  const [passkey, setPasskey] = useState(false);
+  useEffect(() => {
+    Promise.all([hasPasskeyOnDevice(), isPasskeySupported()])
+      .then(([registered, supported]) => setPasskey(registered && supported))
+      .catch(() => {});
+  }, []);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
     try {
       await fn();
     } catch (e) {
+      // 端末の画面で取り消したときは、エラーを出さない
+      if (key === 'passkey' && isPasskeyCancel(e)) return;
       alertError('ログインできませんでした', e);
     } finally {
       setBusy(null);
@@ -36,6 +46,9 @@ export default function Login() {
         </View>
 
         <Card>
+          {passkey && (
+            <Button title="パスキーでログイン" icon="key-outline" loading={busy === 'passkey'} onPress={() => run('passkey', signInWithPasskey)} />
+          )}
           {Platform.OS === 'ios' ? (
             <AppleAuthentication.AppleAuthenticationButton
               buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
