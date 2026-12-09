@@ -49,7 +49,8 @@ export function useVehicles() {
   });
 }
 
-function useSelectedVehicleId() {
+/** アプリで選んでいるクルマの ID（端末に覚えておく） */
+export function useSelectedVehicleId() {
   return useQuery({
     queryKey: ['selectedVehicleId'],
     staleTime: Infinity,

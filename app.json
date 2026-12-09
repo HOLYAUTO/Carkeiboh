@@ -90,7 +90,155 @@
           "faceIDPermission": "アプリのロックを解除するために Face ID を使います。"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "app.ijilog.ExpoWidgetsTarget",
+          "groupIdentifier": "group.app.ijilog",
+          "widgets": [
+            {
+              "name": "IjilogWidget",
+              "displayName": "イジログ",
+              "description": "次にやること・今月の維持費・期限の一覧・お知らせ・ワンタップ入力から、出す内容を選べます。「おまかせ」の中・大サイズは時間に合わせて内容が替わります。",
+              "supportedFamilies": [
+                "systemSmall",
+                "systemMedium",
+                "systemLarge",
+                "systemExtraLarge",
+                "accessoryCircular",
+                "accessoryRectangular",
+                "accessoryInline"
+              ],
+              "configuration": {
+                "title": "表示の設定",
+                "description": "出す内容と、表示するクルマ（家族から共有されたクルマも選べます）",
+                "parameters": {
+                  "content": {
+                    "title": "出す内容",
+                    "type": "enum",
+                    "values": [
+                      {
+                        "name": "おまかせ（中・大は時間で替わる）",
+                        "value": "auto"
+                      },
+                      {
+                        "name": "次にやること",
+                        "value": "next"
+                      },
+                      {
+                        "name": "今月の維持費",
+                        "value": "cost"
+                      },
+                      {
+                        "name": "もうすぐの期限",
+                        "value": "deadlines"
+                      },
+                      {
+                        "name": "お知らせ",
+                        "value": "notice"
+                      },
+                      {
+                        "name": "ワンタップ入力",
+                        "value": "quick"
+                      }
+                    ],
+                    "default": "auto"
+                  },
+                  "vehicle": {
+                    "title": "クルマ",
+                    "type": "enum",
+                    "dynamic": true,
+                    "values": [
+                      {
+                        "name": "アプリで選んでいるクルマ",
+                        "value": "current"
+                      }
+                    ],
+                    "default": "current"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "IjilogAuto",
+              "label": "イジログ（おまかせ）",
+              "description": "次にやること・今月の維持費・お知らせを、時間に合わせて出します（小さくすると替わりません）",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "IjilogNext",
+              "label": "イジログ（次にやること）",
+              "description": "次にやることと、あと何日",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "IjilogCost",
+              "label": "イジログ（今月の維持費）",
+              "description": "今月の維持費の合計",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "IjilogDeadlines",
+              "label": "イジログ（もうすぐの期限）",
+              "description": "この先の期限の一覧",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "IjilogNotice",
+              "label": "イジログ（お知らせ）",
+              "description": "届いたお知らせ",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "IjilogQuick",
+              "label": "イジログ（ワンタップ入力）",
+              "description": "給油・距離・レシート・駐車をすぐ記録",
+              "minWidth": "250dp",
+              "minHeight": "50dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
