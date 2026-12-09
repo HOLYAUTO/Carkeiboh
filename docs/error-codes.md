@@ -12,10 +12,10 @@
 | IJ-AUTH-001 | ログインの有効期限が切れた | 長く開いていなかった・ログアウトされた | ログインし直す | 多発するなら Supabase Auth のログ・トークンの設定を確認する |
 | IJ-AUTH-002 | 顔・指紋などで本人確認ができなかった | アプリのロックの解除・切り替えで、認証に失敗した・何度も失敗して一時的に使えない・端末に顔や指紋もパスコードも設定されていない（括弧内に端末の返した種類：lockout・not_enrolled・passcode_not_set など） | もう一度試す。続くときは端末の設定で顔・指紋かパスコードを設定する。解除できないときは「ログアウトする」からログインし直す | 括弧内の種類を確認する（expo-local-authentication の LocalAuthenticationError） |
 | IJ-AUTH-003 | この端末ではパスキーを使えない | 端末がパスキーに対応していない（iOS 15 以前・Android 9 以前・パスワードマネージャーが無いなど）、または Expo Go などパスキーの部品が無いアプリ | メール・Apple・Google でログインする | 括弧内に OS が出る。ストア用ビルドか確かめる |
-| IJ-AUTH-004 | パスキーでのログインが使えない設定 | Supabase の Authentication → Passkeys がオフ（passkey_disabled） | メール・Apple・Google でログインする | Supabase のダッシュボードでパスキーをオンにし、RP ID（holy-inc.jp）・origins を設定する（docs/passkey-design.md） |
+| IJ-AUTH-004 | パスキーでのログインが使えない設定 | Supabase の Authentication → Passkeys がオフ（passkey_disabled） | メール・Apple・Google でログインする | Supabase のダッシュボードでパスキーをオンにし、RP ID（www.holy-inc.jp）・origins を設定する（docs/passkey-design.md） |
 | IJ-AUTH-005 | パスキーの確認の期限が切れた | 端末の画面を開いたまま5分以上たった（webauthn_challenge_expired・not_found） | もう一度ボタンを押す | — |
 | IJ-AUTH-006 | パスキーを登録できなかった | この端末のパスキーがすでに登録済み（webauthn_credential_exists）、または1人あたりの上限（10個）を超えた | 設定 → パスキー で使っていないものを削除する | — |
-| IJ-AUTH-007 | パスキーで本人確認ができなかった | パスキーが削除された・別のアカウントのもの（webauthn_credential_not_found）、署名の確認に失敗した、ドメインの確認ファイル（holy-inc.jp の /.well-known/）が読めない | メールなどでログインしてから、設定 → パスキー で登録し直す | 括弧内の Supabase のエラーコードを見る。`https://holy-inc.jp/.well-known/apple-app-site-association` と `assetlinks.json` がリダイレクトせずに返るか確かめる |
+| IJ-AUTH-007 | パスキーで本人確認ができなかった | パスキーが削除された・別のアカウントのもの（webauthn_credential_not_found）、署名の確認に失敗した、ドメインの確認ファイル（www.holy-inc.jp の /.well-known/）が読めない | メールなどでログインしてから、設定 → パスキー で登録し直す | 括弧内の Supabase のエラーコードを見る。`https://www.holy-inc.jp/.well-known/apple-app-site-association` と `assetlinks.json` がリダイレクトせずに返るか確かめる |
 | IJ-DB-001 | 権限がない | 他人・他社のデータを変えようとした、RLS（行の権限）に合わない（DB 42501） | — | `supabase/migrations` の RLS を確認する。`npm run test:rls` で再現を試す |
 | IJ-DB-002 | 同じ内容がすでにある | 一意の制約に当たった（DB 23505） | 同じものが登録済みか確かめる | 二重送信になっていないか、画面の送信処理を確認する |
 | IJ-DB-003 | 値を保存できない | 必須の項目が空・範囲外・制約に合わない（DB 23502・23514・23503・22xxx・P0001） | 入力を見直す | 括弧内の元の文で、どの制約かを確かめる |

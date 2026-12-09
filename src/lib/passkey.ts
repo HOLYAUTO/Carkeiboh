@@ -1,7 +1,8 @@
 /**
  * パスキー（Face ID・指紋でのログイン）。設計は docs/passkey-design.md。
  * 端末のパスキーは react-native-passkeys（ネイティブの部品）、登録と確認は Supabase Auth の passkey の API で行う。
- * RP ID は holy-inc.jp（確認用のファイルは holy-auto/holy-inc の public/.well-known/）。
+ * RP ID は www.holy-inc.jp（確認用のファイルは holy-auto/holy-inc の public/.well-known/）。
+ * holy-inc.jp（www なし）は www へ転送されていて、確認ファイルが読めないため www にした（2026-12-09）。
  *
  * 試験中のため、登録は運営スタッフだけ（設定 → パスキー）。ログインの画面の「パスキーでログイン」は、
  * この端末でパスキーを登録したことがあるときだけ出す（ほかの人には出さない）。
