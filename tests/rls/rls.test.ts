@@ -481,6 +481,24 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
+  it('お祝いの設定（誕生日の月日・通知）は本人だけが読み書きでき、月日の形を DB でも確かめる', async () => {
+    await asUser(alice, async (c) => {
+      await c.query(`insert into public.celebration_settings (birthday_md, notify) values ('12-08', false)`);
+      const own = await c.query(`select birthday_md, notify from public.celebration_settings`);
+      expect(own.rows).toEqual([{ birthday_md: '12-08', notify: false }]);
+      await expectFail(c, () => c.query(`update public.celebration_settings set birthday_md = '13-01'`), /check constraint/);
+      await expectFail(c, () => c.query(`insert into public.celebration_settings (user_id, birthday_md) values ($1, '01-01')`, [bob]), /row-level security/);
+      await c.query(`update public.vehicles set delivered_on = '2023-12-08' where id = $1`, [aliceVehicle]);
+    });
+    await asUser(bob, async (c) => {
+      const r = await c.query(`select count(*)::int as n from public.celebration_settings`);
+      expect(r.rows[0].n).toBe(0);
+    });
+    await asUser(null, async (c) => {
+      await expectFail(c, () => c.query(`select * from public.celebration_settings`), /permission denied/);
+    });
+  });
+
   it('車両のプロフィール・自賠責・修理は決まった値だけを受け付ける', async () => {
     await asUser(alice, async (c) => {
       const u = await c.query(

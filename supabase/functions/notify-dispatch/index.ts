@@ -1,7 +1,8 @@
 // 事前通知の配信（毎日 日本時間 9:00、pg_cron から呼ぶ）。
 // 予測は日々変わるため、端末の予約通知に頼らず、毎朝サーバーで計算して送る。
 import { toJstDate, isIsoDate } from '../_shared/domain/dates.ts';
-import { vehicleNotifications } from '../_shared/domain/vehicle.ts';
+import { birthdayCelebration, vehicleCelebrations } from '../_shared/domain/celebrations.ts';
+import { buildVehicleState, vehicleNotifications } from '../_shared/domain/vehicle.ts';
 import {
   toVehicleData,
   type ConsumableRecordRow,
@@ -71,6 +72,16 @@ Deno.serve(
         rowsFor<ConsumableSettingRow>(admin, 'consumable_settings', '*', ids),
       ]);
       if (tokens.error) throw tokens.error;
+      // お祝い（誕生日・納車記念日・走行距離の節目）。誕生日は利用者ごとに1回なので、いちばん先に登録したクルマに付けて送る
+      const [celebrationSettings, firstVehicles] = await Promise.all([
+        admin.from('celebration_settings').select('user_id, birthday_md, notify').in('user_id', userIds),
+        admin.from('vehicles_in_service').select('id, user_id').in('user_id', userIds).order('created_at').order('id'),
+      ]);
+      if (celebrationSettings.error) throw celebrationSettings.error;
+      if (firstVehicles.error) throw firstVehicles.error;
+      const celebrationBy = new Map((celebrationSettings.data ?? []).map((c) => [c.user_id as string, c as { birthday_md: string | null; notify: boolean }]));
+      const firstVehicleBy = new Map<string, string>();
+      for (const fv of firstVehicles.data ?? []) if (!firstVehicleBy.has(fv.user_id)) firstVehicleBy.set(fv.user_id, fv.id);
       const oilBy = groupBy(oil);
       const pointsBy = groupBy(points);
       const metersBy = groupBy(meters);
@@ -96,7 +107,24 @@ Deno.serve(
           consumableSettings: consumableSettingsBy.get(v.id) ?? [],
         });
         const sent = new Set((logsBy.get(v.id) ?? []).map((l) => l.key));
-        const pending = vehicleNotifications(data, today, sent);
+        const pending: { kind: string; keys: string[]; title: string; body: string }[] = vehicleNotifications(data, today, sent);
+        // お祝いの通知。設定が無い（登録していない）ときは納車日・走行距離の節目だけで、既定はオン
+        const celebration = celebrationBy.get(v.user_id);
+        if (celebration?.notify ?? true) {
+          const found = [
+            ...(firstVehicleBy.get(v.user_id) === v.id ? [birthdayCelebration(celebration?.birthday_md ?? null, today)] : []),
+            ...vehicleCelebrations({
+              vehicleName: v.name,
+              today,
+              deliveredOn: v.delivered_on ?? v.purchased_on ?? null,
+              readings: buildVehicleState(data, today).readings,
+              unit: v.distance_unit === 'mile' ? 'mile' : 'km',
+            }),
+          ];
+          for (const c of found) {
+            if (c && !sent.has(c.key)) pending.push({ kind: 'celebration', keys: [c.key], title: c.title, body: c.body });
+          }
+        }
         summary.notifications += pending.length;
         if (body.dryRun) {
           summary.preview.push(...pending.map((n) => ({ vehicleId: v.id, ...n })));

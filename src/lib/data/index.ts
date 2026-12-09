@@ -17,3 +17,4 @@ export * from './consumables';
 export * from './shops';
 export * from './metrics';
 export * from './tire-storage';
+export * from './celebrations';

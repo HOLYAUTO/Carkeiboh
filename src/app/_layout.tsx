@@ -163,6 +163,7 @@ function RootNavigator() {
         <Stack.Screen name="tire-storage/edit" options={{ title: 'タイヤの保管の記録' }} />
         <Stack.Screen name="settings/symptoms" options={{ title: '気になる症状' }} />
         <Stack.Screen name="reports/health" options={{ title: '愛車の健康診断' }} />
+        <Stack.Screen name="settings/celebrations" options={{ title: 'お祝い・記念日' }} />
         <Stack.Screen name="settings/security" options={{ title: 'アプリのロック' }} />
         <Stack.Screen name="settings/staff-invite" options={{ title: '運営スタッフの招待コード' }} />
         <Stack.Screen name="announcements/index" options={{ title: 'お知らせ' }} />

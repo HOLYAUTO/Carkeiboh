@@ -27,6 +27,7 @@ import {
 import { FuelStationPrompt } from '../../components/FuelStationPrompt';
 import { RecurringPrompt } from '../../components/RecurringPrompt';
 import { HomeNotices } from '../../components/HomeNotices';
+import { CelebrationCard } from '../../components/CelebrationCard';
 import { SponsorSlot } from '../../components/SponsorSlot';
 import { VehiclePhoto } from '../../components/VehiclePhoto';
 import { useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
@@ -143,6 +144,7 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
       <FuelStationPrompt data={data} />
       <RecurringPrompt data={data} />
       <HomeNotices />
+      <CelebrationCard data={data} />
       <VehiclePhoto vehicle={vehicle} />
       <NextAction data={data} />
       {/* オイル交換・車検が近いときだけ、近くの整備工場への導線を出す */}
