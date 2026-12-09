@@ -65,7 +65,7 @@ export async function clearWidget() {
   await AsyncStorage.removeItem(STORAGE_KEYS.widgetSnapshots).catch(() => {});
   await refreshAndroidWidgets();
   const mod = await loadWidget();
-  mod?.ijilogWidget.updateSnapshot({ v: {}, d: null });
+  mod?.ijilogWidget.updateSnapshot({ v: {} });
 }
 
 /** ログインしているあいだ、表示しているクルマの最新の内容をウィジェットに渡す */

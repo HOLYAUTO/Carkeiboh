@@ -82,8 +82,8 @@ export interface WidgetVehicleView {
 export interface WidgetProps {
   /** 車両 ID → 表示 */
   v: Record<string, WidgetVehicleView>;
-  /** アプリで選んでいるクルマ */
-  d: string | null;
+  /** アプリで選んでいるクルマ（無ければ省く。null はウィジェットに渡せないため） */
+  d?: string;
 }
 
 export const WIDGET_TIMELINE_DAYS = 7;
@@ -365,6 +365,23 @@ export function buildWidgetTimeline(
   if (last.getTime() > times[times.length - 1].getTime()) times.push(last);
   return times.map((date) => ({
     date,
-    props: { v: Object.fromEntries(snapshots.map((s) => [s.id, vehicleView(s, date)])), d },
+    props: withoutNulls({ v: Object.fromEntries(snapshots.map((s) => [s.id, vehicleView(s, date)])), ...(d ? { d } : {}) }),
   }));
+}
+
+/**
+ * null を取り除く。iPhone のウィジェットの材料は端末の設定の保存領域（UserDefaults）に入れるが、
+ * そこには null を入れられず、入れるとアプリが落ちる（2026-12-09、TestFlight のビルド 29 が起動直後に落ちた）。
+ * 配列の中の null も取り除く
+ */
+export function withoutNulls<T>(value: T): T {
+  if (Array.isArray(value)) return value.filter((x) => x != null).map((x) => withoutNulls(x)) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, x]) => x != null)
+        .map(([k, x]) => [k, withoutNulls(x)]),
+    ) as T;
+  }
+  return value;
 }
