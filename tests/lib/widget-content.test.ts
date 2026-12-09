@@ -43,13 +43,16 @@ describe('時間帯', () => {
     expect(slotAt(jst(at))).toBe(slot);
   });
 
-  it('切り替わりの時刻は、今から7日先まで、時間順に並ぶ', () => {
+  it('最初の3日は1時間ごと、その先は時間帯ごとに切り替える', () => {
     const now = jst('2026-12-09T12:34');
     const times = slotBoundaries(now);
     expect(times[0]).toEqual(now);
-    expect(times[1]).toEqual(jst('2026-12-09T17:00'));
-    expect(times[2]).toEqual(jst('2026-12-09T21:00'));
-    expect(times[3]).toEqual(jst('2026-12-10T00:00'));
+    expect(times[1]).toEqual(jst('2026-12-09T13:00'));
+    expect(times[2]).toEqual(jst('2026-12-09T14:00'));
+    expect(times).toContainEqual(jst('2026-12-12T12:00'));
+    expect(times).not.toContainEqual(jst('2026-12-12T13:00'));
+    expect(times).toContainEqual(jst('2026-12-14T17:00'));
+    expect(times).not.toContainEqual(jst('2026-12-14T18:00'));
     expect(times.at(-1)!.getTime()).toBeLessThanOrEqual(now.getTime() + WIDGET_TIMELINE_DAYS * 86_400_000);
     for (let i = 1; i < times.length; i++) expect(times[i].getTime()).toBeGreaterThan(times[i - 1].getTime());
   });
@@ -57,7 +60,7 @@ describe('時間帯', () => {
 
 describe('時間帯で出す内容が変わる', () => {
   it('朝は次にやることと、あと何日', () => {
-    const v = vehicleView(base, jst('2026-12-09T07:00'));
+    const v = vehicleView(base, jst('2026-12-09T05:00'));
     expect(v.greeting).toBe('おはようございます');
     expect(v.headline).toBe('車検満了まであと12日');
     expect(v.focus.value).toBe('あと12日');
@@ -66,29 +69,35 @@ describe('時間帯で出す内容が変わる', () => {
   });
 
   it('昼は今月の維持費（金額はロック中に隠す）', () => {
-    const v = vehicleView(base, jst('2026-12-09T12:00'));
+    const v = vehicleView(base, jst('2026-12-09T10:00'));
     expect(v.headline).toBe('今月の維持費は¥12,340');
     expect(v.focus).toEqual({ value: '¥12,340', caption: '今月の維持費', sensitive: true });
     expect(v.url).toBe('ijilog://costs?vehicle=v1');
   });
 
   it('月が変わると、今月の維持費は 0 から', () => {
-    const v = vehicleView({ ...base, upcoming: [], asOf: '2026-12-30' }, jst('2027-01-02T12:00'));
+    const v = vehicleView({ ...base, upcoming: [], asOf: '2026-12-30' }, jst('2027-01-02T10:00'));
     expect(v.headline).toBe('今月の支出はまだありません');
     expect(v.focus.value).toBe('¥0');
   });
 
   it('夕方は届いたお知らせ（車名は省く）', () => {
-    const v = vehicleView(base, jst('2026-12-09T18:00'));
+    const v = vehicleView(base, jst('2026-12-09T17:00'));
     expect(v.headline).toBe('車検満了まであと14日');
     expect(v.detail).toBe('車検満了日は 12/21 です。');
     expect(v.url).toBe('ijilog://notifications?vehicle=v1');
   });
 
   it('お知らせが無く、距離の記録が古いと、記録をお願いする', () => {
-    const v = vehicleView({ ...base, notifications: [], asOf: '2026-12-18' }, jst('2026-12-20T18:00'));
+    const v = vehicleView({ ...base, notifications: [], asOf: '2026-12-18' }, jst('2026-12-20T17:00'));
     expect(v.headline).toBe('距離の記録から19日たちました');
     expect(v.url).toBe('ijilog://records/new?kind=odometer&vehicle=v1');
+  });
+
+  it('1時間ごとにカードが替わる（出せないカードは飛ばす）', () => {
+    const at = (h: string) => vehicleView(base, jst(`2026-12-09T${h}:00`)).headline;
+    expect([at('05'), at('06'), at('07'), at('08')]).toEqual(['車検満了まであと12日', '今月の維持費は¥12,340', '車検満了まであと14日', '車検満了まであと12日']);
+    expect([at('17'), at('18'), at('19')]).toEqual(['車検満了まであと14日', '車検満了まであと12日', '今月の維持費は¥12,340']);
   });
 
   it('夜は明日の予定', () => {
@@ -130,7 +139,7 @@ describe('期限の近さで表情が変わる', () => {
   });
 
   it('家族から共有されたクルマは、期限の登録の画面を開かない', () => {
-    const v = vehicleView({ ...base, shared: true }, jst('2026-12-09T07:00'));
+    const v = vehicleView({ ...base, shared: true }, jst('2026-12-09T05:00'));
     expect(v.url).toBe('ijilog://?vehicle=v1');
   });
 });

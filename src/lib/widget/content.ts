@@ -73,6 +73,8 @@ export interface WidgetProps {
 }
 
 export const WIDGET_TIMELINE_DAYS = 7;
+/** 1時間ごとに切り替える日数（その先は時間帯ごと。渡すデータを小さくするため） */
+export const WIDGET_HOURLY_DAYS = 3;
 /** 夕方の枠でお知らせを出す日数 */
 export const NOTIFICATION_SHOW_DAYS = 3;
 /** 走行距離の記録が、この日数より古いと記録をお願いする */
@@ -109,19 +111,39 @@ export function slotAt(at: Date): WidgetSlot {
   return slot;
 }
 
-/** now から days 日先までの、時間帯の切り替わりの時刻（now を含む） */
+/** now から days 日先までの切り替わりの時刻（now を含む）。最初の3日は1時間ごと、その先は時間帯ごと */
 export function slotBoundaries(now: Date, days = WIDGET_TIMELINE_DAYS): Date[] {
   const result = [now];
   const { date } = jstParts(now);
+  const end = now.getTime() + days * 86_400_000;
+  const hourlyEnd = now.getTime() + WIDGET_HOURLY_DAYS * 86_400_000;
   for (let i = 0; i <= days; i++) {
     const day = addDays(date, i);
-    for (const s of SLOT_STARTS) {
-      // 0時は日付が変わる（残り日数が減る）ので、夜の途中でも作り直す
-      const t = jstInstant(day, s.hour);
-      if (t.getTime() > now.getTime() && t.getTime() <= now.getTime() + days * 86_400_000) result.push(t);
+    for (let h = 0; h < 24; h++) {
+      const t = jstInstant(day, h).getTime();
+      if (t <= now.getTime() || t > end) continue;
+      // 0時は日付が変わる（残り日数が減る）ので、時間帯の途中でも作り直す
+      if (t <= hourlyEnd || SLOT_STARTS.some((s) => s.hour === h)) result.push(new Date(t));
     }
   }
   return result;
+}
+
+/** カード：next＝次にやること、cost＝今月の維持費、notice＝届いたお知らせ、odo＝距離の記録のお願い、night＝明日の予定 */
+type WidgetCard = 'next' | 'cost' | 'notice' | 'odo' | 'night';
+
+/** 時間帯ごとに、1時間ずつ順に出すカード（出せないカードは飛ばす）。夜は落ち着いた表示のまま替えない */
+const SLOT_CARDS: Record<WidgetSlot, WidgetCard[]> = {
+  morning: ['next', 'cost', 'odo', 'notice'],
+  day: ['cost', 'next', 'notice', 'odo'],
+  evening: ['notice', 'odo', 'next', 'cost'],
+  night: ['night'],
+};
+
+function slotStart(hour: number): number {
+  let start = 0;
+  for (const s of SLOT_STARTS) if (hour >= s.hour) start = s.hour;
+  return start;
 }
 
 const SHORT_LABELS: Record<ReminderKind, string> = {
@@ -160,8 +182,8 @@ function withVehicle(path: string, vehicleId: string): string {
 }
 
 /** 日によって言い回しを変える（毎日同じ文だと見なくなるため） */
-function pick(lines: string[], date: IsoDate): string {
-  const n = Number(date.replaceAll('-', ''));
+function pick(lines: string[], date: IsoDate, hour: number): string {
+  const n = Number(date.replaceAll('-', '')) + hour;
   return lines[n % lines.length];
 }
 
@@ -189,7 +211,7 @@ function anniversaryYears(deliveredOn: IsoDate | null, date: IsoDate): number | 
 }
 
 export function vehicleView(s: WidgetVehicleSnapshot, at: Date): WidgetVehicleView {
-  const { date: today } = jstParts(at);
+  const { date: today, hour } = jstParts(at);
   const slot = slotAt(at);
   const elapsed = Math.max(0, diffDays(s.asOf, today));
   const items: Item[] = s.upcoming
@@ -225,12 +247,18 @@ export function vehicleView(s: WidgetVehicleSnapshot, at: Date): WidgetVehicleVi
   else if ((top && top.days <= NUDGE_DAYS) || (odoDays != null && odoDays >= ODO_WORRY_DAYS)) mood = 'nudge';
   else mood = slot === 'night' ? 'sleepy' : 'happy';
 
-  let headline: string;
-  let detail: string;
+  let headline = '';
+  let detail = '';
   let path = '';
   let focus: WidgetVehicleView['focus'] = top
     ? { value: when(top), caption: top.label, sensitive: false }
     : { value: '予定なし', caption: '90日以内の期限', sensitive: false };
+
+  // 1時間ごとに出すカードを替える。時間帯の始まりは、その時間帯の主役のカード
+  const odoStale = odoDays == null || odoDays >= ODO_NUDGE_DAYS;
+  const available: Record<WidgetCard, boolean> = { next: true, cost: true, notice: !!notice, odo: odoStale, night: true };
+  const cards = SLOT_CARDS[slot].filter((c) => available[c]);
+  const card = cards[(hour - slotStart(hour)) % cards.length];
 
   if (mood === 'lonely') {
     headline = 'しばらく会えていません';
@@ -239,26 +267,27 @@ export function vehicleView(s: WidgetVehicleSnapshot, at: Date): WidgetVehicleVi
     headline = `納車${years}周年です`;
     detail = `${s.name}が来てから${years}年。これからも安全運転で`;
   } else if (mood === 'alarm' && top) {
+    // 過ぎた期限は、どの時間でも先頭に出し続ける（言い回しは1時間ごとに替える）
     headline = topPhrase(top);
     detail = top.deadline
-      ? pick(['更新したら、新しい日付を登録してください', 'このままでは公道を走れないことがあります', 'まだ更新の登録がありません。待っています'], today)
-      : pick(['交換したら記録してください。次の目安を出し直します', 'そろそろ整備工場へ。記録も忘れずに'], today);
+      ? pick(['更新したら、新しい日付を登録してください', 'このままでは公道を走れないことがあります', 'まだ更新の登録がありません。待っています'], today, hour)
+      : pick(['交換したら記録してください。次の目安を出し直します', 'そろそろ整備工場へ。記録も忘れずに'], today, hour);
     path = itemPath(top, s.shared);
-  } else if (slot === 'day') {
+  } else if (card === 'cost') {
     headline = month.count > 0 ? `今月の維持費は${yen(month.totalYen)}` : '今月の支出はまだありません';
     detail = month.count > 0 ? `${month.count}件の記録の合計です` : '給油やレシートを記録すると、ここに合計が出ます';
     focus = { value: yen(month.totalYen), caption: '今月の維持費', sensitive: true };
     path = 'costs';
-  } else if (slot === 'evening' && notice) {
+  } else if (card === 'notice' && notice) {
     headline = notice.title.replace(new RegExp(`^${s.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}：`), '');
     detail = notice.body;
     path = 'notifications';
-  } else if (slot === 'evening' && (odoDays == null || odoDays >= ODO_NUDGE_DAYS)) {
+  } else if (card === 'odo') {
     headline = odoDays == null ? 'メーターの距離を教えてください' : `距離の記録から${odoDays}日たちました`;
     detail = 'いまの数字を入れると、オイル交換の目安が正確になります';
     focus = { value: odoDays == null ? '未記録' : `${odoDays}日`, caption: '前回の距離の記録から', sensitive: false };
     path = 'records/new?kind=odometer';
-  } else if (slot === 'night') {
+  } else if (card === 'night') {
     const tomorrow = items.find((i) => i.days === 1);
     headline = tomorrow ? `明日は${tomorrow.label}の日です` : top ? `次は${top.label}（${when(top)}）` : 'おやすみなさい';
     detail = tomorrow ? '準備はできていますか？' : '今日もおつかれさまでした';
