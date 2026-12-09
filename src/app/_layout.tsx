@@ -175,6 +175,7 @@ function RootNavigator() {
         <Stack.Screen name="emergency/index" options={{ title: '緊急時の連絡先' }} />
         <Stack.Screen name="emergency/edit" options={{ title: '連絡先の登録' }} />
         <Stack.Screen name="settings/security" options={{ title: 'アプリのロック' }} />
+        <Stack.Screen name="settings/passkeys" options={{ title: 'パスキー（試験中）' }} />
         <Stack.Screen name="settings/staff-invite" options={{ title: '運営スタッフの招待コード' }} />
         <Stack.Screen name="announcements/index" options={{ title: 'お知らせ' }} />
         <Stack.Screen name="announcements/[id]" options={{ title: 'お知らせ' }} />

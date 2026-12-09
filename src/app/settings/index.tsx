@@ -197,6 +197,8 @@ export default function Settings() {
             />
             <Divider />
             <ListRow title="運営スタッフの管理" detail="招待コードの発行・スタッフの解除" onPress={() => router.push('/admin/staff')} />
+            <Divider />
+            <ListRow title="パスキー（試験中）" detail="Face ID・指紋でログインする。動作を確かめてから全員に出す" onPress={() => router.push('/settings/passkeys')} />
           </Card>
         </>
       )}
