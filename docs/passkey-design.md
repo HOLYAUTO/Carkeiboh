@@ -4,6 +4,8 @@
 
 ## 2026-12-09 の実装
 
+> **RP ID は `www.holy-inc.jp` に変えた（2026-12-09）**。はじめ `holy-inc.jp` にしたが、`holy-inc.jp` は `www.holy-inc.jp` へ転送されていて、Google の Digital Asset Links の確認で「転送は許されない」と出た（Apple も転送を追わない）。まだ誰もパスキーを登録していないので、影響なく変えられた。Supabase は RP ID `www.holy-inc.jp`、Origins `https://www.holy-inc.jp,android:apk-key-hash:kXLSnfjnqRZIA92g6o79NeLi7VOUdJUv_6mnknPOjqM,android:apk-key-hash:pScLlb1lgzOUn1YSy-yojTMKTlL6dc6ZXdMIVAU8_PA`（Play のアプリ署名鍵・EAS のアップロード鍵）。以下の `holy-inc.jp` は読み替える
+
 - 決めたこと：RP ID は `holy-inc.jp`。ベータのまま入れ、運営スタッフだけで試してから全員に出す。部品は `react-native-passkeys`（0.4.2。組み立て済みの部品を含まず、ソースから組み立てるので `scripts/check-ios-prebuilds.sh` の対象外）
 - アプリ：`src/lib/passkey.ts`（登録・ログイン・一覧・削除）、`src/lib/passkey-errors.ts`（IJ-AUTH-003〜007）、設定 → 運営メニュー →「パスキー（試験中）」（`src/app/settings/passkeys.tsx`）、ログインの画面の「パスキーでログイン」（**この端末で登録したことがあるときだけ**出す）、`app.json` の `ios.associatedDomains: ["webcredentials:holy-inc.jp"]`
 - ホームページ：holy-auto/holy-inc のブランチ `claude/ijilog-passkey`（`public/.well-known/apple-app-site-association`・`assetlinks.json`、`vercel.json` で `/.well-known/` を書き換えから外す）
