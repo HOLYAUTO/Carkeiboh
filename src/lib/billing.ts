@@ -3,7 +3,7 @@
  * 流れ：購入 → ストアから購入が届く（purchaseUpdatedListener）→ サーバーで確認・記録 → 購入を完了（finishTransaction）。
  * 完了していない購入はアプリを開くたびに届き直すので、確認に失敗しても次に開いたときにやり直せる。
  */
-import { BILLING_PRODUCTS } from '@domain/billing.ts';
+import { BILLING_PRODUCTS, FREE_VEHICLE_LIMIT, plusVehicleLimitLabel } from '@domain/billing.ts';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import {
@@ -232,7 +232,7 @@ export function useBillingListener() {
           if (!r || !requested) return;
           awaitingProductId = null;
           if (r.status === 'pending') Alert.alert('お支払いの完了をお待ちしています', 'お支払いが済むと、自動で有効になります。');
-          else if (purchase.productId === BILLING_PRODUCTS.plusMonthly) Alert.alert('複数台プランをお申し込みいただきました', '2台目以降のクルマを登録できます。');
+          else if (purchase.productId === BILLING_PRODUCTS.plusMonthly) Alert.alert('複数台プランをお申し込みいただきました', `${FREE_VEHICLE_LIMIT + 1}台目以降のクルマも登録できます（${plusVehicleLimitLabel()}）。`);
           else Alert.alert('事務手数料のお支払いを確認しました', '休止中のクルマの表示を戻しました。');
         })
         .catch((e: unknown) => {

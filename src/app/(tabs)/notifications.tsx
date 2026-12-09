@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { formatDaysLeft } from '@domain/dates.ts';
 
-import { REMINDER_LABELS, type ReminderKind } from '@domain/reminders.ts';
+import { REMINDER_LABELS, SERVICE_REMAINING_KM_ALERT, type ReminderKind } from '@domain/reminders.ts';
 import {
   AppText,
   Button,
@@ -31,7 +31,8 @@ import { alertError } from '../../lib/alerts';
 import { withCode } from '../../lib/error-codes';
 
 const ITEMS: { kind: ReminderKind; column: keyof VehicleRow; description: string }[] = [
-  { kind: 'oil', column: 'notify_oil', description: '推定の残りが500km、目安日の1か月前・2週間前・当日（距離と期間の早い方）' },
+  // 距離はクルマの単位で出す（下の画面で差し替える）
+  { kind: 'oil', column: 'notify_oil', description: '推定の残りが{remaining}、目安日の1か月前・2週間前・当日（距離と期間の早い方）' },
   { kind: 'filter', column: 'notify_filter', description: 'フィルターの周期で、オイル交換と同じタイミング' },
   { kind: 'consumable', column: 'notify_consumables', description: 'ワイパー・エアクリーナーなどの目安日の2週間前・当日。空気圧の点検は当日だけ。予約済みの品目は止めます' },
   { kind: 'shaken', column: 'notify_shaken', description: '満了の3か月前・2か月前・1か月前・7日前・当日' },
@@ -142,7 +143,7 @@ export default function Notifications() {
           <ToggleRow
             key={item.kind}
             title={REMINDER_LABELS[item.kind]}
-            description={item.description}
+            description={item.description.replace('{remaining}', km(SERVICE_REMAINING_KM_ALERT, vehicleUnit(vehicle)))}
             value={pending[item.column] ?? (vehicle[item.column] as boolean)}
             onChange={(v) => toggle(item.column, v)}
           />

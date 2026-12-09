@@ -758,23 +758,22 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
-  it('無料プランは1台まで。複数台プランは5台まで', async () => {
+  it('無料プランは2台まで。複数台プランは上限なし', async () => {
     await asUser(alice, async (c) => {
+      await c.query(`insert into public.vehicles (name, annual_km_estimate, oil_interval_km) values ('2台目', 5000, 5000)`);
       await expectFail(c, () =>
-        c.query(`insert into public.vehicles (name, annual_km_estimate, oil_interval_km) values ('2台目', 5000, 5000)`),
+        c.query(`insert into public.vehicles (name, annual_km_estimate, oil_interval_km) values ('3台目', 5000, 5000)`),
         /vehicle_limit_reached/,
       );
     });
     await asAdmin(`update public.profiles set plan = 'plus' where id = $1`, [alice]);
     try {
       await asUser(alice, async (c) => {
-        for (let i = 2; i <= 5; i++) {
+        for (let i = 2; i <= 8; i++) {
           await c.query(`insert into public.vehicles (name, annual_km_estimate, oil_interval_km) values ($1, 5000, 5000)`, [`${i}台目`]);
         }
-        await expectFail(c, () =>
-          c.query(`insert into public.vehicles (name, annual_km_estimate, oil_interval_km) values ('6台目', 5000, 5000)`),
-          /vehicle_limit_reached/,
-        );
+        const n = await c.query(`select count(*)::int as n from public.vehicles where user_id = $1 and status = 'active'`, [alice]);
+        expect(n.rows[0].n).toBe(8);
       });
     } finally {
       await asAdmin(`update public.profiles set plan = 'free' where id = $1`, [alice]);
@@ -1559,14 +1558,17 @@ describe.skipIf(!pool)('RLS', () => {
       });
     });
 
-    it('使える定期購入がある間は複数台プラン。期限を過ぎると無料プランに戻り、残す1台を選ぶまで追加できない', async () => {
+    it('使える定期購入がある間は複数台プラン。期限を過ぎると無料プラン（2台まで）に戻り、残すクルマを選ぶまで追加できない', async () => {
       let s = await planStatus();
-      expect(s).toMatchObject({ plan: 'plus', vehicleLimit: 5, visibleCount: 3, mustChooseVehicle: false });
+      expect(s).toMatchObject({ plan: 'plus', vehicleLimit: null, visibleCount: 3, mustChooseVehicle: false });
+      // 複数台プランの間は、すべてのクルマがお知らせ・Ledra 連携の対象
+      const all = await asAdmin(`select count(*)::int as n from public.vehicles_in_service where user_id = $1`, [erin]);
+      expect(all.rows[0].n).toBe(3);
       expect(s.subscription).toMatchObject({ platform: 'ios', autoRenew: true, active: true });
 
       await setSubscription(new Date(Date.now() - 1000).toISOString());
       s = await planStatus();
-      expect(s).toMatchObject({ plan: 'free', vehicleLimit: 1, visibleCount: 3, mustChooseVehicle: true });
+      expect(s).toMatchObject({ plan: 'free', vehicleLimit: 2, visibleCount: 3, mustChooseVehicle: true });
       expect(s.subscription.active).toBe(false);
       await asUser(erin, async (c) => {
         await expectFail(c, () =>
@@ -1574,28 +1576,40 @@ describe.skipIf(!pool)('RLS', () => {
           /vehicle_limit_reached/,
         );
       });
-      // 選ぶまでは、登録の古い1台だけをお知らせ・Ledra 連携の対象にする
+      // 選ぶまでは、登録の古い2台だけをお知らせ・Ledra 連携の対象にする
       const inService = await asAdmin(`select id from public.vehicles_in_service where user_id = $1`, [erin]);
-      expect(inService.rows.map((r) => r.id)).toEqual([vehicles[0]]);
+      expect(inService.rows.map((r) => r.id).sort()).toEqual([vehicles[0], vehicles[1]].sort());
     });
 
-    it('残す1台を選ぶと、ほかは休止になる。休止中のクルマには書き込めず、休止の状態も自分では変えられない', async () => {
+    it('残すクルマを上限の台数まで選ぶと、ほかは休止になる。休止中のクルマには書き込めず、休止の状態も自分では変えられない', async () => {
       await asUser(erin, async (c) => {
+        await expectFail(c, () => c.query(`select public.keep_vehicles($1)`, [[bobVehicle]]), /vehicle_not_found/);
+        await expectFail(c, () => c.query(`select public.keep_vehicles($1)`, [[vehicles[1], bobVehicle]]), /vehicle_not_found/);
+        await expectFail(c, () => c.query(`select public.keep_vehicles($1)`, [[]]), /vehicle_not_found/);
+        await expectFail(c, () => c.query(`select public.keep_vehicles($1)`, [vehicles]), /keep_too_many/);
         await expectFail(c, () => c.query(`select public.keep_vehicle($1)`, [bobVehicle]), /vehicle_not_found/);
         await expectFail(c, () => c.query(`update public.vehicles set plan_suspended_at = now() where id = $1`, [vehicles[0]]), /suspend_via_server/);
       });
+      // 古いアプリの keep_vehicle は、選んだ1台だけを残す（確定させない）
       await asUser(erin, async (c) => {
         const r = await c.query(`select public.keep_vehicle($1) as n`, [vehicles[1]]);
         expect(r.rows[0].n).toBe(2);
+      });
+      await asUser(erin, async (c) => {
+        const r = await c.query(`select public.keep_vehicles($1) as n`, [[vehicles[1], vehicles[2]]]);
+        expect(r.rows[0].n).toBe(1);
         await c.query('commit');
       });
 
       const s = await planStatus();
-      expect(s).toMatchObject({ plan: 'free', visibleCount: 1, mustChooseVehicle: false, suspendedRestorable: 2, suspendedNeedsFee: 0 });
+      expect(s).toMatchObject({ plan: 'free', visibleCount: 2, mustChooseVehicle: false, suspendedRestorable: 1, suspendedNeedsFee: 0 });
       const inService = await asAdmin(`select id from public.vehicles_in_service where user_id = $1`, [erin]);
-      expect(inService.rows.map((r) => r.id)).toEqual([vehicles[1]]);
+      expect(inService.rows.map((r) => r.id).sort()).toEqual([vehicles[1], vehicles[2]].sort());
 
       await asUser(erin, async (c) => {
+        // 上限以下になったあとは、選び直しても何も休止にしない
+        const again = await c.query(`select public.keep_vehicles($1) as n`, [[vehicles[1]]]);
+        expect(again.rows[0].n).toBe(0);
         await expectFail(c, () => c.query(`update public.vehicles set name = 'x' where id = $1`, [vehicles[0]]), /vehicle_suspended/);
         await expectFail(c, () => c.query(`update public.vehicles set plan_suspended_at = null where id = $1`, [vehicles[0]]), /vehicle_suspended/);
         await expectFail(c, () => c.query(`delete from public.vehicles where id = $1`, [vehicles[0]]), /vehicle_suspended/);
@@ -1603,7 +1617,7 @@ describe.skipIf(!pool)('RLS', () => {
           c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen) values ($1, '2026-10-02', 'fuel', 100)`, [vehicles[0]]),
           /vehicle_suspended/,
         );
-        await expectFail(c, () => c.query(`select public.register_deadline($1, 'shaken', '2027-01-01')`, [vehicles[2]]), /vehicle_suspended/);
+        await expectFail(c, () => c.query(`select public.register_deadline($1, 'shaken', '2027-01-01')`, [vehicles[0]]), /vehicle_suspended/);
         // 残したクルマには書ける
         await c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen) values ($1, '2026-10-02', 'fuel', 100)`, [vehicles[1]]);
         // 無料プランで上限に達していれば、休止を戻せない
@@ -1612,11 +1626,30 @@ describe.skipIf(!pool)('RLS', () => {
       });
     });
 
+    it('無料プランでも上限に空きがあれば、休止から90日以内のクルマは戻せる', async () => {
+      // 残したクルマのうち1台が休止になったことにして、枠を1台空ける
+      await asAdmin(`update public.vehicles set plan_suspended_at = now() - interval '1 day' where id = $1`, [vehicles[2]]);
+      let s = await planStatus();
+      expect(s).toMatchObject({ plan: 'free', visibleCount: 1, suspendedRestorable: 2 });
+      const restored = await asUser(erin, async (c) => {
+        const r = await c.query(`select public.restore_suspended_vehicles() as n`);
+        await c.query('commit');
+        return r;
+      });
+      // 空きは1台。休止にしたのが新しい順に戻す
+      expect(restored.rows[0].n).toBe(1);
+      s = await planStatus();
+      expect(s).toMatchObject({ plan: 'free', visibleCount: 2, suspendedRestorable: 1 });
+      const back = await asAdmin(`select plan_suspended_at from public.vehicles where id = $1`, [vehicles[0]]);
+      expect(back.rows[0].plan_suspended_at).toBeNull();
+    });
+
     it('再契約すると、休止から90日以内のクルマは戻る。90日を過ぎたものは事務手数料を払うまで戻らない', async () => {
-      // 1台は休止から91日たったことにする
+      // 1台は休止から91日たったことにし、もう1台を休止にする
+      await asAdmin(`update public.vehicles set plan_suspended_at = now() where id = $1`, [vehicles[0]]);
       await asAdmin(`update public.vehicles set plan_suspended_at = now() - interval '91 days' where id = $1`, [vehicles[2]]);
       let s = await planStatus();
-      expect(s).toMatchObject({ suspendedRestorable: 1, suspendedNeedsFee: 1, hasUnusedRestoreFee: false });
+      expect(s).toMatchObject({ visibleCount: 1, suspendedRestorable: 1, suspendedNeedsFee: 1, hasUnusedRestoreFee: false });
 
       await setSubscription(new Date(Date.now() + 30 * 86400000).toISOString());
       let restored = await asAdmin(`select public.apply_plan_restore($1) as n`, [erin]);

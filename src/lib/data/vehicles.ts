@@ -87,8 +87,8 @@ export type Plan = 'free' | 'plus';
 /** DB の plan_status() の結果 */
 export interface PlanStatus {
   plan: Plan;
-  /** そのプランで登録できる台数（DB の vehicle_limit と同じ） */
-  vehicleLimit: number;
+  /** そのプランで登録できる台数（DB の vehicle_limit と同じ）。null は上限なし（複数台プラン） */
+  vehicleLimit: number | null;
   /** 表示している（手放しておらず休止もしていない）クルマの台数 */
   visibleCount: number;
   /** 解約後に上限を超えている。残すクルマを選ぶまで、ほかの画面に進めない */
@@ -116,9 +116,9 @@ export function usePlan() {
   });
 }
 
-/** 解約後に残すクルマを1台選ぶ。ほかのクルマは休止になる */
-export async function keepVehicle(vehicleId: string) {
-  unwrap(await supabase.rpc('keep_vehicle', { p_vehicle_id: vehicleId }));
+/** 解約後に残すクルマを選ぶ（1台から、いまのプランの上限の台数まで）。ほかのクルマは休止になる */
+export async function keepVehicles(vehicleIds: string[]) {
+  unwrap(await supabase.rpc('keep_vehicles', { p_vehicle_ids: vehicleIds }));
 }
 
 /** 再契約・事務手数料の支払いのあとに、休止中のクルマの表示を戻す。戻した台数を返す */

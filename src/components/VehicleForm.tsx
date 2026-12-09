@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
+import { FREE_VEHICLE_LIMIT } from '@domain/billing.ts';
 import { DEFAULT_FILTER_INTERVAL, DEFAULT_OIL_INTERVAL } from '@domain/service.ts';
 import { distanceUnitLabel, toKm, type DistanceUnit } from '@domain/units.ts';
 import { USE_PURPOSE_LABELS, USE_PURPOSES, type UsePurpose } from '@shared/db-mapping.ts';
@@ -38,17 +39,20 @@ export function VehicleForm({
   submitTitle,
   onCreated,
   allowCertificatePhoto = true,
+  defaultUnit = 'km',
 }: {
   submitTitle: string;
   onCreated: (vehicleId: string) => Promise<void>;
   /** 車検証の写真から入れる欄を出すか（任意の入力。出しても登録の手間は増えない） */
   allowCertificatePhoto?: boolean;
+  /** 最初に選んでおく距離の単位（2台目以降は、いま表示しているクルマの単位） */
+  defaultUnit?: DistanceUnit;
 }) {
   const [name, setName] = useState('');
   const [plate, setPlate] = useState('');
-  const [unit, setUnit] = useState<DistanceUnit>('km');
+  const [unit, setUnit] = useState<DistanceUnit>(defaultUnit);
   const [odo, setOdo] = useState('');
-  const [annual, setAnnual] = useState<number | null>(ANNUAL_PRESETS.km.initial);
+  const [annual, setAnnual] = useState<number | null>(ANNUAL_PRESETS[defaultUnit].initial);
   const [shaken, setShaken] = useState<string | null>(null);
   const [insurance, setInsurance] = useState<string | null>(null);
   const [usePurpose, setUsePurpose] = useState<UsePurpose | null>(null);
@@ -134,7 +138,7 @@ export function VehicleForm({
     } catch (e) {
       const message = errorMessage(e);
       if (message.includes('vehicle_limit_reached')) {
-        Alert.alert('登録できる台数の上限です', '2台目からは複数台プランで登録できます。', [
+        Alert.alert('登録できる台数の上限です', `${FREE_VEHICLE_LIMIT + 1}台目からは複数台プランで登録できます。`, [
           { text: '閉じる', style: 'cancel' },
           { text: 'プランを見る', onPress: () => router.push('/plan') },
         ]);

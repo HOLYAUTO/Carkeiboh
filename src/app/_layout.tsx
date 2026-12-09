@@ -154,6 +154,7 @@ function RootNavigator() {
         <Stack.Screen name="records/receipts" options={{ title: 'レシートをまとめて取り込む' }} />
         <Stack.Screen name="settings/index" options={{ title: '設定' }} />
         <Stack.Screen name="settings/vehicle" options={{ title: '車両情報と周期' }} />
+        <Stack.Screen name="settings/units" options={{ title: '距離の単位（km・mile）' }} />
         <Stack.Screen name="settings/deadlines" options={{ title: '車検・点検・保険の期限' }} />
         <Stack.Screen name="settings/odometer" options={{ title: '走行距離とメーター交換' }} />
         <Stack.Screen name="settings/appearance" options={{ title: '画面の色' }} />
