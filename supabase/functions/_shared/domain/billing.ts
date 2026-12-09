@@ -20,6 +20,11 @@ export function billingKindOf(productId: string): BillingKind | null {
   return null;
 }
 
+/** 無料プランで登録できる台数（DB の vehicle_limit('free') と同じ値。2026-12-09 に1台から2台へ） */
+export const FREE_VEHICLE_LIMIT = 2;
+/** 複数台プランで登録できる台数（DB の vehicle_limit('plus') と同じ値） */
+export const PLUS_VEHICLE_LIMIT = 5;
+
 /** 休止から、事務手数料なしで表示を戻せる日数（DB の plan_restore_grace_days と同じ値） */
 export const PLAN_RESTORE_GRACE_DAYS = 90;
 

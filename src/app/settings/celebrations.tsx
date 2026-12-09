@@ -49,7 +49,7 @@ function Form({ settings, vehicle }: { settings: CelebrationSettings; vehicle: V
   return (
     <Screen>
       <AppText variant="caption">
-        誕生日・納車記念日・走行距離の節目（1万kmごと）に、ホームに花束のカードを出してお祝いします。登録はどれも任意です。
+        誕生日・納車記念日・走行距離の節目（メーターの単位で1万ごと。1万km・1万mile など）に、ホームに花束のカードを出してお祝いします。登録はどれも任意です。
       </AppText>
       <Card>
         <ToggleRow title="お祝いの通知" description="その日の朝に通知でもお知らせします" value={notify} onChange={setNotify} />

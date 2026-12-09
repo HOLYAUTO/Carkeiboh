@@ -116,9 +116,9 @@ export function usePlan() {
   });
 }
 
-/** 解約後に残すクルマを1台選ぶ。ほかのクルマは休止になる */
-export async function keepVehicle(vehicleId: string) {
-  unwrap(await supabase.rpc('keep_vehicle', { p_vehicle_id: vehicleId }));
+/** 解約後に残すクルマを選ぶ（1台から、いまのプランの上限の台数まで）。ほかのクルマは休止になる */
+export async function keepVehicles(vehicleIds: string[]) {
+  unwrap(await supabase.rpc('keep_vehicles', { p_vehicle_ids: vehicleIds }));
 }
 
 /** 再契約・事務手数料の支払いのあとに、休止中のクルマの表示を戻す。戻した台数を返す */

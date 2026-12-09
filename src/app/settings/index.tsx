@@ -11,6 +11,7 @@ import { STAFF_ORG_LABELS, useStaff } from '../../lib/staff';
 import { invokeFunction } from '../../lib/supabase';
 import { ACCENTS, BASES } from '../../palettes';
 import { spacing, useTheme } from '../../theme';
+import { FREE_VEHICLE_LIMIT } from '@domain/billing.ts';
 import { toJstDate } from '@domain/dates.ts';
 import { useFuelDetectMode, type FuelDetectMode } from '../../lib/fuel-detect';
 import { confirmDestructive } from '../../lib/alerts';
@@ -75,7 +76,9 @@ export default function Settings() {
     <Screen>
       <SectionTitle>クルマ</SectionTitle>
       <Card style={{ gap: 0, paddingVertical: 4 }}>
-        <ListRow title="クルマの切り替え・追加" detail="2台目からは複数台プラン" onPress={() => router.push('/vehicles')} />
+        <ListRow title="クルマの切り替え・追加" detail={`${FREE_VEHICLE_LIMIT}台まで無料・${FREE_VEHICLE_LIMIT + 1}台目からは複数台プラン`} onPress={() => router.push('/vehicles')} />
+        <Divider />
+        <ListRow title="距離の単位" detail="km・mile をまとめて、またはクルマごとに選ぶ" onPress={() => router.push('/settings/units')} />
         <Divider />
         <ListRow
           title="家族で共有"

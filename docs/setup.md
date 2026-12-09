@@ -155,7 +155,7 @@ select s.name, r.action, count(*) as times, count(distinct r.user_id) as users
 
 ## 6. 複数台プラン（アプリ内課金）
 
-2台目からは複数台プランが必要です。App Store / Google Play のアプリ内課金で申し込み、購入の確認はサーバー（Edge Functions）が自前で行います（外部の課金サービスは使わない）。
+無料プランは2台まで、3台目からは複数台プランが必要です（2026-12-09 に無料プランを1台から2台へ）。App Store / Google Play のアプリ内課金で申し込み、購入の確認はサーバー（Edge Functions）が自前で行います（外部の課金サービスは使わない）。
 
 - 購入の流れ：アプリで購入 → `billing-verify` がストアの API に状態をたずねて `billing_purchases` に記録 → アプリが購入を完了にする
 - 更新・解約・返金：ストアからの通知を `billing-notify` が受け取り、ストアの API で状態を取り直す。通知の取りこぼしは `billing-reconcile`（毎日）で補う

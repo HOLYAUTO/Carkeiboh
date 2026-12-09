@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { PLAN_RESTORE_GRACE_DAYS, restoreFreeDaysLeft } from '@domain/billing.ts';
+import { FREE_VEHICLE_LIMIT, PLAN_RESTORE_GRACE_DAYS, PLUS_VEHICLE_LIMIT, restoreFreeDaysLeft } from '@domain/billing.ts';
 import { toJstDate } from '@domain/dates.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -23,7 +23,7 @@ import { fullDate } from '../lib/format';
 import { spacing, useColors } from '../theme';
 
 const BENEFITS = [
-  '家族や仕事のクルマをまとめて登録（最大5台）',
+  `家族や仕事のクルマをまとめて登録（最大${PLUS_VEHICLE_LIMIT}台）`,
   'オイル交換・車検・保険の通知を1台ずつ受け取る',
   '維持費をクルマごとに集計',
   '過去に所有したクルマの記録を、期間・台数の制限なく見返す',
@@ -56,6 +56,8 @@ export default function Plan() {
   const price = plus?.displayPrice ?? config.plusPriceLabel;
   const storefront = products.data?.storefront ?? null;
   const storefrontIsJapan = isJapanStorefront(storefront);
+  /** 無料プランのまま、休止中のクルマを戻せる台数 */
+  const freeRoom = s.plan === 'free' ? Math.max(0, s.vehicleLimit - s.visibleCount) : 0;
 
   const run = async (kind: NonNullable<typeof busy>, fn: () => Promise<void>) => {
     setBusy(kind);
@@ -86,9 +88,9 @@ export default function Plan() {
         {s.plan === 'plus' ? (
           <Badge label={s.manualPlus && !subscribed ? 'ご利用中（運営による設定）' : 'ご利用中'} tone="accent" />
         ) : (
-          <Badge label="無料プラン・1台まで" tone="neutral" />
+          <Badge label={`無料プラン・${FREE_VEHICLE_LIMIT}台まで`} tone="neutral" />
         )}
-        <AppText variant="caption">1台目は無料のまま。2台目からはこちらのプランでご利用いただけます。</AppText>
+        <AppText variant="caption">{`${FREE_VEHICLE_LIMIT}台目までは無料のまま。${FREE_VEHICLE_LIMIT + 1}台目からはこちらのプランでご利用いただけます。`}</AppText>
         <View style={{ gap: spacing.sm }}>
           {BENEFITS.map((b) => (
             <View key={b} style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
@@ -164,17 +166,31 @@ export default function Plan() {
           <Card>
             {s.suspendedRestorable > 0 && (
               <AppText>
-                {s.suspendedRestorable}台が休止中です。複数台プランを申し込むと表示が戻ります。
+                {s.suspendedRestorable}台が休止中です。
+                {freeRoom > 0 ? `無料プランでもあと${freeRoom}台まで表示を戻せます。` : '複数台プランを申し込むと表示が戻ります。'}
                 {s.restoreFreeUntil && `事務手数料なしで戻せるのは、あと${restoreFreeDaysLeft(s.restoreFreeUntil, new Date())}日です。`}
               </AppText>
+            )}
+            {/* 無料プランの上限（2台）に空きがあれば、複数台プランなしで戻せる（2026-12-09 に無料プランを2台までにしたため） */}
+            {s.suspendedRestorable > 0 && freeRoom > 0 && (
+              <Button
+                title="無料プランの枠で表示を戻す"
+                loading={busy === 'unsuspend'}
+                onPress={() =>
+                  run('unsuspend', async () => {
+                    await restoreSuspendedVehicles();
+                    await Promise.all([qc.invalidateQueries({ queryKey: ['plan'] }), qc.invalidateQueries({ queryKey: ['vehicles'] })]);
+                  })
+                }
+              />
             )}
             {s.suspendedNeedsFee > 0 && (
               <>
                 <AppText>
-                  休止から{PLAN_RESTORE_GRACE_DAYS}日を過ぎたクルマが{s.suspendedNeedsFee}台あります。表示を戻すには、複数台プランのご契約に加えて、復旧の事務手数料
+                  休止から{PLAN_RESTORE_GRACE_DAYS}日を過ぎたクルマが{s.suspendedNeedsFee}台あります。表示を戻すには、{freeRoom > 0 ? '' : '複数台プランのご契約に加えて、'}復旧の事務手数料
                   {fee ? `（${fee.displayPrice}）` : ''}がかかります。整備工場との連携を再開し、止まっていた間の記録も取り込み直します。
                 </AppText>
-                {s.plan !== 'plus' ? (
+                {s.plan !== 'plus' && freeRoom === 0 ? (
                   <AppText variant="caption">先に複数台プランを申し込んでください。</AppText>
                 ) : s.hasUnusedRestoreFee ? (
                   <Button
