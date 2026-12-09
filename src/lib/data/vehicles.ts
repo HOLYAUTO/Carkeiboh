@@ -87,8 +87,8 @@ export type Plan = 'free' | 'plus';
 /** DB の plan_status() の結果 */
 export interface PlanStatus {
   plan: Plan;
-  /** そのプランで登録できる台数（DB の vehicle_limit と同じ） */
-  vehicleLimit: number;
+  /** そのプランで登録できる台数（DB の vehicle_limit と同じ）。null は上限なし（複数台プラン） */
+  vehicleLimit: number | null;
   /** 表示している（手放しておらず休止もしていない）クルマの台数 */
   visibleCount: number;
   /** 解約後に上限を超えている。残すクルマを選ぶまで、ほかの画面に進めない */

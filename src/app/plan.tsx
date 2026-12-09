@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { FREE_VEHICLE_LIMIT, PLAN_RESTORE_GRACE_DAYS, PLUS_VEHICLE_LIMIT, restoreFreeDaysLeft } from '@domain/billing.ts';
+import { FREE_VEHICLE_LIMIT, PLAN_RESTORE_GRACE_DAYS, plusVehicleLimitLabel, restoreFreeDaysLeft } from '@domain/billing.ts';
 import { toJstDate } from '@domain/dates.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -23,7 +23,7 @@ import { fullDate } from '../lib/format';
 import { spacing, useColors } from '../theme';
 
 const BENEFITS = [
-  `家族や仕事のクルマをまとめて登録（最大${PLUS_VEHICLE_LIMIT}台）`,
+  `家族や仕事のクルマをまとめて登録（${plusVehicleLimitLabel()}）`,
   'オイル交換・車検・保険の通知を1台ずつ受け取る',
   '維持費をクルマごとに集計',
   '過去に所有したクルマの記録を、期間・台数の制限なく見返す',
@@ -57,7 +57,7 @@ export default function Plan() {
   const storefront = products.data?.storefront ?? null;
   const storefrontIsJapan = isJapanStorefront(storefront);
   /** 無料プランのまま、休止中のクルマを戻せる台数 */
-  const freeRoom = s.plan === 'free' ? Math.max(0, s.vehicleLimit - s.visibleCount) : 0;
+  const freeRoom = s.plan === 'free' && s.vehicleLimit != null ? Math.max(0, s.vehicleLimit - s.visibleCount) : 0;
 
   const run = async (kind: NonNullable<typeof busy>, fn: () => Promise<void>) => {
     setBusy(kind);

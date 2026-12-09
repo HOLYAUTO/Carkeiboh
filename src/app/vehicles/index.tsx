@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FREE_VEHICLE_LIMIT } from '@domain/billing.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { AppText, Badge, Card, Divider, ListCard, ListRow, QueryFallback, Screen, SectionTitle } from '../../components/ui';
@@ -20,7 +21,7 @@ export default function Vehicles() {
   // 家族から共有されたクルマは、自分の台数に数えない
   const owned = list.filter((v) => v.user_id === session?.user.id);
   const { plan: planName, vehicleLimit } = plan.data;
-  const canAdd = owned.length < vehicleLimit;
+  const canAdd = vehicleLimit == null || owned.length < vehicleLimit;
 
   return (
     <Screen>
@@ -51,13 +52,13 @@ export default function Vehicles() {
 
       <SectionTitle>クルマを追加</SectionTitle>
       <Card>
-        <Badge label={planName === 'plus' ? `複数台プラン・${vehicleLimit}台まで` : `無料プラン・${vehicleLimit}台まで`} tone={planName === 'plus' ? 'accent' : 'neutral'} />
+        <Badge label={planName === 'plus' ? vehicleLimit == null ? '複数台プラン・台数の上限なし' : `複数台プラン・${vehicleLimit}台まで` : `無料プラン・${vehicleLimit}台まで`} tone={planName === 'plus' ? 'accent' : 'neutral'} />
         <AppText variant="caption">
           {canAdd
-            ? `あと${vehicleLimit - owned.length}台登録できます。家族のクルマもまとめて、1台ずつ記録・通知を管理できます。`
+            ? `${vehicleLimit == null ? '台数の上限なく' : `あと${vehicleLimit - owned.length}台`}登録できます。家族のクルマもまとめて、1台ずつ記録・通知を管理できます。`
             : planName === 'plus'
               ? `登録できるのは${vehicleLimit}台までです。手放したクルマは「車両情報と周期」の「このクルマを手放す」から外せます。`
-              : `${vehicleLimit + 1}台目からは複数台プラン（有料）で登録できます。`}
+              : `${(vehicleLimit ?? FREE_VEHICLE_LIMIT) + 1}台目からは複数台プラン（有料）で登録できます。`}
         </AppText>
         {plan.data.suspendedRestorable + plan.data.suspendedNeedsFee > 0 && (
           <AppText variant="caption">

@@ -24,9 +24,10 @@ export default function KeepVehicle() {
   const [busy, setBusy] = useState(false);
 
   if (!vehicles.isSuccess || !plan.isSuccess) return <QueryFallback queries={[vehicles, plan]} />;
-  const limit = plan.data.vehicleLimit;
   // 家族から共有されたクルマは、自分の台数に数えないので選ばない
   const list = vehicles.data.filter((v) => v.user_id === session?.user.id);
+  // この画面は無料プランの上限を超えたときだけ出る。上限なし（null）なら全台を選べる
+  const limit = plan.data.vehicleLimit ?? list.length;
   const chosen = list.filter((v) => selected.includes(v.id));
   const full = chosen.length >= limit;
 

@@ -758,7 +758,7 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
-  it('無料プランは2台まで。複数台プランは5台まで', async () => {
+  it('無料プランは2台まで。複数台プランは上限なし', async () => {
     await asUser(alice, async (c) => {
       await c.query(`insert into public.vehicles (name, annual_km_estimate, oil_interval_km) values ('2台目', 5000, 5000)`);
       await expectFail(c, () =>
@@ -769,13 +769,11 @@ describe.skipIf(!pool)('RLS', () => {
     await asAdmin(`update public.profiles set plan = 'plus' where id = $1`, [alice]);
     try {
       await asUser(alice, async (c) => {
-        for (let i = 2; i <= 5; i++) {
+        for (let i = 2; i <= 8; i++) {
           await c.query(`insert into public.vehicles (name, annual_km_estimate, oil_interval_km) values ($1, 5000, 5000)`, [`${i}台目`]);
         }
-        await expectFail(c, () =>
-          c.query(`insert into public.vehicles (name, annual_km_estimate, oil_interval_km) values ('6台目', 5000, 5000)`),
-          /vehicle_limit_reached/,
-        );
+        const n = await c.query(`select count(*)::int as n from public.vehicles where user_id = $1 and status = 'active'`, [alice]);
+        expect(n.rows[0].n).toBe(8);
       });
     } finally {
       await asAdmin(`update public.profiles set plan = 'free' where id = $1`, [alice]);
@@ -1562,7 +1560,10 @@ describe.skipIf(!pool)('RLS', () => {
 
     it('使える定期購入がある間は複数台プラン。期限を過ぎると無料プラン（2台まで）に戻り、残すクルマを選ぶまで追加できない', async () => {
       let s = await planStatus();
-      expect(s).toMatchObject({ plan: 'plus', vehicleLimit: 5, visibleCount: 3, mustChooseVehicle: false });
+      expect(s).toMatchObject({ plan: 'plus', vehicleLimit: null, visibleCount: 3, mustChooseVehicle: false });
+      // 複数台プランの間は、すべてのクルマがお知らせ・Ledra 連携の対象
+      const all = await asAdmin(`select count(*)::int as n from public.vehicles_in_service where user_id = $1`, [erin]);
+      expect(all.rows[0].n).toBe(3);
       expect(s.subscription).toMatchObject({ platform: 'ios', autoRenew: true, active: true });
 
       await setSubscription(new Date(Date.now() - 1000).toISOString());
