@@ -235,4 +235,4 @@ function IjilogWidgetLayout(props: WidgetProps, environment: WidgetEnvironment<I
   );
 }
 
-export const ijilogWidget = createWidget<WidgetProps, IjilogWidgetConfiguration>(IJILOG_WIDGET_NAME, IjilogWidgetLayout, { v: {}, d: null });
+export const ijilogWidget = createWidget<WidgetProps, IjilogWidgetConfiguration>(IJILOG_WIDGET_NAME, IjilogWidgetLayout, { v: {} });

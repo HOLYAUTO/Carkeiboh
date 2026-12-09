@@ -7,6 +7,7 @@ import {
   slotBoundaries,
   vehicleView,
   WIDGET_TIMELINE_DAYS,
+  withoutNulls,
   type WidgetVehicleSnapshot,
 } from '../../src/lib/widget/content';
 
@@ -180,6 +181,21 @@ describe('ロック画面', () => {
   });
 });
 
+describe('ウィジェットに渡す材料に null を入れない（iPhone で落ちるため）', () => {
+  const hasNull = (x: unknown): boolean =>
+    x === null || (Array.isArray(x) ? x.some(hasNull) : typeof x === 'object' && x != null && Object.values(x).some(hasNull));
+
+  it('お知らせ・オイルの予測・選んでいるクルマが無くても null を含まない', () => {
+    const entries = buildWidgetTimeline([{ ...base, notifications: [], oil: null, lastOdoOn: null, deliveredOn: null }], null, jst('2026-12-09T12:00'));
+    for (const e of entries) expect(hasNull(e.props)).toBe(false);
+    expect(entries[0].props.v.v1.notice).toBeUndefined();
+  });
+
+  it('withoutNulls は入れ子の null も取り除く', () => {
+    expect(withoutNulls({ a: null, b: { c: null, d: 1 }, e: [null, { f: null }] })).toEqual({ b: { d: 1 }, e: [{}] });
+  });
+});
+
 describe('7日ぶんの表示', () => {
   it('全部のクルマを入れ、アプリで選んでいるクルマを既定にする', () => {
     const entries = buildWidgetTimeline([base, { ...base, id: 'v2', name: 'N-BOX' }], 'v2', jst('2026-12-09T12:00'));
@@ -190,7 +206,7 @@ describe('7日ぶんの表示', () => {
 
   it('選んでいるクルマが無ければ、最初の1台', () => {
     expect(buildWidgetTimeline([base], 'gone', jst('2026-12-09T12:00'))[0].props.d).toBe('v1');
-    expect(buildWidgetTimeline([], null, jst('2026-12-09T12:00'))[0].props).toEqual({ v: {}, d: null });
+    expect(buildWidgetTimeline([], null, jst('2026-12-09T12:00'))[0].props).toEqual({ v: {} });
   });
 });
 
@@ -232,7 +248,7 @@ describe('ウィジェットの見た目の関数', () => {
   it.each(families.flatMap((f) => contents.map((c) => [f, c])))('%s・%s', (family, content) => {
     const [entry] = buildWidgetTimeline([base], 'v1', jst('2026-12-09T05:00'));
     expect(render(entry.props, family, content).length).toBeGreaterThan(20);
-    expect(render({ v: {}, d: null }, family, content)).toContain('イジログ');
+    expect(render({ v: {} }, family, content)).toContain('イジログ');
   });
 
   it('小サイズは「おまかせ」でも時間で替わらず、中サイズは替わる', () => {
