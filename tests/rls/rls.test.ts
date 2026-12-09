@@ -128,7 +128,7 @@ describe.skipIf(!pool)('RLS', () => {
     await asUser(alice, async (c) => {
       await expectFail(c, () => 
         c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen) values ($1, '2026-10-01', 'fuel', 100)`, [bobVehicle]),
-        /violates foreign key constraint/,
+        /violates foreign key constraint|row-level security/,
       );
     });
     await asUser(alice, async (c) => {
@@ -516,6 +516,154 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
+  it('家族での共有：招待コードで参加し、viewer は見るだけ、editor は記録でき、共有しない情報は見えない', async () => {
+    const dave = randomUUID(); // viewer
+    const eve = randomUUID(); // editor
+    await asAdmin(`insert into auth.users (id, email) values ($1, 'dave@example.com'), ($2, 'eve@example.com')`, [dave, eve]);
+    await asAdmin(`insert into public.vehicle_certificates (vehicle_id, user_id, registration_number) values ($1, $2, '品川 300 あ 12-34') on conflict do nothing`, [aliceVehicle, alice]);
+    const c = await pool!.connect();
+    const as = async (userId: string) => {
+      await c.query('reset role');
+      await c.query(`set local role authenticated`);
+      await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userId]);
+    };
+    try {
+      await c.query('begin');
+      // オーナーが招待コードを作る。コードは戻り値だけで、表にはハッシュしか無い
+      await as(alice);
+      const viewerInvite = (await c.query(`select * from public.create_vehicle_invite($1, 'viewer', '長男')`, [aliceVehicle])).rows[0];
+      const editorInvite = (await c.query(`select * from public.create_vehicle_invite($1, 'editor', null)`, [aliceVehicle])).rows[0];
+      expect(viewerInvite.code).toMatch(/^[2-9A-HJ-NP-Z]{8}$/);
+      const stored = await c.query(`select code_hash from public.vehicle_invites where id = $1`, [viewerInvite.id]);
+      expect(stored.rows[0].code_hash).not.toContain(viewerInvite.code);
+
+      // 他人は招待を作れない・見えない
+      await as(bob);
+      await expectFail(c, () => c.query(`select * from public.create_vehicle_invite($1, 'viewer', null)`, [aliceVehicle]), /not_owner/);
+      expect((await c.query(`select count(*)::int as n from public.vehicle_invites`)).rows[0].n).toBe(0);
+
+      // オーナー自身は参加できない。参加はハイフン・小文字でもよい。2回目は使えない
+      await as(alice);
+      await expectFail(c, () => c.query(`select public.accept_vehicle_invite($1)`, [viewerInvite.code]), /own_vehicle/);
+      await as(dave);
+      const code = viewerInvite.code.toLowerCase();
+      const joined = await c.query(`select public.accept_vehicle_invite($1) as id`, [`${code.slice(0, 4)}-${code.slice(4)}`]);
+      expect(joined.rows[0].id).toBe(aliceVehicle);
+      await as(eve);
+      await expectFail(c, () => c.query(`select public.accept_vehicle_invite($1)`, [viewerInvite.code]), /invite_invalid/);
+      await c.query(`select public.accept_vehicle_invite($1)`, [editorInvite.code]);
+
+      // viewer：クルマと記録は見えるが、足せない・直せない。車検証・Ledra の連携・通知の記録は見えない
+      await as(dave);
+      expect((await c.query(`select name from public.vehicles`)).rows.map((r) => r.name)).toEqual(['アリスの車']);
+      expect((await c.query(`select count(*)::int as n from public.oil_changes where vehicle_id = $1`, [aliceVehicle])).rows[0].n).toBeGreaterThan(0);
+      for (const t of ['vehicle_certificates', 'ledra_links', 'recurring_expenses', 'notification_log', 'vehicle_invites']) {
+        expect((await c.query(`select count(*)::int as n from public.${t}`)).rows[0].n, t).toBe(0);
+      }
+      await expectFail(
+        c,
+        () => c.query(`insert into public.expenses (vehicle_id, spent_on, category, amount_yen) values ($1, '2026-12-01', 'fuel', 3000)`, [aliceVehicle]),
+        /row-level security/,
+      );
+      const vUpd = await c.query(`update public.vehicles set name = '乗っ取り' where id = $1`, [aliceVehicle]);
+      expect(vUpd.rowCount).toBe(0);
+      await expectFail(c, () => c.query(`insert into public.deadlines (vehicle_id, kind, due_on) values ($1, 'shaken', '2027-01-01')`, [aliceVehicle]), /row-level security|foreign key/);
+
+      // editor：記録を足せる。持ち主はオーナー、入れた人は editor。自分の記録は直せるが、オーナーの記録は直せない
+      await as(eve);
+      const added = await c.query(
+        `insert into public.expenses (vehicle_id, spent_on, category, amount_yen) values ($1, '2026-12-01', 'fuel', 3000) returning id, user_id, created_by`,
+        [aliceVehicle],
+      );
+      expect(added.rows[0]).toMatchObject({ user_id: alice, created_by: eve });
+      await c.query(`insert into public.odometer_readings (vehicle_id, read_on, odo_km) values ($1, '2026-12-01', 42000)`, [aliceVehicle]);
+      expect((await c.query(`update public.expenses set amount_yen = 3200 where id = $1`, [added.rows[0].id])).rowCount).toBe(1);
+      await as(alice);
+      const own = await c.query(
+        `insert into public.expenses (vehicle_id, spent_on, category, amount_yen) values ($1, '2026-12-02', 'parking_toll', 500) returning id, created_by`,
+        [aliceVehicle],
+      );
+      expect(own.rows[0].created_by).toBe(alice);
+      await as(eve);
+      expect((await c.query(`update public.expenses set amount_yen = 1 where id = $1`, [own.rows[0].id])).rowCount).toBe(0);
+      expect((await c.query(`delete from public.expenses where id = $1`, [own.rows[0].id])).rowCount).toBe(0);
+      // Ledra の記録は editor も直せない
+      expect((await c.query(`update public.oil_changes set odo_km = 1 where id = $1`, [aliceLedraOil])).rowCount).toBe(0);
+      // 権限の変更・ほかのメンバーを外すのはオーナーだけ
+      await expectFail(c, () => c.query(`select public.update_vehicle_member($1, $2, 'editor', null)`, [aliceVehicle, dave]), /not_owner/);
+      await expectFail(c, () => c.query(`select public.remove_vehicle_member($1, $2)`, [aliceVehicle, dave]), /not_owner/);
+      // メンバーは自分の行だけ見える
+      expect((await c.query(`select user_id from public.vehicle_members`)).rows.map((r) => r.user_id)).toEqual([eve]);
+
+      // ほかの人（ボブ）からは何も見えない
+      await as(bob);
+      expect((await c.query(`select count(*)::int as n from public.expenses where vehicle_id = $1`, [aliceVehicle])).rows[0].n).toBe(0);
+      expect((await c.query(`select count(*)::int as n from public.vehicle_members`)).rows[0].n).toBe(0);
+
+      // オーナーはメンバーの一覧を見て、権限を変え、外せる。外されたら見えない
+      await as(alice);
+      expect((await c.query(`select count(*)::int as n from public.vehicle_members where vehicle_id = $1`, [aliceVehicle])).rows[0].n).toBe(2);
+      await c.query(`select public.update_vehicle_member($1, $2, 'editor', '長男')`, [aliceVehicle, dave]);
+      await c.query(`select public.remove_vehicle_member($1, $2)`, [aliceVehicle, dave]);
+      await as(dave);
+      expect((await c.query(`select count(*)::int as n from public.vehicles`)).rows[0].n).toBe(0);
+      expect((await c.query(`select count(*)::int as n from public.expenses`)).rows[0].n).toBe(0);
+
+      // 人数の上限（4人）
+      await as(alice);
+      await c.query('reset role');
+      for (let i = 0; i < 3; i++) {
+        const u = randomUUID();
+        await c.query(`insert into auth.users (id, email) values ($1, $2)`, [u, `m${i}@example.com`]);
+        await c.query(`insert into public.vehicle_members (vehicle_id, user_id, role) values ($1, $2, 'viewer')`, [aliceVehicle, u]);
+      }
+      await as(alice);
+      await expectFail(c, () => c.query(`select * from public.create_vehicle_invite($1, 'viewer', null)`, [aliceVehicle]), /member_limit/);
+
+      // 手放したクルマは、メンバーから見えない（オーナーは見える）
+      await c.query('reset role');
+      await c.query(`update public.vehicles set status = 'scrapped', released_on = '2026-12-05', released_at = now() where id = $1`, [aliceVehicle]);
+      await as(eve);
+      expect((await c.query(`select count(*)::int as n from public.vehicles`)).rows[0].n).toBe(0);
+      await expectFail(
+        c,
+        () => c.query(`insert into public.odometer_readings (vehicle_id, read_on, odo_km) values ($1, '2026-12-06', 42100)`, [aliceVehicle]),
+        /row-level security|vehicle_released/,
+      );
+      await as(alice);
+      expect((await c.query(`select count(*)::int as n from public.vehicles where id = $1`, [aliceVehicle])).rows[0].n).toBe(1);
+    } finally {
+      await c.query('rollback');
+      c.release();
+      await asAdmin(`delete from auth.users where id = any($1)`, [[dave, eve]]);
+    }
+  });
+
+  it('家族での共有：期限切れ・取り消し・ちがうコードは使えない', async () => {
+    const frank = randomUUID();
+    await asAdmin(`insert into auth.users (id, email) values ($1, 'frank@example.com')`, [frank]);
+    const c = await pool!.connect();
+    try {
+      await c.query('begin');
+      await c.query(`set local role authenticated`);
+      await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [alice]);
+      const a = (await c.query(`select * from public.create_vehicle_invite($1, 'viewer', null)`, [aliceVehicle])).rows[0];
+      const b = (await c.query(`select * from public.create_vehicle_invite($1, 'viewer', null)`, [aliceVehicle])).rows[0];
+      await c.query(`select public.revoke_vehicle_invite($1)`, [b.id]);
+      await c.query('reset role');
+      await c.query(`update public.vehicle_invites set expires_at = now() - interval '1 minute' where id = $1`, [a.id]);
+      await c.query(`set local role authenticated`);
+      await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [frank]);
+      for (const code of [a.code, b.code, 'ZZZZZZZZ']) {
+        await expectFail(c, () => c.query(`select public.accept_vehicle_invite($1)`, [code]), /invite_invalid/);
+      }
+    } finally {
+      await c.query('rollback');
+      c.release();
+      await asAdmin(`delete from auth.users where id = $1`, [frank]);
+    }
+  });
+
   it('車両のプロフィール・自賠責・修理は決まった値だけを受け付ける', async () => {
     await asUser(alice, async (c) => {
       const u = await c.query(
@@ -561,7 +709,7 @@ describe.skipIf(!pool)('RLS', () => {
           `insert into public.expenses (vehicle_id, spent_on, category, amount_yen, oil_change_id) values ($1, '2026-09-01', 'oil_change', 5000, $2)`,
           [aliceVehicle, bobManualOil],
         ),
-        /violates foreign key constraint/,
+        /violates foreign key constraint|row-level security/,
       );
     });
   });
@@ -714,7 +862,7 @@ describe.skipIf(!pool)('RLS', () => {
         { due_on: '2026-12-01', status: 'superseded' },
         { due_on: '2028-12-01', status: 'active' },
       ]);
-      await expectFail(c, () => c.query(`select public.register_deadline($1, 'shaken', '2027-01-01')`, [bobVehicle]), /foreign key/);
+      await expectFail(c, () => c.query(`select public.register_deadline($1, 'shaken', '2027-01-01')`, [bobVehicle]), /foreign key|row-level security/);
     });
   });
 
@@ -1116,7 +1264,7 @@ describe.skipIf(!pool)('RLS', () => {
       await expectFail(
         c,
         () => c.query(`insert into public.wear_checks (vehicle_id, kind, performed_on) values ($1, 'brake', '2026-10-02')`, [bobVehicle]),
-        /violates foreign key constraint/,
+        /violates foreign key constraint|row-level security/,
       );
       const own = await c.query(
         `insert into public.wear_checks (vehicle_id, kind, performed_on, replaced, remaining_mm) values ($1, 'tire', '2026-10-20', true, 8.0) returning id`,
@@ -1142,7 +1290,7 @@ describe.skipIf(!pool)('RLS', () => {
     await asUser(alice, async (c) => {
       await insert(c, alice, aliceVehicle);
       await expectFail(c, () => insert(c, bob, bobVehicle), /row-level security/);
-      await expectFail(c, () => insert(c, alice, bobVehicle), /violates foreign key constraint/);
+      await expectFail(c, () => insert(c, alice, bobVehicle), /violates foreign key constraint|row-level security/);
       await expectFail(c, () => c.query(`select * from public.input_sessions`), /permission denied/);
       await expectFail(c, () => c.query(`delete from public.input_sessions`), /permission denied/);
       // 保存したのに記録の参照が無い行は受け付けない

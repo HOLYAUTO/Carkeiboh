@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { AppText, Badge, Card, ListCard, ListRow, QueryFallback, Screen, SectionTitle } from '../../components/ui';
+import { AppText, Badge, Card, Divider, ListCard, ListRow, QueryFallback, Screen, SectionTitle } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
 import { selectVehicle, usePlan, useVehicle, useVehicles } from '../../lib/data';
 import { useColors } from '../../theme';
 
@@ -12,11 +13,14 @@ export default function Vehicles() {
   const vehicles = useVehicles();
   const current = useVehicle();
   const plan = usePlan();
+  const { session } = useAuth();
 
   if (!vehicles.isSuccess || !plan.isSuccess) return <QueryFallback queries={[vehicles, plan]} />;
   const list = vehicles.data;
+  // 家族から共有されたクルマは、自分の台数に数えない
+  const owned = list.filter((v) => v.user_id === session?.user.id);
   const { plan: planName, vehicleLimit } = plan.data;
-  const canAdd = list.length < vehicleLimit;
+  const canAdd = owned.length < vehicleLimit;
 
   return (
     <Screen>
@@ -28,7 +32,7 @@ export default function Vehicles() {
             <ListRow
               key={v.id}
               title={v.name}
-              detail={v.plate_number ?? undefined}
+              detail={v.user_id === session?.user.id ? (v.plate_number ?? undefined) : '家族から共有'}
               right={selected ? <Ionicons name="checkmark-circle" size={22} color={colors.accentText} accessibilityLabel="表示中" /> : undefined}
               onPress={async () => {
                 await selectVehicle(qc, v.id);
@@ -41,6 +45,8 @@ export default function Vehicles() {
 
       <ListCard>
         <ListRow title="過去に所有したクルマ" detail="手放したクルマの記録を見返す" onPress={() => router.push('/vehicles/past')} />
+        <Divider />
+        <ListRow title="招待コードで参加する" detail="家族のクルマを共有してもらう" onPress={() => router.push('/family/join')} />
       </ListCard>
 
       <SectionTitle>クルマを追加</SectionTitle>
@@ -48,7 +54,7 @@ export default function Vehicles() {
         <Badge label={planName === 'plus' ? `複数台プラン・${vehicleLimit}台まで` : '無料プラン・1台まで'} tone={planName === 'plus' ? 'accent' : 'neutral'} />
         <AppText variant="caption">
           {canAdd
-            ? `あと${vehicleLimit - list.length}台登録できます。家族のクルマもまとめて、1台ずつ記録・通知を管理できます。`
+            ? `あと${vehicleLimit - owned.length}台登録できます。家族のクルマもまとめて、1台ずつ記録・通知を管理できます。`
             : planName === 'plus'
               ? `登録できるのは${vehicleLimit}台までです。手放したクルマは「車両情報と周期」の「このクルマを手放す」から外せます。`
               : '2台目からは複数台プラン（有料）で登録できます。'}

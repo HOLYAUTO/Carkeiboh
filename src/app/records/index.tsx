@@ -15,6 +15,8 @@ interface Item {
   detail: string;
   amount: number | null;
   verified: boolean;
+  /** 家族（持ち主以外）が入れた記録 */
+  family: boolean;
   sortKey: string;
 }
 
@@ -25,6 +27,8 @@ export default function Records() {
   const items = useMemo<Item[]>(() => {
     if (!bundle.data) return [];
     const { oilChanges, expenses, wearChecks, readings, vehicle } = bundle.data;
+    /** 持ち主以外（家族）が入れた記録か */
+    const byFamily = (createdBy: string | null | undefined) => !!createdBy && createdBy !== vehicle.user_id;
     const unit = vehicleUnit(vehicle);
     const dist = (n: number) => km(n, unit);
     /** 給油は「32.15L・¥172/L・満タン」も添える */
@@ -45,6 +49,7 @@ export default function Records() {
         detail: [dist(o.odo_km), o.shop_name].filter(Boolean).join('・'),
         amount: oilAmounts.get(o.id) ?? null,
         verified: o.source === 'ledra',
+        family: byFamily(o.created_by),
         sortKey: o.created_at,
       })),
       ...wearChecks.map((w) => ({
@@ -56,6 +61,7 @@ export default function Records() {
           .join('・'),
         amount: null,
         verified: w.source === 'ledra',
+        family: byFamily(w.created_by),
         sortKey: w.created_at,
       })),
       ...expenses
@@ -67,6 +73,7 @@ export default function Records() {
           detail: [...fuelDetail(e), e.odo_km != null ? dist(e.odo_km) : null, e.note].filter(Boolean).join('・'),
           amount: e.amount_yen,
           verified: e.source === 'ledra',
+        family: byFamily(e.created_by),
           sortKey: e.created_at,
         })),
       ...readings.map((r) => ({
@@ -76,6 +83,7 @@ export default function Records() {
         detail: dist(r.odo_km),
         amount: null,
         verified: false,
+        family: byFamily(r.created_by),
         sortKey: r.created_at,
       })),
     ];
@@ -104,6 +112,7 @@ export default function Records() {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs }}>
                   <AppText style={{ flexShrink: 1 }}>{item.title}</AppText>
                   {item.verified && <Badge label="証明付き" />}
+                  {item.family && <Badge label="家族が入力" tone="neutral" />}
                 </View>
                 <AppText variant="caption">
                   {fullDate(item.date)}

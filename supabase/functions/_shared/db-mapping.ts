@@ -172,6 +172,8 @@ export interface OilChangeRow {
   source: 'manual' | 'ledra';
   shop_name: string | null;
   ledra_record_id: string | null;
+  /** 入れた人（家族での共有）。古い記録・サーバーが入れた記録は null */
+  created_by?: string | null;
   created_at: string;
 }
 

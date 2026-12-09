@@ -166,6 +166,7 @@ function RootNavigator() {
         <Stack.Screen name="reports/health" options={{ title: '愛車の健康診断' }} />
         <Stack.Screen name="reports/purchase-compare" options={{ title: '購入前の維持費の比較' }} />
         <Stack.Screen name="settings/celebrations" options={{ title: 'お祝い・記念日' }} />
+        <Stack.Screen name="family/index" options={{ title: '家族で共有' }} />
         <Stack.Screen name="emergency/index" options={{ title: '緊急時の連絡先' }} />
         <Stack.Screen name="emergency/edit" options={{ title: '連絡先の登録' }} />
         <Stack.Screen name="settings/security" options={{ title: 'アプリのロック' }} />
@@ -196,6 +197,10 @@ function RootNavigator() {
       {/* 残すクルマを選ぶ画面からも開けるよう、別にしておく（最初に開く画面にならないよう最後に置く） */}
       <Stack.Protected guard={signedIn && hasVehicle} redirectTo={home}>
         <Stack.Screen name="plan" options={{ title: '複数台プラン' }} />
+      </Stack.Protected>
+      {/* 自分のクルマを登録していない人（家族のクルマだけを使う人）も、初回登録の画面から参加できるように */}
+      <Stack.Protected guard={signedIn} redirectTo={home}>
+        <Stack.Screen name="family/join" options={{ title: '招待コードで参加する' }} />
       </Stack.Protected>
     </Stack>
     {lock.locked && <LockOverlay onUnlock={lock.unlock} />}
