@@ -1,6 +1,7 @@
 /**
- * ウィジェットに、この先7日ぶんの表示を渡す（iPhone だけ）。
- * アプリを開いたとき・記録を変えたとき・アプリを閉じるときに作り直す。
+ * ウィジェットに表示を渡す。アプリを開いたとき・記録を変えたとき・アプリを閉じるときに作り直す。
+ * - iPhone：この先7日ぶんの表示をまとめて渡す（expo-widgets）
+ * - Android：材料を端末に覚えておき、ウィジェットに描き直しを頼む（react-native-android-widget。描くのは src/widgets/android/task-handler.tsx）
  * ウィジェットの部品はストアに出すビルドにしか入っていないので、無い環境（Expo Go・Web）では何もしない。
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -32,8 +33,27 @@ async function readSnapshots(): Promise<Record<string, WidgetVehicleSnapshot>> {
   }
 }
 
+const WIDGETS_SUPPORTED = Platform.OS === 'ios' || Platform.OS === 'android';
+
+/** Android：置いてあるウィジェットをすべて描き直す */
+async function refreshAndroidWidgets() {
+  if (Platform.OS !== 'android') return;
+  try {
+    const { requestWidgetUpdate } = await import('react-native-android-widget');
+    const { ANDROID_WIDGETS } = await import('../../widgets/android/IjilogAndroidWidget');
+    const { currentWidgetView, renderAndroidWidget } = await import('../../widgets/android/task-handler');
+    const view = await currentWidgetView();
+    for (const widgetName of Object.keys(ANDROID_WIDGETS)) {
+      await requestWidgetUpdate({ widgetName, renderWidget: (info) => renderAndroidWidget(view, widgetName, info.width, info.height) });
+    }
+  } catch {
+    // ウィジェットの部品が無い（Expo Go など）
+  }
+}
+
 /** 覚えている材料から、ウィジェットの表示を作り直す */
 async function publish(snapshots: Record<string, WidgetVehicleSnapshot>, order: string[], selectedId: string | null) {
+  await refreshAndroidWidgets();
   const mod = await loadWidget();
   if (!mod) return;
   const list = order.map((id) => snapshots[id]).filter((s): s is WidgetVehicleSnapshot => !!s);
@@ -43,6 +63,7 @@ async function publish(snapshots: Record<string, WidgetVehicleSnapshot>, order: 
 /** ログアウトしたら、ウィジェットに前のアカウントの内容を残さない */
 export async function clearWidget() {
   await AsyncStorage.removeItem(STORAGE_KEYS.widgetSnapshots).catch(() => {});
+  await refreshAndroidWidgets();
   const mod = await loadWidget();
   mod?.ijilogWidget.updateSnapshot({ v: {}, d: null });
 }
@@ -56,7 +77,7 @@ export function useWidgetSync() {
   const latest = useRef<() => void>(() => {});
 
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (!WIDGETS_SUPPORTED) return;
     if (!userId) {
       clearWidget().catch(() => {});
       return;
@@ -87,7 +108,7 @@ export function useWidgetSync() {
 
   // 閉じるときにも作り直す（時間がたって「今」の位置がずれないように）
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (!WIDGETS_SUPPORTED) return;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') latest.current();
     });
