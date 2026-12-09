@@ -371,7 +371,8 @@ export function buildWidgetTimeline(
 
 /**
  * null を取り除く。iPhone のウィジェットの材料は端末の設定の保存領域（UserDefaults）に入れるが、
- * そこには null を入れられず、入れるとアプリが落ちる（2026-12-09、TestFlight のビルド 29 が起動直後に落ちた）。
+ * そこには null を入れられず、入れるとアプリが落ちる。
+ * （2026-12-09 にビルド 29 が起動直後に落ちたときにこれを疑って足したが、原因は expo-print の版だった。docs/error-codes.md）
  * 配列の中の null も取り除く
  */
 export function withoutNulls<T>(value: T): T {

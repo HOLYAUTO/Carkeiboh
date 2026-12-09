@@ -44,6 +44,9 @@
 ./scripts/release-build.sh   # iOS・Android をビルドし、TestFlight と内部テストへそのまま提出（ios / android だけも可）
 ```
 
+ネイティブの部品（`expo-*` など）を足したり版を上げたりしたときは、ビルドの前に `npm run check:ios-prebuilds` を流す。組み立て済みの部品が土台（expo-modules-core）より新しい版に合わせて作られていると、iPhone のアプリは起動した瞬間に落ちる（2026-12-09、expo-print 58.0.9 で起きた。`docs/error-codes.md`）。部品は `npx expo install` で入れ、SDK に合う版にする。
+`release-build.sh` も iPhone を含むときはこれを流す（llvm-nm が無い Windows などでは確かめずに進むので、CI が通っていることを確かめておく）。
+
 すでにできたビルドを提出し直すとき：
 
 ```sh

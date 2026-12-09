@@ -21,6 +21,8 @@ jobs:
         run: npx eslint .
       - name: 単体テスト（予測・通知・維持費・ODO）
         run: npm test
+      - name: iPhone の組み立て済みの部品が土台（expo-modules-core）に合うこと（合わないと起動直後に落ちる）
+        run: npm run check:ios-prebuilds
       - name: RLS の試験（他人のデータが読めないこと）
         run: PG_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1) npm run test:rls
 
