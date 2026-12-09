@@ -177,6 +177,8 @@ function RootNavigator() {
         <Stack.Screen name="vehicles/index" options={{ title: 'クルマの切り替え・追加' }} />
         <Stack.Screen name="vehicles/new" options={{ title: 'クルマを追加' }} />
         <Stack.Screen name="vehicles/release" options={{ title: 'クルマを手放す' }} />
+        <Stack.Screen name="vehicles/past/index" options={{ title: '過去に所有したクルマ' }} />
+        <Stack.Screen name="vehicles/past/[id]" options={{ title: '過去のクルマの記録' }} />
         <Stack.Screen name="share" options={{ title: 'アプリを紹介する' }} />
         <Stack.Screen name="shops/[id]" options={{ title: '整備工場' }} />
         <Stack.Screen name="shops/apply" options={{ title: '掲載の申し込み' }} />

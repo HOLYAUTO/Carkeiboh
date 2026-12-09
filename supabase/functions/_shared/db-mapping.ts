@@ -74,6 +74,9 @@ export interface VehicleRow {
   filter_interval_source?: IntervalSource | null;
   /** 購入と売却（トータルコスト） */
   purchased_on?: string | null;
+  /** 手放したか（active：使っている、transferred：乗り換え・売却、scrapped：廃車）と、手放した日 */
+  status?: 'active' | 'transferred' | 'scrapped';
+  released_on?: string | null;
   purchase_price_yen?: number | null;
   sold_on?: string | null;
   sale_price_yen?: number | null;

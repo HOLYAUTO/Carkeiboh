@@ -39,6 +39,10 @@ export default function Vehicles() {
         })}
       </ListCard>
 
+      <ListCard>
+        <ListRow title="過去に所有したクルマ" detail="手放したクルマの記録を見返す" onPress={() => router.push('/vehicles/past')} />
+      </ListCard>
+
       <SectionTitle>クルマを追加</SectionTitle>
       <Card>
         <Badge label={planName === 'plus' ? `複数台プラン・${vehicleLimit}台まで` : '無料プラン・1台まで'} tone={planName === 'plus' ? 'accent' : 'neutral'} />

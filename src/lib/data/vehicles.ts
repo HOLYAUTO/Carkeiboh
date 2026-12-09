@@ -257,3 +257,40 @@ export async function registerDeadline(vehicleId: string, kind: DeadlineKind, du
 export async function removeDeadline(id: string) {
   unwrap(await supabase.from('deadlines').delete().eq('id', id));
 }
+
+/** 手放したクルマ（乗り換え・廃車）。手放した日の新しい順 */
+export function usePastVehicles() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: ['pastVehicles', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap(
+        await supabase.from('vehicles').select('*').in('status', ['transferred', 'scrapped']).order('released_on', { ascending: false }),
+      ) as VehicleRow[],
+  });
+}
+
+/** 手放したクルマの記録（見るだけ。手放したクルマには、だれも記録を足したり直したりできない） */
+export function usePastVehicleRecords(vehicleId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['pastVehicleRecords', vehicleId],
+    enabled: !!vehicleId && enabled,
+    queryFn: async () => {
+      const id = vehicleId!;
+      const [oil, expenses, wear, consumables] = await Promise.all([
+        supabase.from('oil_changes').select('*').eq('vehicle_id', id).order('performed_on', { ascending: false }),
+        supabase.from('expenses').select('*').eq('vehicle_id', id).order('spent_on', { ascending: false }),
+        supabase.from('wear_checks').select('*').eq('vehicle_id', id).order('performed_on', { ascending: false }),
+        supabase.from('consumable_records').select('*').eq('vehicle_id', id).order('performed_on', { ascending: false }),
+      ]);
+      return {
+        oilChanges: unwrap(oil) as OilChangeRow[],
+        expenses: unwrap(expenses) as ExpenseRow[],
+        wearChecks: unwrap(wear) as WearCheckRow[],
+        consumableRecords: unwrap(consumables) as ConsumableRecordRow[],
+      };
+    },
+  });
+}
