@@ -1,0 +1,17 @@
+# 改行は、どの OS で取り込んでも LF にする（2026-12-09）。
+# Windows の Git は既定で取り込むときに CRLF に変えるため、Windows で作った iOS ビルド（ビルド29）は
+# ネイティブ部分の指紋（app.json の runtimeVersion: fingerprint）がほかの環境と違う値になり、
+# Linux・Mac から配った EAS Update が届かなかった。改行をそろえて、どこでビルドしても同じ指紋にする
+* text=auto eol=lf
+
+# 画像・フォントなどは手を加えない
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.p12 binary
+*.mobileprovision binary

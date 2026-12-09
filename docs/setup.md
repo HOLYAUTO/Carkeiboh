@@ -87,6 +87,7 @@ DRY_RUN=1 ./scripts/publish-update.sh "変更の内容"  # 書き出しと接続
 - 更新を受け取れるのは `expo-updates` を入れた後のビルドだけ。それより前に配ったビルドには届かない
 - `runtimeVersion` は `fingerprint`。ネイティブのライブラリや `app.json` を変えるとこの値が変わり、古いビルドには配られなくなる（作り直したビルドにだけ届く）。ネイティブ部分が合わない更新を配ってアプリが落ちるのを防ぐため
 - `app.json` を変えたときや、ネイティブのライブラリを足したときは EAS Update ではなくビルドを作り直す
+- 改行は `.gitattributes` で LF にそろえている。Windows の Git が CRLF に変えて取り込むと指紋が変わり、そのビルドに EAS Update が届かなくなる（2026-12-09、Windows で作った iOS ビルド29で起きた）。ビルドと配る環境の指紋は `npx eas-cli@latest fingerprint:compare --build-id <ビルドのID>` で比べられる
 
 ## 4. 通知の試験（完成の条件「5.4 の通知がタイミングどおりにテスト端末へ届く」）
 
