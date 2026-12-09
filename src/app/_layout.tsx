@@ -164,6 +164,8 @@ function RootNavigator() {
         <Stack.Screen name="settings/symptoms" options={{ title: '気になる症状' }} />
         <Stack.Screen name="reports/health" options={{ title: '愛車の健康診断' }} />
         <Stack.Screen name="settings/celebrations" options={{ title: 'お祝い・記念日' }} />
+        <Stack.Screen name="emergency/index" options={{ title: '緊急時の連絡先' }} />
+        <Stack.Screen name="emergency/edit" options={{ title: '連絡先の登録' }} />
         <Stack.Screen name="settings/security" options={{ title: 'アプリのロック' }} />
         <Stack.Screen name="settings/staff-invite" options={{ title: '運営スタッフの招待コード' }} />
         <Stack.Screen name="announcements/index" options={{ title: 'お知らせ' }} />
