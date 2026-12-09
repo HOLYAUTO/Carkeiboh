@@ -40,27 +40,41 @@ export interface WidgetVehicleSnapshot {
   deliveredOn: IsoDate | null;
 }
 
-/** ウィジェットに渡す、1台ぶんの表示（文字はすべてここで作る） */
-export interface WidgetVehicleView {
-  name: string;
+/** 1枚のカード（見出し・説明・大きな数字・押したときに開く画面） */
+export interface WidgetCardView {
+  headline: string;
+  detail: string;
+  /** 大きく出す数字と、その説明。sensitive は画面ロック中に隠す */
+  focus: { value: string; caption: string; sensitive: boolean };
+  url: string;
+}
+
+export interface WidgetLook {
   mood: WidgetMood;
   /** SF Symbols の名前 */
   symbol: string;
   /** 背景のグラデーション（2色） */
   colors: [string, string];
+}
+
+/** ウィジェットに渡す、1台ぶんの表示（文字はすべてここで作る） */
+export interface WidgetVehicleView {
+  name: string;
   greeting: string;
-  headline: string;
-  detail: string;
-  /** 大きく出す数字と、その説明 */
-  focus: { value: string; caption: string; sensitive: boolean };
+  /** 「おまかせ」の中・大サイズ：1時間ごとに替わるカードと、時間帯で変わる表情 */
+  auto: WidgetCardView & WidgetLook;
+  /** 小サイズ・ロック画面・内容を選んだウィジェット：時間では替わらない表情（夜も同じ色） */
+  look: WidgetLook;
+  next: WidgetCardView;
+  cost: WidgetCardView;
+  /** 届いたお知らせ（3日以内）。無ければ null */
+  notice: WidgetCardView | null;
   /** ロック画面の丸いメーター（0〜1。1 は余裕がある） */
   gauge: { value: number; label: string; caption: string };
   /** ロック画面の1行 */
   inline: string;
-  /** 中サイズに出す、この先の予定（3件まで） */
+  /** この先の予定（5件まで） */
   upcoming: { label: string; when: string; alert: boolean }[];
-  /** ウィジェットを押したときに開く画面 */
-  url: string;
   /** ワンタップ入力のボタン */
   actions: { label: string; symbol: string; url: string }[];
 }
@@ -239,71 +253,79 @@ export function vehicleView(s: WidgetVehicleSnapshot, at: Date): WidgetVehicleVi
         ? `今日は${i.label}の日です`
         : `${i.label}まで${formatDaysLeft(i.days)}${i.estimated ? '（推定）' : ''}`;
 
-  let mood: WidgetMood;
-  if (elapsed >= WIDGET_TIMELINE_DAYS) mood = 'lonely';
-  else if (years != null) mood = 'party';
-  else if (top && top.days < 0) mood = 'alarm';
-  else if (top && top.days <= SOON_DAYS) mood = 'worried';
-  else if ((top && top.days <= NUDGE_DAYS) || (odoDays != null && odoDays >= ODO_WORRY_DAYS)) mood = 'nudge';
-  else mood = slot === 'night' ? 'sleepy' : 'happy';
-
-  let headline = '';
-  let detail = '';
-  let path = '';
-  let focus: WidgetVehicleView['focus'] = top
+  let calm: WidgetMood;
+  if (elapsed >= WIDGET_TIMELINE_DAYS) calm = 'lonely';
+  else if (years != null) calm = 'party';
+  else if (top && top.days < 0) calm = 'alarm';
+  else if (top && top.days <= SOON_DAYS) calm = 'worried';
+  else if ((top && top.days <= NUDGE_DAYS) || (odoDays != null && odoDays >= ODO_WORRY_DAYS)) calm = 'nudge';
+  else calm = 'happy';
+  const mood: WidgetMood = calm === 'happy' && slot === 'night' ? 'sleepy' : calm;
+  const url = (path: string) => withVehicle(path, s.id);
+  const topFocus: WidgetCardView['focus'] = top
     ? { value: when(top), caption: top.label, sensitive: false }
     : { value: '予定なし', caption: '90日以内の期限', sensitive: false };
 
-  // 1時間ごとに出すカードを替える。時間帯の始まりは、その時間帯の主役のカード
-  const odoStale = odoDays == null || odoDays >= ODO_NUDGE_DAYS;
-  const available: Record<WidgetCard, boolean> = { next: true, cost: true, notice: !!notice, odo: odoStale, night: true };
-  const cards = SLOT_CARDS[slot].filter((c) => available[c]);
-  const card = cards[(hour - slotStart(hour)) % cards.length];
+  const alarmDetail = (variant: number) =>
+    top?.deadline
+      ? pick(['更新したら、新しい日付を登録してください', 'このままでは公道を走れないことがあります', 'まだ更新の登録がありません。待っています'], today, variant)
+      : pick(['交換したら記録してください。次の目安を出し直します', 'そろそろ整備工場へ。記録も忘れずに'], today, variant);
 
-  if (mood === 'lonely') {
-    headline = 'しばらく会えていません';
-    detail = `アプリを開くと、${s.name}の最新の予定に直します`;
-  } else if (mood === 'party') {
-    headline = `納車${years}周年です`;
-    detail = `${s.name}が来てから${years}年。これからも安全運転で`;
-  } else if (mood === 'alarm' && top) {
-    // 過ぎた期限は、どの時間でも先頭に出し続ける（言い回しは1時間ごとに替える）
-    headline = topPhrase(top);
-    detail = top.deadline
-      ? pick(['更新したら、新しい日付を登録してください', 'このままでは公道を走れないことがあります', 'まだ更新の登録がありません。待っています'], today, hour)
-      : pick(['交換したら記録してください。次の目安を出し直します', 'そろそろ整備工場へ。記録も忘れずに'], today, hour);
-    path = itemPath(top, s.shared);
-  } else if (card === 'cost') {
-    headline = month.count > 0 ? `今月の維持費は${yen(month.totalYen)}` : '今月の支出はまだありません';
-    detail = month.count > 0 ? `${month.count}件の記録の合計です` : '給油やレシートを記録すると、ここに合計が出ます';
-    focus = { value: yen(month.totalYen), caption: '今月の維持費', sensitive: true };
-    path = 'costs';
-  } else if (card === 'notice' && notice) {
-    headline = notice.title.replace(new RegExp(`^${s.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}：`), '');
-    detail = notice.body;
-    path = 'notifications';
-  } else if (card === 'odo') {
-    headline = odoDays == null ? 'メーターの距離を教えてください' : `距離の記録から${odoDays}日たちました`;
-    detail = 'いまの数字を入れると、オイル交換の目安が正確になります';
-    focus = { value: odoDays == null ? '未記録' : `${odoDays}日`, caption: '前回の距離の記録から', sensitive: false };
-    path = 'records/new?kind=odometer';
-  } else if (card === 'night') {
-    const tomorrow = items.find((i) => i.days === 1);
-    headline = tomorrow ? `明日は${tomorrow.label}の日です` : top ? `次は${top.label}（${when(top)}）` : 'おやすみなさい';
-    detail = tomorrow ? '準備はできていますか？' : '今日もおつかれさまでした';
-    if (tomorrow) path = itemPath(tomorrow, s.shared);
-  } else {
-    headline = top ? topPhrase(top) : '今日も安全運転で';
-    detail =
+  const special = (variant: number): WidgetCardView | null => {
+    if (calm === 'lonely') return { headline: 'しばらく会えていません', detail: `アプリを開くと、${s.name}の最新の予定に直します`, focus: topFocus, url: url('') };
+    if (calm === 'party') return { headline: `納車${years}周年です`, detail: `${s.name}が来てから${years}年。これからも安全運転で`, focus: topFocus, url: url('') };
+    // 過ぎた期限は、どのカードよりも先に出し続ける
+    if (calm === 'alarm' && top) return { headline: topPhrase(top), detail: alarmDetail(variant), focus: topFocus, url: url(itemPath(top, s.shared)) };
+    return null;
+  };
+
+  const next: WidgetCardView = special(0) ?? {
+    headline: top ? topPhrase(top) : '今日も安全運転で',
+    detail:
       oilKm != null
         ? oilKm > 0
           ? `オイル交換まで推定であと${formatDistance(oilKm, s.unit)}`
           : `オイル交換の目安を推定で${formatDistance(-oilKm, s.unit)}超えています`
         : top?.estimated
           ? '走るペースからの推定です'
-          : '期限が近づくと、ここでお知らせします';
-    if (top && top.days <= NUDGE_DAYS) path = itemPath(top, s.shared);
-  }
+          : '期限が近づくと、ここでお知らせします',
+    focus: topFocus,
+    url: url(top && top.days <= NUDGE_DAYS ? itemPath(top, s.shared) : ''),
+  };
+  const cost: WidgetCardView = {
+    headline: month.count > 0 ? `今月の維持費は${yen(month.totalYen)}` : '今月の支出はまだありません',
+    detail: month.count > 0 ? `${month.count}件の記録の合計です` : '給油やレシートを記録すると、ここに合計が出ます',
+    focus: { value: yen(month.totalYen), caption: '今月の維持費', sensitive: true },
+    url: url('costs'),
+  };
+  const noticeCard: WidgetCardView | null = notice
+    ? {
+        headline: notice.title.replace(new RegExp(`^${s.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}：`), ''),
+        detail: notice.body,
+        focus: topFocus,
+        url: url('notifications'),
+      }
+    : null;
+  const odoCard: WidgetCardView = {
+    headline: odoDays == null ? 'メーターの距離を教えてください' : `距離の記録から${odoDays}日たちました`,
+    detail: 'いまの数字を入れると、オイル交換の目安が正確になります',
+    focus: { value: odoDays == null ? '未記録' : `${odoDays}日`, caption: '前回の距離の記録から', sensitive: false },
+    url: url('records/new?kind=odometer'),
+  };
+  const tomorrow = items.find((i) => i.days === 1);
+  const nightCard: WidgetCardView = {
+    headline: tomorrow ? `明日は${tomorrow.label}の日です` : top ? `次は${top.label}（${when(top)}）` : 'おやすみなさい',
+    detail: tomorrow ? '準備はできていますか？' : '今日もおつかれさまでした',
+    focus: topFocus,
+    url: url(tomorrow ? itemPath(tomorrow, s.shared) : ''),
+  };
+
+  // 1時間ごとに出すカードを替える。時間帯の始まりは、その時間帯の主役のカード
+  const odoStale = odoDays == null || odoDays >= ODO_NUDGE_DAYS;
+  const byCard: Record<WidgetCard, WidgetCardView | null> = { next, cost, notice: noticeCard, odo: odoStale ? odoCard : null, night: nightCard };
+  const cards = SLOT_CARDS[slot].filter((c) => byCard[c] != null);
+  const card = cards[(hour - slotStart(hour)) % cards.length];
+  const auto = special(hour) ?? byCard[card]!;
 
   const gauge = top
     ? { value: Math.max(0, Math.min(1, top.days / NUDGE_DAYS)), label: top.days < 0 ? '!' : String(top.days), caption: SHORT_LABELS[top.kind] }
@@ -312,16 +334,15 @@ export function vehicleView(s: WidgetVehicleSnapshot, at: Date): WidgetVehicleVi
 
   return {
     name: s.name,
-    mood,
-    ...MOOD_LOOK[mood],
     greeting: GREETINGS[slot],
-    headline,
-    detail,
-    focus,
+    auto: { ...auto, mood, ...MOOD_LOOK[mood] },
+    look: { mood: calm, ...MOOD_LOOK[calm] },
+    next,
+    cost,
+    notice: noticeCard,
     gauge,
     inline,
-    upcoming: items.slice(0, 3).map((i) => ({ label: i.label, when: when(i), alert: i.days <= SOON_DAYS })),
-    url: withVehicle(path, s.id),
+    upcoming: items.slice(0, 5).map((i) => ({ label: i.label, when: when(i), alert: i.days <= SOON_DAYS })),
     actions: [
       { label: '給油', symbol: 'fuelpump.fill', url: withVehicle('records/new?kind=fuel', s.id) },
       { label: '距離', symbol: 'gauge.with.dots.needle.67percent', url: withVehicle('records/new?kind=odometer', s.id) },

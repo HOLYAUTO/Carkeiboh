@@ -100,12 +100,25 @@
             {
               "name": "IjilogWidget",
               "displayName": "イジログ",
-              "description": "次にやること・今月の維持費・お知らせを、時間に合わせて出します。ボタンから給油・距離・レシート・駐車をすぐ記録できます。",
-              "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge", "accessoryCircular", "accessoryRectangular", "accessoryInline"],
+              "description": "次にやること・今月の維持費・期限の一覧・お知らせ・ワンタップ入力から、出す内容を選べます。「おまかせ」の中・大サイズは時間に合わせて内容が替わります。",
+              "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge", "systemExtraLarge", "accessoryCircular", "accessoryRectangular", "accessoryInline"],
               "configuration": {
-                "title": "表示するクルマ",
-                "description": "家族から共有されたクルマも選べます",
+                "title": "表示の設定",
+                "description": "出す内容と、表示するクルマ（家族から共有されたクルマも選べます）",
                 "parameters": {
+                  "content": {
+                    "title": "出す内容",
+                    "type": "enum",
+                    "values": [
+                      { "name": "おまかせ（中・大は時間で替わる）", "value": "auto" },
+                      { "name": "次にやること", "value": "next" },
+                      { "name": "今月の維持費", "value": "cost" },
+                      { "name": "もうすぐの期限", "value": "deadlines" },
+                      { "name": "お知らせ", "value": "notice" },
+                      { "name": "ワンタップ入力", "value": "quick" }
+                    ],
+                    "default": "auto"
+                  },
                   "vehicle": {
                     "title": "クルマ",
                     "type": "enum",
