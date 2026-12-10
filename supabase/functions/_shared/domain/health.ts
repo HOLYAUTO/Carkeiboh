@@ -6,7 +6,7 @@
 import { addMonths, diffDays, type IsoDate } from './dates.ts';
 import type { ConsumableState } from './consumables.ts';
 import type { FuelEconomyTrend } from './fuel.ts';
-import { DEADLINE_LABELS, SOON_DAYS, type DeadlineKind, type ServiceReminderInput } from './reminders.ts';
+import { DEADLINE_LABELS, SOON_DAYS, type DeadlineKind, type PendingNotification, type ServiceReminderInput } from './reminders.ts';
 
 /** attention：期限切れ・目安超え。soon：30日以内。ok：記録の上では問題ない。unknown：記録が無く分からない */
 export type HealthLevel = 'attention' | 'soon' | 'ok' | 'unknown';
@@ -216,4 +216,47 @@ export function vehicleHealthReport(input: HealthInput): HealthReport {
           ? '記録の上では、気をつけたいことは見つかりませんでした。'
           : 'まだ記録が少ないため、状態をまとめられません。';
   return { items: sorted, counts, summary };
+}
+
+/** 【要確認】この日数より前の点検の記録では、溝・残りの通知を送らない（仮の値。社内資料/要確認一覧.md 140）。
+ * 通知を入れた時点で、古い記録（その後に交換したが記録していないもの）で知らせないため */
+export const WEAR_NOTIFY_RECENT_DAYS = 30;
+
+export interface WearNotificationCheck extends HealthWearCheck {
+  id: string;
+}
+
+/**
+ * タイヤの溝・ブレーキパッドの残りが少ない記録が入ったときの通知（開発構想 7章「残りが少ないときの通知」）。
+ * 種類ごとにいちばん新しい記録だけを見る。目安（WEAR_THRESHOLDS_MM の soon）以下なら1回だけ知らせ、
+ * さらに使用限度の近く（attention）まで減った記録が入ったら、もう1回知らせる。キーは記録ごと。
+ * 通知のオン・オフは「消耗品・空気圧」（consumable）に従う。断定はしない
+ */
+export function wearNotifications(input: {
+  vehicleName: string;
+  today: IsoDate;
+  checks: WearNotificationCheck[];
+  sentKeys: ReadonlySet<string>;
+}): PendingNotification[] {
+  const result: PendingNotification[] = [];
+  for (const kind of ['tire', 'brake'] as const) {
+    const last = input.checks.filter((c) => c.kind === kind).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0];
+    if (!last || last.remainingMm == null || last.replaced) continue;
+    if (last.date > input.today || diffDays(last.date, input.today) > WEAR_NOTIFY_RECENT_DAYS) continue;
+    const t = WEAR_THRESHOLDS_MM[kind];
+    const mm = last.remainingMm;
+    if (mm > t.soon) continue;
+    const level = mm <= t.attention ? 'attention' : 'soon';
+    const key = `wear:${kind}:${last.id}:${level}`;
+    if (input.sentKeys.has(key)) continue;
+    const label = kind === 'tire' ? 'タイヤの溝' : 'ブレーキパッド';
+    const body =
+      level === 'attention'
+        ? kind === 'tire'
+          ? `${last.date} の記録で残り ${mm}mm です。使用限度（1.6mm）に近いか、下回っている可能性があります。早めに整備工場で確かめてください。`
+          : `${last.date} の記録で残り ${mm}mm です。交換の目安を下回っている可能性があります。早めに整備工場で確かめてください。`
+        : `${last.date} の記録で残り ${mm}mm です。交換を考える目安に近づいています。`;
+    result.push({ kind: 'consumable', keys: [key], title: `${input.vehicleName}：${label}が少なくなっています`, body });
+  }
+  return result;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { costRanking } from '../../supabase/functions/_shared/domain/costs.ts';
-import { vehicleHealthReport, type HealthInput } from '../../supabase/functions/_shared/domain/health.ts';
+import { vehicleHealthReport, wearNotifications, type HealthInput } from '../../supabase/functions/_shared/domain/health.ts';
 import type { ServiceForecast } from '../../supabase/functions/_shared/domain/service.ts';
 
 const today = '2026-12-08';
@@ -98,5 +98,37 @@ describe('支出ランキング', () => {
     expect(r.items.find((i) => i.category === 'insurance')?.previousYen).toBe(10000);
     expect(r.items.find((i) => i.category === 'fuel')?.previousYen).toBe(0);
     expect(costRanking(expenses.slice(0, 4), today).items[0].previousYen).toBeNull();
+  });
+});
+
+describe('タイヤの溝・ブレーキパッドの残りの通知', () => {
+  const base = { vehicleName: 'ノート', today: '2026-12-10', sentKeys: new Set<string>() };
+  const check = (id: string, kind: 'tire' | 'brake', date: string, mm: number | null, replaced = false) => ({ id, kind, date, remainingMm: mm, replaced });
+
+  it('目安（タイヤ 4mm）以下で知らせ、使用限度（1.6mm）以下は別のキーでもう1回知らせる', () => {
+    const soon = wearNotifications({ ...base, checks: [check('a', 'tire', '2026-12-05', 3.5)] });
+    expect(soon).toHaveLength(1);
+    expect(soon[0].kind).toBe('consumable');
+    expect(soon[0].keys).toEqual(['wear:tire:a:soon']);
+    expect(soon[0].title).toBe('ノート：タイヤの溝が少なくなっています');
+    const attention = wearNotifications({ ...base, checks: [check('a', 'tire', '2026-12-05', 3.5), check('b', 'tire', '2026-12-09', 1.5)] });
+    expect(attention.map((n) => n.keys[0])).toEqual(['wear:tire:b:attention']);
+  });
+
+  it('送った記録・目安より多い・交換した・残りの記録が無い・古い（30日より前）記録では知らせない', () => {
+    expect(wearNotifications({ ...base, checks: [check('a', 'tire', '2026-12-05', 3.5)], sentKeys: new Set(['wear:tire:a:soon']) })).toEqual([]);
+    expect(wearNotifications({ ...base, checks: [check('a', 'tire', '2026-12-05', 5)] })).toEqual([]);
+    expect(wearNotifications({ ...base, checks: [check('a', 'tire', '2026-12-05', 3, true)] })).toEqual([]);
+    expect(wearNotifications({ ...base, checks: [check('a', 'tire', '2026-12-05', null)] })).toEqual([]);
+    expect(wearNotifications({ ...base, checks: [check('a', 'tire', '2026-11-09', 3)] })).toEqual([]);
+  });
+
+  it('いちばん新しい記録だけを見る（新しいタイヤに替えた後の記録が多ければ知らせない）', () => {
+    expect(wearNotifications({ ...base, checks: [check('a', 'tire', '2026-12-01', 2), check('b', 'tire', '2026-12-08', 7)] })).toEqual([]);
+  });
+
+  it('ブレーキパッドは 3mm 以下で知らせる', () => {
+    const r = wearNotifications({ ...base, checks: [check('a', 'brake', '2026-12-05', 2.5)] });
+    expect(r.map((n) => n.keys[0])).toEqual(['wear:brake:a:soon']);
   });
 });
