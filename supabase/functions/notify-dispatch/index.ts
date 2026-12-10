@@ -2,6 +2,7 @@
 // 予測は日々変わるため、端末の予約通知に頼らず、毎朝サーバーで計算して送る。
 import { toJstDate, isIsoDate } from '../_shared/domain/dates.ts';
 import { birthdayCelebration, vehicleCelebrations } from '../_shared/domain/celebrations.ts';
+import { wearNotifications } from '../_shared/domain/health.ts';
 import { buildVehicleState, vehicleNotifications } from '../_shared/domain/vehicle.ts';
 import {
   toVehicleData,
@@ -66,7 +67,7 @@ Deno.serve(
         .filter((m) => m.notify);
       const membersBy = groupBy(memberRows);
       const userIds = [...new Set([...ownerIds, ...memberRows.map((m) => m.user_id)])];
-      const [oil, points, meters, deadlines, logs, tokens, consumables, consumableSettings] = await Promise.all([
+      const [oil, points, meters, deadlines, logs, tokens, consumables, consumableSettings, wearChecks] = await Promise.all([
         rowsFor<OilChangeRow>(admin, 'oil_changes', '*', ids),
         rowsFor<OdometerPointRow>(admin, 'odometer_points', 'vehicle_id, date, odo_km, source', ids),
         rowsFor<MeterReplacementRow>(admin, 'meter_replacements', '*', ids),
@@ -75,6 +76,12 @@ Deno.serve(
         admin.from('push_tokens').select('token, user_id').in('user_id', userIds),
         rowsFor<ConsumableRecordRow>(admin, 'consumable_records', '*', ids),
         rowsFor<ConsumableSettingRow>(admin, 'consumable_settings', '*', ids),
+        rowsFor<{ id: string; vehicle_id: string; kind: 'tire' | 'brake'; performed_on: string; replaced: boolean; remaining_mm: number | string | null }>(
+          admin,
+          'wear_checks',
+          'id, vehicle_id, kind, performed_on, replaced, remaining_mm',
+          ids,
+        ),
       ]);
       if (tokens.error) throw tokens.error;
       // お祝い（誕生日・納車記念日・走行距離の節目）。誕生日は利用者ごとに1回なので、いちばん先に登録したクルマに付けて送る
@@ -94,6 +101,7 @@ Deno.serve(
       const logsBy = groupBy(logs);
       const consumablesBy = groupBy(consumables);
       const consumableSettingsBy = groupBy(consumableSettings);
+      const wearChecksBy = groupBy(wearChecks);
       const tokensBy = new Map<string, string[]>();
       for (const t of tokens.data ?? []) tokensBy.set(t.user_id, [...(tokensBy.get(t.user_id) ?? []), t.token]);
 
@@ -115,6 +123,23 @@ Deno.serve(
         const sent = new Set((logsBy.get(v.id) ?? []).map((l) => l.key));
         // ownerOnly：持ち主本人あての通知（誕生日）。家族には送らない
         const pending: { kind: string; keys: string[]; title: string; body: string; ownerOnly?: boolean }[] = vehicleNotifications(data, today, sent);
+        // タイヤの溝・ブレーキパッドの残りが少ない記録（通知のオン・オフは「消耗品・空気圧」に従う）
+        if (data.settings.consumable !== false) {
+          pending.push(
+            ...wearNotifications({
+              vehicleName: v.name,
+              today,
+              checks: (wearChecksBy.get(v.id) ?? []).map((w) => ({
+                id: w.id,
+                kind: w.kind,
+                date: w.performed_on,
+                replaced: w.replaced,
+                remainingMm: w.remaining_mm != null ? Number(w.remaining_mm) : null,
+              })),
+              sentKeys: sent,
+            }),
+          );
+        }
         // お祝いの通知。設定が無い（登録していない）ときは納車日・走行距離の節目だけで、既定はオン
         const celebration = celebrationBy.get(v.user_id);
         if (celebration?.notify ?? true) {
