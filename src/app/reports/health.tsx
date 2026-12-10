@@ -7,9 +7,11 @@ import { HEALTH_AREA_LABELS, HEALTH_LEVEL_LABELS, vehicleHealthReport, type Heal
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { AppText, Badge, Button, Card, Divider, Num, QueryFallback, Screen, SectionTitle, ToggleRow } from '../../components/ui';
 import { alertError } from '../../lib/alerts';
-import { fuelFills, useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
+import { fuelFills, useVehicleBundle, useVehicleCertificate, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, yen } from '../../lib/format';
 import { maintenanceHistory, maintenanceHistoryHtml } from '../../lib/maintenance-history';
+import { openUrl } from '../../lib/maps';
+import { MLIT_RECALL_SEARCH, findMakerRecallLink, orderedMakerRecallLinks } from '../../lib/recall-links';
 import { sharePdf } from '../../lib/share-pdf';
 import { spacing, useColors } from '../../theme';
 
@@ -59,6 +61,9 @@ function Report({ data }: { data: VehicleBundle }) {
     [data.expenses, today],
   );
   const history = useMemo(() => maintenanceHistory(data), [data]);
+  const certificate = useVehicleCertificate(vehicle);
+  const maker = findMakerRecallLink(certificate.data?.maker, vehicle.name);
+  const makerLinks = orderedMakerRecallLinks(maker);
 
   const share = async () => {
     setBusy(true);
@@ -104,6 +109,27 @@ function Report({ data }: { data: VehicleBundle }) {
         </Card>
       ))}
       <Button title="記録する" variant="secondary" onPress={() => router.push('/records/new')} />
+
+      <SectionTitle>リコール・改善対策を調べる</SectionTitle>
+      <Card>
+        <AppText variant="caption">
+          {maker
+            ? `${maker.label}のサイトで、車検証の車台番号を入れると、このクルマが対象かどうかを調べられます。イジログからは車台番号を送りません。`
+            : 'メーカーのサイトで、車検証の車台番号を入れると、このクルマが対象かどうかを調べられます。イジログからは車台番号を送りません。車検証の「車名」を登録すると、そのメーカーを先頭に出します。'}
+        </AppText>
+        {makerLinks.map((m, i) => (
+          <Button
+            key={m.label}
+            title={`${m.label}で調べる`}
+            icon="open-outline"
+            variant={maker && i === 0 ? 'primary' : 'secondary'}
+            onPress={() => openUrl(m.url)}
+          />
+        ))}
+        <Divider />
+        <AppText variant="caption">車名・型式で、届け出られたリコールの一覧を見ることもできます。</AppText>
+        <Button title={MLIT_RECALL_SEARCH.label} icon="open-outline" variant="secondary" onPress={() => openUrl(MLIT_RECALL_SEARCH.url)} />
+      </Card>
 
       <SectionTitle>支出ランキング（直近12か月）</SectionTitle>
       <Card>
