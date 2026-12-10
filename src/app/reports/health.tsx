@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { EXPENSE_CATEGORY_LABELS, costRanking } from '@domain/costs.ts';
 import { fuelEconomySegments, fuelEconomyTrend } from '@domain/fuel.ts';
 import { HEALTH_AREA_LABELS, HEALTH_LEVEL_LABELS, vehicleHealthReport, type HealthLevel } from '@domain/health.ts';
+import { effectiveOdo } from '@domain/odo.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { AppText, Badge, Button, Card, Divider, Num, QueryFallback, Screen, SectionTitle, ToggleRow } from '../../components/ui';
 import { alertError } from '../../lib/alerts';
@@ -39,7 +40,8 @@ function Report({ data }: { data: VehicleBundle }) {
   const { vehicle, state, today } = data;
 
   const report = useMemo(() => {
-    const segments = fuelEconomySegments(fuelFills(data.expenses), toMeterReplacements(data.meterReplacements));
+    const meters = toMeterReplacements(data.meterReplacements);
+    const segments = fuelEconomySegments(fuelFills(data.expenses), meters);
     return vehicleHealthReport({
       today,
       deadlines: data.deadlines.filter((d) => d.status === 'active').map((d) => ({ kind: d.kind, dueOn: d.due_on })),
@@ -47,14 +49,17 @@ function Report({ data }: { data: VehicleBundle }) {
       filter: state.filter,
       consumables: state.consumables,
       wearChecks: data.wearChecks.map((w) => ({
+        id: w.id,
         kind: w.kind,
         date: w.performed_on,
         replaced: w.replaced,
         remainingMm: w.remaining_mm != null ? Number(w.remaining_mm) : null,
+        odoKm: w.odo_km != null ? effectiveOdo({ date: w.performed_on, odoKm: w.odo_km }, meters) : null,
       })),
       fuelTrend: fuelEconomyTrend(segments),
+      wearPace: { readings: state.readings, annualKmEstimate: vehicle.annual_km_estimate, distanceUnit: vehicleUnit(vehicle) },
     });
-  }, [data, state, today]);
+  }, [data, state, today, vehicle]);
 
   const ranking = useMemo(
     () => costRanking(data.expenses.map((e) => ({ date: e.spent_on, amountYen: e.amount_yen, category: e.category })), today),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { costRanking } from '../../supabase/functions/_shared/domain/costs.ts';
-import { vehicleHealthReport, wearNotifications, type HealthInput } from '../../supabase/functions/_shared/domain/health.ts';
+import { vehicleHealthReport, wearForecast, wearForecastText, wearNotifications, type HealthInput } from '../../supabase/functions/_shared/domain/health.ts';
 import type { ServiceForecast } from '../../supabase/functions/_shared/domain/service.ts';
 
 const today = '2026-12-08';
@@ -130,5 +130,72 @@ describe('タイヤの溝・ブレーキパッドの残りの通知', () => {
   it('ブレーキパッドは 3mm 以下で知らせる', () => {
     const r = wearNotifications({ ...base, checks: [check('a', 'brake', '2026-12-05', 2.5)] });
     expect(r.map((n) => n.keys[0])).toEqual(['wear:brake:a:soon']);
+  });
+});
+
+describe('タイヤの溝・ブレーキパッドの、走行距離からの予測', () => {
+  const today = '2026-12-10';
+  // 1日 30km（年 約11,000km）のペース
+  const readings = [
+    { date: '2026-06-10', odoKm: 20000 },
+    { date: '2026-12-10', odoKm: 25490 },
+  ];
+  const pace = { readings, annualKmEstimate: 10000 };
+  const t = (id: string, date: string, odoKm: number | null, mm: number | null, replaced = false) => ({ id, kind: 'tire' as const, date, odoKm, remainingMm: mm, replaced });
+
+  it('測った記録2件から減り方を出し、目安（4mm）に届く距離と日を推定する', () => {
+    // 5,000km で 7mm → 6mm（1,000km あたり 0.2mm）。残り 2mm 分 = 10,000km 先
+    const f = wearForecast('tire', [t('a', '2026-06-10', 20000, 7), t('b', '2026-12-10', 25000, 6)], pace, today)!;
+    expect(f.basis).toBe('measured');
+    expect(f.mmPer1000Km).toBe(0.2);
+    expect(f.dueOdoKm).toBe(35000);
+    expect(f.remainingKm).toBe(35000 - 25490);
+    expect(f.dueDate! > today).toBe(true);
+    expect(f.baseKey).toBe('b');
+    expect(wearForecastText(f)).toContain('交換を考える目安（4mm）に届く見込み');
+  });
+
+  it('交換の記録に厚さが無ければ、新品 8mm を仮に起点にする（その旨を書く）', () => {
+    const f = wearForecast('tire', [t('r', '2026-01-10', 15000, null, true), t('b', '2026-12-10', 25000, 6)], pace, today)!;
+    expect(f.basis).toBe('assumed_new');
+    expect(wearForecastText(f)).toContain('新品の厚さを仮に置いた');
+  });
+
+  it('交換より前の記録は使わない。走行距離が無い・短い区間・減っていない・目安以下・古い記録では出さない', () => {
+    // 交換前の 3mm は使わず、交換後の1件だけでは出せない
+    expect(wearForecast('tire', [t('o', '2025-06-10', 10000, 3), t('r', '2026-01-10', 15000, 8, true), t('b', '2026-12-10', 25000, null)], pace, today)).toBeNull();
+    expect(wearForecast('tire', [t('a', '2026-06-10', null, 7), t('b', '2026-12-10', 25000, 6)], pace, today)).toBeNull();
+    expect(wearForecast('tire', [t('a', '2026-11-10', 24500, 7), t('b', '2026-12-10', 25000, 6)], pace, today)).toBeNull();
+    expect(wearForecast('tire', [t('a', '2026-06-10', 20000, 6), t('b', '2026-12-10', 25000, 6)], pace, today)).toBeNull();
+    expect(wearForecast('tire', [t('a', '2026-06-10', 20000, 6), t('b', '2026-12-10', 25000, 3.5)], pace, today)).toBeNull();
+    expect(wearForecast('tire', [t('a', '2023-06-10', 5000, 7), t('b', '2024-06-10', 10000, 6)], pace, today)).toBeNull();
+  });
+
+  it('健康診断のタイヤの溝に、推定の一文と目安の日を付ける', () => {
+    const item = vehicleHealthReport({
+      today,
+      deadlines: [],
+      oil: null,
+      filter: null,
+      consumables: [],
+      wearChecks: [t('a', '2026-06-10', 20000, 7), t('b', '2026-12-10', 25000, 6)],
+      fuelTrend: null,
+      wearPace: pace,
+    }).items.find((i) => i.label === 'タイヤの溝')!;
+    expect(item.level).toBe('ok');
+    expect(item.message).toContain('走行距離から推定すると');
+    expect(item.dueOn).toBeTruthy();
+  });
+
+  it('予測で目安に届く14日前から1回だけ知らせる', () => {
+    // 5,000km で 6mm → 4.5mm（1,000km あたり 0.3mm）。残り 0.5mm ≒ 1,667km。1日 150km のペースで約12日後
+    const fast = { readings: [{ date: '2026-11-10', odoKm: 20500 }, { date: '2026-12-10', odoKm: 25000 }], annualKmEstimate: 10000 };
+    const checks = [t('a', '2026-06-10', 20000, 6), t('b', '2026-12-10', 25000, 4.5)];
+    const base = { vehicleName: 'ノート', today, checks, sentKeys: new Set<string>(), pace: fast };
+    const r = wearNotifications(base);
+    expect(r.map((n) => n.keys[0])).toEqual(['wear-forecast:tire:b:w2']);
+    expect(r[0].title).toBe('ノート：タイヤの溝が目安に近づいています（推定）');
+    expect(wearNotifications({ ...base, sentKeys: new Set(['wear-forecast:tire:b:w2']) })).toEqual([]);
+    expect(wearNotifications({ ...base, pace: undefined })).toEqual([]);
   });
 });
