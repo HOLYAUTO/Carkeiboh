@@ -3,6 +3,7 @@
 import { toJstDate, isIsoDate } from '../_shared/domain/dates.ts';
 import { birthdayCelebration, vehicleCelebrations } from '../_shared/domain/celebrations.ts';
 import { wearNotifications } from '../_shared/domain/health.ts';
+import { effectiveOdo } from '../_shared/domain/odo.ts';
 import { buildVehicleState, vehicleNotifications } from '../_shared/domain/vehicle.ts';
 import {
   toVehicleData,
@@ -76,10 +77,10 @@ Deno.serve(
         admin.from('push_tokens').select('token, user_id').in('user_id', userIds),
         rowsFor<ConsumableRecordRow>(admin, 'consumable_records', '*', ids),
         rowsFor<ConsumableSettingRow>(admin, 'consumable_settings', '*', ids),
-        rowsFor<{ id: string; vehicle_id: string; kind: 'tire' | 'brake'; performed_on: string; replaced: boolean; remaining_mm: number | string | null }>(
+        rowsFor<{ id: string; vehicle_id: string; kind: 'tire' | 'brake'; performed_on: string; odo_km: number | null; replaced: boolean; remaining_mm: number | string | null }>(
           admin,
           'wear_checks',
-          'id, vehicle_id, kind, performed_on, replaced, remaining_mm',
+          'id, vehicle_id, kind, performed_on, odo_km, replaced, remaining_mm',
           ids,
         ),
       ]);
@@ -121,6 +122,7 @@ Deno.serve(
           consumableSettings: consumableSettingsBy.get(v.id) ?? [],
         });
         const sent = new Set((logsBy.get(v.id) ?? []).map((l) => l.key));
+        const readings = buildVehicleState(data, today).readings;
         // ownerOnly：持ち主本人あての通知（誕生日）。家族には送らない
         const pending: { kind: string; keys: string[]; title: string; body: string; ownerOnly?: boolean }[] = vehicleNotifications(data, today, sent);
         // タイヤの溝・ブレーキパッドの残りが少ない記録（通知のオン・オフは「消耗品・空気圧」に従う）
@@ -135,8 +137,10 @@ Deno.serve(
                 date: w.performed_on,
                 replaced: w.replaced,
                 remainingMm: w.remaining_mm != null ? Number(w.remaining_mm) : null,
+                odoKm: w.odo_km != null ? effectiveOdo({ date: w.performed_on, odoKm: w.odo_km }, data.meterReplacements) : null,
               })),
               sentKeys: sent,
+              pace: { readings, annualKmEstimate: v.annual_km_estimate, distanceUnit: data.distanceUnit },
             }),
           );
         }
@@ -149,7 +153,7 @@ Deno.serve(
               vehicleName: v.name,
               today,
               deliveredOn: v.delivered_on ?? v.purchased_on ?? null,
-              readings: buildVehicleState(data, today).readings,
+              readings,
               unit: v.distance_unit === 'mile' ? 'mile' : 'km',
             }),
           ];

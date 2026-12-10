@@ -3,9 +3,12 @@
  * クルマを見て確かめたものではないため、診断は断定しない（「記録から見ると」「確かめてください」と書く）。
  * アプリ（@domain/health.ts）からも Edge Functions からも使えるよう、外部のパッケージに依存しない。
  */
-import { addMonths, diffDays, type IsoDate } from './dates.ts';
+import { addDays, addMonths, diffDays, type IsoDate } from './dates.ts';
 import type { ConsumableState } from './consumables.ts';
 import type { FuelEconomyTrend } from './fuel.ts';
+import type { OdoReading } from './odo.ts';
+import { dailyPace, estimateOdoOn } from './pace.ts';
+import { formatDistance, type DistanceUnit } from './units.ts';
 import { DEADLINE_LABELS, SOON_DAYS, type DeadlineKind, type PendingNotification, type ServiceReminderInput } from './reminders.ts';
 
 /** attention：期限切れ・目安超え。soon：30日以内。ok：記録の上では問題ない。unknown：記録が無く分からない */
@@ -40,6 +43,18 @@ export interface HealthWearCheck {
   date: IsoDate;
   replaced: boolean;
   remainingMm: number | null;
+  /** 点検した日の走行距離（メーター交換を足した実走行距離）。予測に使う。無ければ null */
+  odoKm?: number | null;
+  /** 記録の ID（通知の鍵に使う） */
+  id?: string;
+}
+
+/** 走行距離からの予測に使う材料（走行ペース）。無ければ予測を出さない */
+export interface WearPaceInput {
+  /** normalizeReadings 済みの ODO の記録 */
+  readings: OdoReading[];
+  annualKmEstimate: number;
+  distanceUnit?: DistanceUnit;
 }
 
 export interface HealthInput {
@@ -50,6 +65,8 @@ export interface HealthInput {
   consumables: ConsumableState[];
   wearChecks: HealthWearCheck[];
   fuelTrend: FuelEconomyTrend | null;
+  /** 渡せば、タイヤの溝・ブレーキパッドが目安に届く時期を走行距離から推定して出す */
+  wearPace?: WearPaceInput;
 }
 
 export interface HealthReport {
@@ -145,7 +162,7 @@ function consumableItems(states: ConsumableState[]): HealthItem[] {
   ];
 }
 
-function wearItem(kind: 'tire' | 'brake', checks: HealthWearCheck[], today: IsoDate): HealthItem {
+function wearItem(kind: 'tire' | 'brake', checks: HealthWearCheck[], today: IsoDate, pace?: WearPaceInput): HealthItem {
   const label = kind === 'tire' ? 'タイヤの溝' : 'ブレーキパッドの残り';
   const last = checks.filter((c) => c.kind === kind).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   if (!last) return { area: 'wear', label, level: 'unknown', message: '点検の記録がありません。点検や交換のときに残りの厚さを記録すると、ここに出ます。' };
@@ -171,6 +188,16 @@ function wearItem(kind: 'tire' | 'brake', checks: HealthWearCheck[], today: IsoD
         : stale
           ? '前回の点検から1年以上たっています。点検をおすすめします。'
           : '';
+  const forecast = level !== 'attention' && pace ? wearForecast(kind, checks, pace, today) : null;
+  if (forecast?.dueDate) {
+    return {
+      area: 'wear',
+      label,
+      level,
+      message: `${last.date} の記録で残り ${mm}mm。${tail}${wearForecastText(forecast, pace?.distanceUnit)}`,
+      dueOn: forecast.dueDate,
+    };
+  }
   return { area: 'wear', label, level, message: `${last.date} の記録で残り ${mm}mm。${tail}` };
 }
 
@@ -197,8 +224,8 @@ export function vehicleHealthReport(input: HealthInput): HealthReport {
     serviceItem('エンジンオイル', input.oil),
     serviceItem('オイルフィルター', input.filter),
     ...consumableItems(input.consumables),
-    wearItem('tire', input.wearChecks, input.today),
-    wearItem('brake', input.wearChecks, input.today),
+    wearItem('tire', input.wearChecks, input.today, input.wearPace),
+    wearItem('brake', input.wearChecks, input.today, input.wearPace),
     fuelItem(input.fuelTrend),
   ];
   const sorted = items
@@ -237,10 +264,14 @@ export function wearNotifications(input: {
   today: IsoDate;
   checks: WearNotificationCheck[];
   sentKeys: ReadonlySet<string>;
+  /** 渡せば、走行距離からの予測で目安に届く2週間前にも知らせる */
+  pace?: WearPaceInput;
 }): PendingNotification[] {
   const result: PendingNotification[] = [];
   for (const kind of ['tire', 'brake'] as const) {
     const last = input.checks.filter((c) => c.kind === kind).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0];
+    const forecastNotice = input.pace ? wearForecastNotification(kind, input) : null;
+    if (forecastNotice) result.push(forecastNotice);
     if (!last || last.remainingMm == null || last.replaced) continue;
     if (last.date > input.today || diffDays(last.date, input.today) > WEAR_NOTIFY_RECENT_DAYS) continue;
     const t = WEAR_THRESHOLDS_MM[kind];
@@ -259,4 +290,122 @@ export function wearNotifications(input: {
     result.push({ kind: 'consumable', keys: [key], title: `${input.vehicleName}：${label}が少なくなっています`, body });
   }
   return result;
+}
+
+/**
+ * 【要確認】新品の厚さの目安（仮の値。社内資料/要確認一覧.md 140）。交換の記録に残りの厚さが無いとき、予測の起点に使う。
+ * タイヤは乗用車の夏タイヤで約 8mm、ブレーキパッドは約 10mm。銘柄・サイズで違う
+ */
+export const NEW_WEAR_MM: Record<'tire' | 'brake', number> = { tire: 8, brake: 10 };
+/** この距離より短い間の記録では、減り方を出さない（測り方の誤差のほうが大きいため） */
+export const WEAR_FORECAST_MIN_SPAN_KM = 1000;
+/** 予測がこれより先（km）になるときは出さない（減り方がほとんど無い記録で、当てにならない値を出さないため） */
+export const WEAR_FORECAST_MAX_KM = 150_000;
+/** 最後に測った記録がこれより古い（月）ときは予測しない */
+export const WEAR_FORECAST_STALE_MONTHS = 24;
+/** 予測で目安に届く日の、この日数前に知らせる */
+export const WEAR_FORECAST_NOTIFY_DAYS = 14;
+
+export interface WearForecast {
+  kind: 'tire' | 'brake';
+  /** いちばん新しく測った記録の ID（通知の鍵に使う。無ければ日付） */
+  baseKey: string;
+  /** 目安（交換を考える残り mm） */
+  targetMm: number;
+  /** 1,000km あたり減る mm */
+  mmPer1000Km: number;
+  /** 目安に届く推定の走行距離（実走行距離） */
+  dueOdoKm: number;
+  /** 今日から目安までの推定の残り km（負なら超えている見込み） */
+  remainingKm: number;
+  dueDate: IsoDate | null;
+  remainingDays: number | null;
+  /** measured：測った記録2件以上から。assumed_new：交換した時の新品の厚さ（仮の値）を起点にした */
+  basis: 'measured' | 'assumed_new';
+}
+
+/**
+ * タイヤの溝・ブレーキパッドが目安（WEAR_THRESHOLDS_MM の soon）に届く時期を、走行距離から推定する。
+ * いちばん新しい交換から後の記録だけを使い、最初と最後に測った値から 1km あたりの減り方を出す。
+ * 交換の記録に残りの厚さが無ければ、新品の厚さ（NEW_WEAR_MM、仮の値）を起点にする。
+ * 走行距離の無い記録・減っていない記録・短すぎる区間・古すぎる記録では出さない（推測で断定しない）
+ */
+export function wearForecast(kind: 'tire' | 'brake', checks: HealthWearCheck[], pace: WearPaceInput, today: IsoDate): WearForecast | null {
+  const mine = checks
+    .filter((c) => c.kind === kind && c.date <= today)
+    .sort((a, b) => (a.date === b.date ? (a.odoKm ?? 0) - (b.odoKm ?? 0) : a.date < b.date ? -1 : 1));
+  let start = 0;
+  mine.forEach((c, i) => {
+    if (c.replaced) start = i;
+  });
+  let basis: WearForecast['basis'] = 'measured';
+  const points: { odoKm: number; mm: number; date: IsoDate; key: string }[] = [];
+  for (const c of mine.slice(start)) {
+    if (c.odoKm == null) continue;
+    let mm = c.remainingMm;
+    if (mm == null && c.replaced) {
+      mm = NEW_WEAR_MM[kind];
+      basis = 'assumed_new';
+    }
+    if (mm == null) continue;
+    points.push({ odoKm: c.odoKm, mm, date: c.date, key: c.id ?? c.date });
+  }
+  if (points.length < 2) return null;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (addMonths(last.date, WEAR_FORECAST_STALE_MONTHS) < today) return null;
+  const span = last.odoKm - first.odoKm;
+  const drop = first.mm - last.mm;
+  if (span < WEAR_FORECAST_MIN_SPAN_KM || drop <= 0) return null;
+  const targetMm = WEAR_THRESHOLDS_MM[kind].soon;
+  if (last.mm <= targetMm) return null;
+  const perKm = drop / span;
+  const toTarget = (last.mm - targetMm) / perKm;
+  if (toTarget > WEAR_FORECAST_MAX_KM) return null;
+  const dueOdoKm = Math.round(last.odoKm + toTarget);
+
+  const p = dailyPace(pace.readings, pace.annualKmEstimate);
+  const estimatedToday = Math.max(estimateOdoOn(pace.readings, p, today) ?? last.odoKm, last.odoKm);
+  const latest = pace.readings.at(-1);
+  const from = latest && latest.odoKm >= last.odoKm ? latest : { date: last.date, odoKm: last.odoKm };
+  const dueDate = p.kmPerDay > 0 ? addDays(from.date, Math.ceil((dueOdoKm - from.odoKm) / p.kmPerDay)) : null;
+  return {
+    kind,
+    baseKey: last.key,
+    targetMm,
+    mmPer1000Km: Math.round(perKm * 1000 * 100) / 100,
+    dueOdoKm,
+    remainingKm: dueOdoKm - estimatedToday,
+    dueDate,
+    remainingDays: dueDate ? diffDays(today, dueDate) : null,
+    basis,
+  };
+}
+
+/** 画面に出す一文。「推定」と書き、断定しない */
+export function wearForecastText(f: WearForecast, unit: DistanceUnit = 'km'): string {
+  const km = Math.max(0, Math.round(f.remainingKm / 100) * 100);
+  const when = f.dueDate ? `（${Number(f.dueDate.slice(0, 4))}年${Number(f.dueDate.slice(5, 7))}月ごろ）` : '';
+  const head = f.remainingKm > 0 ? `走行距離から推定すると、あと約${formatDistance(km, unit)}${when}で` : `走行距離から推定すると、すでに`;
+  const tail = f.basis === 'assumed_new' ? '（新品の厚さを仮に置いた計算です）' : '';
+  return `${head}交換を考える目安（${f.targetMm}mm）に届く見込みです${tail}。`;
+}
+
+function wearForecastNotification(
+  kind: 'tire' | 'brake',
+  input: { vehicleName: string; today: IsoDate; checks: WearNotificationCheck[]; sentKeys: ReadonlySet<string>; pace?: WearPaceInput },
+): PendingNotification | null {
+  if (!input.pace) return null;
+  const f = wearForecast(kind, input.checks, input.pace, input.today);
+  if (!f || f.remainingDays == null || f.remainingDays < 0 || f.remainingDays > WEAR_FORECAST_NOTIFY_DAYS) return null;
+  const key = `wear-forecast:${kind}:${f.baseKey}:w2`;
+  if (input.sentKeys.has(key)) return null;
+  const label = kind === 'tire' ? 'タイヤの溝' : 'ブレーキパッド';
+  const date = `${Number(f.dueDate!.slice(5, 7))}月${Number(f.dueDate!.slice(8, 10))}日`;
+  return {
+    kind: 'consumable',
+    keys: [key],
+    title: `${input.vehicleName}：${label}が目安に近づいています（推定）`,
+    body: `記録と走行ペースから、${date}ごろに残り${f.targetMm}mm（交換を考える目安）に届く見込みです。点検や整備のついでに確かめてください。`,
+  };
 }
