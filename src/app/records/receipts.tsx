@@ -10,7 +10,7 @@ import { AppText, Badge, Button, Card, Divider, Notice, Num, QueryFallback, Scre
 import { PAID_NOW, saveExpense, useInvalidate, useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, yen } from '../../lib/format';
 import { pickPhotos } from '../../lib/photo';
-import { batchCautions, batchStatus, isDuplicate, type BatchStatus } from '../../lib/receipt-batch';
+import { batchCautions, batchStatus, isDuplicate, receiptEntries, type BatchStatus } from '../../lib/receipt-batch';
 import { invokeFunction } from '../../lib/supabase';
 import { radius, spacing, useColors } from '../../theme';
 import { describeError } from '../../lib/error-codes';
@@ -20,8 +20,11 @@ const MAX_PHOTOS = 10;
 
 interface Item {
   key: string;
-  uri: string;
+  /** 写真（記録の入力画面で読み取った内容を受け取ったときは無い） */
+  uri?: string;
   draft: RecordDraft | null;
+  /** 1枚のレシートを項目ごとに分けたときの、何件中の何件目か */
+  split?: { index: number; count: number };
   status: BatchStatus;
   duplicate: boolean;
   /** 確かめてほしいこと（撮影日の照合・車に関係しない品目を除いた）。あれば最初は選ばない */
@@ -41,6 +44,16 @@ export default function ReceiptsScreen() {
   return <Receipts bundle={bundle.data} />;
 }
 
+function parseDraft(json: string | undefined): RecordDraft | null {
+  if (!json) return null;
+  try {
+    const d = JSON.parse(json) as RecordDraft;
+    return d && typeof d === 'object' ? d : null;
+  } catch {
+    return null;
+  }
+}
+
 function Receipts({ bundle }: { bundle: VehicleBundle }) {
   const colors = useColors();
   const invalidate = useInvalidate();
@@ -49,8 +62,31 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
   const [busy, setBusy] = useState(false);
   const unit = vehicleUnit(bundle.vehicle);
   // ホーム画面のアイコンの長押し（レシートを撮る）から開いたときは、すぐカメラを開く
-  const { camera } = useLocalSearchParams<{ camera?: string }>();
+  // draft：記録の入力画面で読み取ったレシートに項目の違う品目があり、「項目ごとに分けて登録する」から開いたとき（JSON）
+  const { camera, draft: draftParam } = useLocalSearchParams<{ camera?: string; draft?: string }>();
   const openedCamera = useRef(false);
+
+  /** 読み取った1枚を一覧の件にする。項目の違う品目があれば、項目ごとに分けた何件かになる */
+  const toItems = (draft: RecordDraft | null, uri: string | undefined, keyBase: string): Item[] => {
+    if (!draft) return [{ key: keyBase, uri, draft: null, status: 'unreadable', duplicate: false, cautions: [], selected: false, done: false }];
+    // 確かめてほしいこと（撮影日・除いた品目・割合で分けた見込み）はレシート1枚のことなので、分けた件のどれにも出す
+    const cautions = batchCautions(draft, bundle.today);
+    return receiptEntries(draft).map(({ draft: d, split }, j) => {
+      const status = batchStatus(d);
+      const duplicate = status === 'ready' && isDuplicate(d, bundle.expenses);
+      return {
+        key: `${keyBase}-${j}`,
+        uri,
+        draft: d,
+        split,
+        status,
+        duplicate,
+        cautions,
+        selected: status === 'ready' && !duplicate && cautions.length === 0,
+        done: false,
+      };
+    });
+  };
 
   const read = async (source: 'camera' | 'library') => {
     const photos = await pickPhotos(source, { maxSide: PHOTO_MAX_SIDE, multiple: true, limit: MAX_PHOTOS });
@@ -65,23 +101,21 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
       } catch {
         draft = null;
       }
-      const status = batchStatus(draft);
-      const duplicate = status === 'ready' && isDuplicate(draft!, bundle.expenses);
-      const cautions = draft ? batchCautions(draft, bundle.today) : [];
-      added.push({
-        key: `${Date.now()}-${i}`,
-        uri: photo.uri,
-        draft,
-        status,
-        duplicate,
-        cautions,
-        selected: status === 'ready' && !duplicate && cautions.length === 0,
-        done: false,
-      });
+      added.push(...toItems(draft, photo.uri, `${Date.now()}-${i}`));
     }
     setProgress(null);
     setItems((prev) => [...prev, ...added]);
   };
+
+  const addedParam = useRef(false);
+  useEffect(() => {
+    const draft = parseDraft(draftParam);
+    if (draft && !addedParam.current) {
+      addedParam.current = true;
+      setItems((prev) => [...prev, ...toItems(draft, undefined, `param-${Date.now()}`)]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftParam]);
 
   useEffect(() => {
     if (camera === '1' && !openedCamera.current) {
@@ -114,6 +148,7 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
           amountYen: d.amountYen!,
           odoKm: null,
           note: d.note?.slice(0, 200) ?? null,
+          work: category === 'maintenance' || category === 'repair' ? { kind: d.workKind ?? null, parts: d.parts?.slice(0, 200) ?? null } : null,
           fuel:
             category === 'fuel'
               ? {
@@ -176,9 +211,17 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
                   ) : (
                     <View style={{ width: 22 }} />
                   )}
-                  <Image source={{ uri: it.uri }} style={{ width: 44, height: 44, borderRadius: radius.control }} contentFit="cover" />
+                  {it.uri ? (
+                    <Image source={{ uri: it.uri }} style={{ width: 44, height: 44, borderRadius: radius.control }} contentFit="cover" />
+                  ) : (
+                    <View style={{ width: 44, height: 44, borderRadius: radius.control, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name="receipt-outline" size={22} color={colors.accentText} />
+                    </View>
+                  )}
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText variant="caption">{detail}</AppText>
+                    {it.split && <AppText variant="caption">{`1枚のレシートを項目ごとに分けた ${it.split.count}件のうち ${it.split.index}件目`}</AppText>}
+                    {d?.parts && <AppText variant="caption">{d.parts}</AppText>}
                     {it.done && <Badge label="登録済み" tone="accent" />}
                     {!it.done && it.duplicate && <Badge label="登録済みと思われます" tone="neutral" />}
                     {!it.done && it.cautions.map((c) => <AppText key={c} variant="caption">{c}</AppText>)}
@@ -192,7 +235,9 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
         </Card>
       )}
       {selected.length > 0 && <Button title={`${selected.length}件を登録する`} loading={busy} onPress={save} />}
-      <AppText variant="caption">写真は読み取りだけに使い、保存しません。オイル交換・走行距離のレシートは、走行距離を入れるため1枚ずつ開いて入力します。</AppText>
+      <AppText variant="caption">
+        写真は読み取りだけに使い、保存しません。1枚のレシートにオイル交換と整備など違う項目が混ざっていれば、項目ごとに分けて並べます。オイル交換・走行距離のレシートは、走行距離を入れるため1枚ずつ開いて入力します。
+      </AppText>
     </Screen>
   );
 }

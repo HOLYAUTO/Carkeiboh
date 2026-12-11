@@ -42,6 +42,21 @@ export interface RecordDraft {
   uncertainItems?: { name: string; amountYen: number }[];
   /** 写真の撮影日（EXIF。端末の中で読み、サーバーには送らない）。古い写真・別の写真の照合に使う */
   photoTakenOn?: IsoDate;
+  /**
+   * 1枚のレシートに項目の違う品目（オイル交換と整備、給油と洗車など）が混ざっているときの、項目ごとの内訳。
+   * 2件以上あるときだけ入る。金額の合計は amountYen（車に関係する分）と同じ
+   */
+  splits?: DraftSplit[];
+  /** 内訳の金額が、品目の合計と支払合計の違い（外税・値引きの書き方）から、割合で分けた見込みか */
+  splitEstimated?: boolean;
+}
+
+/** 1枚のレシートを項目ごとに分けたときの1件 */
+export interface DraftSplit {
+  category: ExpenseCategory;
+  amountYen: number;
+  /** この項目に入れた品目の名前（値引きの行は除く） */
+  itemNames: string[];
 }
 
 /** レシートの1行（品目）。vehicleRelated：車の維持に関係する＝true、関係しない＝false、分からない＝null */
@@ -50,6 +65,8 @@ export interface DraftItem {
   /** その行の金額（円、レシートに書かれたまま。値引きは負の数） */
   amountYen: number;
   vehicleRelated: boolean | null;
+  /** その品目が当たる項目（オイル交換・給油・整備など）。分からなければ null（レシート全体の項目に入れる） */
+  category?: ExpenseCategory | null;
 }
 
 const MAX_ITEMS = 40;
@@ -63,7 +80,8 @@ function sanitizeItems(value: unknown): DraftItem[] {
     const name = typeof r.name === 'string' ? r.name.trim().slice(0, 40) : '';
     const amount = typeof r.amountYen === 'number' && Number.isFinite(r.amountYen) ? Math.round(r.amountYen) : null;
     if (!name || amount == null || Math.abs(amount) > MAX_AMOUNT_YEN) continue;
-    items.push({ name, amountYen: amount, vehicleRelated: typeof r.vehicleRelated === 'boolean' ? r.vehicleRelated : null });
+    const category = typeof r.category === 'string' && (EXPENSE_CATEGORIES as readonly string[]).includes(r.category) ? (r.category as ExpenseCategory) : null;
+    items.push({ name, amountYen: amount, vehicleRelated: typeof r.vehicleRelated === 'boolean' ? r.vehicleRelated : null, category });
   }
   return items;
 }
@@ -94,6 +112,85 @@ export function splitVehicleItems(draft: RecordDraft, items: DraftItem[]): Recor
   if (vehicleYen > 0) out.amountYen = vehicleYen;
   else delete out.amountYen;
   return out;
+}
+
+/** total を weights の割合で整数に分ける（端数は小数部の大きい順に1円ずつ。合計は total と同じになる） */
+function allocateYen(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((a, w) => a + w, 0);
+  const raw = weights.map((w) => (total * w) / sum);
+  const out = raw.map(Math.floor);
+  let rest = total - out.reduce((a, v) => a + v, 0);
+  const order = raw.map((v, i) => ({ i, frac: v - Math.floor(v) })).sort((a, b) => b.frac - a.frac);
+  for (const { i } of order) {
+    if (rest <= 0) break;
+    out[i] += 1;
+    rest -= 1;
+  }
+  return out;
+}
+
+/**
+ * レシートの品目を項目ごとにまとめ、2つ以上の項目があれば内訳（splits）を作る（2026-12-11 要望「複数項目あったら切り分けて欲しい」）。
+ * - 車に関係しない品目（vehicleRelated=false）は入れない。分からない品目は金額に含めているので入れる
+ * - 項目の分からない品目は、レシート全体の項目（なければ「その他」）に入れる
+ * - 品目の金額の合計が車に関係する分の金額（amountYen）と同じならそのまま、違えば（外税など）割合で分けた見込み（splitEstimated）
+ * - 値引きなどで項目の合計が0円以下になるとき・金額が無いときは分けない
+ */
+export function splitByCategory(draft: RecordDraft, items: DraftItem[]): RecordDraft {
+  const total = draft.amountYen;
+  if (total == null) return draft;
+  const fallback: ExpenseCategory = draft.category && draft.category !== 'odometer' ? draft.category : 'other';
+  const groups = new Map<ExpenseCategory, { sum: number; names: string[] }>();
+  for (const item of items) {
+    if (item.vehicleRelated === false) continue;
+    const category = item.category ?? fallback;
+    const group = groups.get(category) ?? { sum: 0, names: [] };
+    group.sum += item.amountYen;
+    if (item.amountYen > 0) group.names.push(item.name);
+    groups.set(category, group);
+  }
+  if (groups.size < 2) return draft;
+  // オイル交換・給油を先に（記録するタブの優先順と同じ）
+  const entries = EXPENSE_CATEGORIES.filter((c) => groups.has(c)).map((c) => ({ category: c, ...groups.get(c)! }));
+  if (entries.some((e) => e.sum <= 0)) return draft;
+  const sum = entries.reduce((a, e) => a + e.sum, 0);
+  const exact = sum === total;
+  const amounts = exact ? entries.map((e) => e.sum) : allocateYen(total, entries.map((e) => e.sum));
+  if (amounts.some((a) => a <= 0)) return draft;
+  const out: RecordDraft = { ...draft, splits: entries.map((e, i) => ({ category: e.category, amountYen: amounts[i], itemNames: e.names })) };
+  if (!exact) out.splitEstimated = true;
+  return out;
+}
+
+/** 工賃・技術料などの行は、交換した部品・作業の品名に入れない */
+const LABOR_LINE = /工賃|技術料|作業料|手数料/;
+
+/** 内訳の1件を、記録1件分の下書きにする（日付・走行距離・メモはレシートのものを使い、項目に関係する値だけを残す） */
+export function draftForSplit(draft: RecordDraft, split: DraftSplit): RecordDraft {
+  const out: RecordDraft = { category: split.category, amountYen: split.amountYen };
+  if (draft.date) out.date = draft.date;
+  if (draft.odo != null) out.odo = draft.odo;
+  if (draft.photoTakenOn) out.photoTakenOn = draft.photoTakenOn;
+  if (draft.note) out.note = draft.note;
+  if (split.category === 'fuel') {
+    if (draft.fuelLiters != null) out.fuelLiters = draft.fuelLiters;
+    if (draft.fuelUnitPrice != null) out.fuelUnitPrice = draft.fuelUnitPrice;
+    if (draft.fuelType) out.fuelType = draft.fuelType;
+    if (draft.fullTank != null) out.fullTank = draft.fullTank;
+  }
+  if (split.category === 'oil_change' && draft.filterChanged != null) out.filterChanged = draft.filterChanged;
+  if (split.category === 'maintenance' || split.category === 'repair') {
+    const parts = split.itemNames.filter((n) => !LABOR_LINE.test(n)).join('、').slice(0, 200);
+    if (parts) out.parts = parts;
+    if (split.category === 'maintenance' && draft.workKind) out.workKind = draft.workKind;
+  }
+  return out;
+}
+
+/** 内訳ごとの下書き。内訳が2件以上なければ空 */
+export function draftsForSplits(draft: RecordDraft): RecordDraft[] {
+  if (!draft.splits || draft.splits.length < 2) return [];
+  return draft.splits.map((s) => draftForSplit(draft, s));
 }
 
 const DRAFT_CATEGORIES: readonly string[] = [...EXPENSE_CATEGORIES, 'odometer'];
@@ -141,7 +238,7 @@ export function sanitizeDraft(input: Record<string, unknown>, today: IsoDate): R
   if (typeof input.workKind === 'string' && (DRAFT_WORK_KINDS as readonly string[]).includes(input.workKind)) draft.workKind = input.workKind as DraftWorkKind;
   if (typeof input.parts === 'string' && input.parts.trim()) draft.parts = input.parts.trim().slice(0, 200);
   const items = sanitizeItems(input.items);
-  return items.length > 0 ? splitVehicleItems(draft, items) : draft;
+  return items.length > 0 ? splitByCategory(splitVehicleItems(draft, items), items) : draft;
 }
 
 // ---------------------------------------------------------------------------
