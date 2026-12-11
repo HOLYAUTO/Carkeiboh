@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
-import { KindPicker } from '../../components/KindPicker';
-import { AppText, Card, Divider, IconButton, ListRow, Notice, Screen, ScreenHeader } from '../../components/ui';
+import { ManualRecordGroups, PhotoRecordCard, PrimaryRecordButtons } from '../../components/RecordMenu';
+import { AppText, Card, Divider, IconButton, ListRow, Notice, Screen, ScreenHeader, SectionTitle } from '../../components/ui';
 import { useVehicle, useVehicleRole } from '../../lib/data';
 
-/** 項目を選ぶと入力画面（/records/new）を開く。入力画面からは「戻る」やスワイプでここに戻れる */
+/**
+ * 記録の入口。よく使うオイル交換・給油を大きく出し、ほかの維持費は写真で記録する（2026-12-11 の要望で整理）。
+ * 手で入れる項目はグループにまとめる。項目を選ぶと入力画面（/records/new）を開き、「戻る」やスワイプでここに戻れる
+ */
 export default function Record() {
   const vehicle = useVehicle();
   const role = useVehicleRole(vehicle.data);
@@ -23,14 +26,12 @@ export default function Record() {
   }
   return (
     <Screen header={header}>
-      <AppText variant="label">何を記録しますか</AppText>
-      <AppText variant="caption">入力画面では、写真（レシート・メーター）や音声からも入力できます。</AppText>
-      <KindPicker onSelect={(kind) => router.push({ pathname: '/records/new', params: { kind } })} />
+      <PrimaryRecordButtons />
+      <PhotoRecordCard />
+      <SectionTitle>手で入力する</SectionTitle>
+      <ManualRecordGroups />
+      <AppText variant="caption">入力画面でも、写真（レシート・メーター）や音声から入力できます。</AppText>
       <Card style={{ paddingVertical: 4 }}>
-        <ListRow title="消耗品・空気圧" detail="ワイパー・バッテリー・エアコンフィルターなどの交換と、空気圧の点検" onPress={() => router.push('/consumables')} />
-        <Divider />
-        <ListRow title="レシートをまとめて取り込む" detail="アルバムから何枚か選んで一度に登録" onPress={() => router.push('/records/receipts')} />
-        <Divider />
         <ListRow title="掛けカードの明細から給油をまとめて登録" detail="月の明細の写真を読み取ります" onPress={() => router.push('/records/fuel-statement')} />
         <Divider />
         <ListRow title="記録の一覧" detail="編集・削除はこちらから" onPress={() => router.push('/records')} />
