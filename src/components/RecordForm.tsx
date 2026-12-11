@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { businessAmount, withConsumptionTax, type LoanKind } from '@domain/bookkeeping.ts';
@@ -7,7 +8,7 @@ import { calculateFuelCost, fuelEconomySegments, isValidFuelLiters, isValidFuelU
 import { checkOdoEntry } from '@domain/odo.ts';
 import { distanceUnitLabel, fromKm, toKm } from '@domain/units.ts';
 import { fiscalYearOf } from '@domain/vehicle-tax.ts';
-import type { RecordDraft } from '@shared/record-draft.ts';
+import { draftForSplit, type RecordDraft } from '@shared/record-draft.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { alertError, askToConfirm } from '../lib/alerts';
 import {
@@ -109,6 +110,8 @@ export function RecordForm({
   const [exemptManual, setExemptManual] = useState(initial.exempt !== '' || !!target);
   const [busy, setBusy] = useState(false);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  /** 読み取ったレシートに項目の違う品目があったとき、そのレシート（項目ごとに分けて登録する画面へ渡す） */
+  const [splitSource, setSplitSource] = useState<RecordDraft | null>(null);
 
   const isOil = kind === 'oil_change';
   const isOdoOnly = kind === 'odometer';
@@ -198,8 +201,15 @@ export function RecordForm({
     dirty,
   });
 
-  /** 写真・音声で読み取った値を入れる。読み取れなかった項目は今の入力を残す */
-  const applyDraft = (d: RecordDraft, via: 'photo' | 'voice') => {
+  /**
+   * 写真・音声で読み取った値を入れる。読み取れなかった項目は今の入力を残す。
+   * レシートに項目の違う品目が混ざっていれば（splits）、この項目の分だけを入れ、ほかの項目は分けて登録できるよう案内する
+   */
+  const applyDraft = (source: RecordDraft, via: 'photo' | 'voice') => {
+    const splits = source.splits && source.splits.length >= 2 && !target ? source.splits : null;
+    const own = splits?.find((s) => s.category === kind) ?? null;
+    const d = own ? draftForSplit(source, own) : source;
+    setSplitSource(splits ? source : null);
     const patch: Partial<FormValues> = {};
     const drafted: Record<string, string> = {};
     const filled: string[] = [];
@@ -261,9 +271,21 @@ export function RecordForm({
     metrics.drafted(via, drafted);
     // タイヤ・ブレーキは走行距離を中心に読み取る（金額は使わない）。整備・走行距離と出ても選び直しを勧めない
     const sameKind = d.category === kind || (wear && (d.category === 'maintenance' || d.category === 'odometer'));
-    const otherKind = d.category && !sameKind ? `内容は「${kindLabel(d.category)}」のようです。項目が違う場合は選び直してください。` : '';
+    const splitNote = splits
+      ? `このレシートには、${splits.map((s) => `${kindLabel(s.category)} ${yen(s.amountYen)}`).join('・')}の${splits.length}つの項目が含まれています。${
+          own ? `「${kindLabel(kind)}」の分だけを入れました。` : !isOdoOnly && !wear ? '金額はレシートの合計のままです。' : ''
+        }ほかの項目もまとめて登録するときは、下の「項目ごとに分けて登録する」を押してください。`
+      : '';
+    const otherKind = !splits && d.category && !sameKind ? `内容は「${kindLabel(d.category)}」のようです。項目が違う場合は選び直してください。` : '';
     const checks = [
-      ...receiptItemNotes(d, !isOdoOnly && !wear),
+      ...(splitNote ? [splitNote] : []),
+      ...(source.splitEstimated && own ? ['税の書き方から、品目の金額の割合で項目ごとに分けた見込みです。'] : []),
+      // この項目の分だけを入れたときは、除いた品目だけを知らせる（「除いた金額を入れました」は合計の話なので合わない）
+      ...(own
+        ? source.excludedItems?.length
+          ? [`車に関係しない品目（${source.excludedItems.map((i) => i.name).join('、')}）は除いて分けました。`]
+          : []
+        : receiptItemNotes(source, !isOdoOnly && !wear)),
       ...checkPhotoDate({ takenOn: d.photoTakenOn ?? null, recordDate: d.date ?? null, hasOdo: d.odo != null, today: bundle.today }).map((w) => w.message),
     ];
     setDraftNotice(
@@ -379,6 +401,19 @@ export function RecordForm({
     <View style={{ gap: spacing.md }}>
       {!target && <QuickInput kind={isWearKind(kind) ? 'odometer' : kind} today={bundle.today} unit={unit} onDraft={applyDraft} />}
       {draftNotice && <Notice title="読み取った内容を確認してください">{draftNotice}</Notice>}
+      {splitSource && (
+        <Button
+          title="項目ごとに分けて登録する"
+          variant="secondary"
+          icon="git-branch-outline"
+          onPress={() => {
+            // この画面の入力は捨てて、分けた一覧（レシートをまとめて取り込む画面）に置き換える。
+            // 一覧にはこの項目の分も並ぶので、ここで保存しなくても抜けない
+            allowLeave();
+            router.replace({ pathname: '/records/receipts', params: { draft: JSON.stringify(splitSource) } });
+          }}
+        />
+      )}
       <Card>
         <AppText variant="heading">{kindLabel(kind)}</AppText>
         <DateField label="日付" value={date} onChange={(v) => v && update({ date: v })} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batchCautions, batchStatus, isDuplicate } from '../../src/lib/receipt-batch';
+import { batchCautions, batchStatus, isDuplicate, receiptEntries } from '../../src/lib/receipt-batch';
 
 describe('batchStatus', () => {
   it('項目・日付・金額がそろえばそのまま登録できる', () => {
@@ -37,5 +37,33 @@ describe('まとめての取り込みで確かめてほしいこと', () => {
   });
   it('何もなければ空', () => {
     expect(batchCautions({ date: '2026-11-05', amountYen: 3000, photoTakenOn: '2026-12-08' }, '2026-12-08')).toEqual([]);
+  });
+});
+
+describe('1枚のレシートを項目ごとの件に分ける', () => {
+  it('内訳があれば項目ごとの件にし、オイル交換は開いて入力、整備はそのまま登録できる', () => {
+    const entries = receiptEntries({
+      category: 'oil_change',
+      date: '2026-12-10',
+      amountYen: 8000,
+      splits: [
+        { category: 'oil_change', amountYen: 5000, itemNames: ['エンジンオイル'] },
+        { category: 'maintenance', amountYen: 3000, itemNames: ['ワイパーゴム'] },
+      ],
+    });
+    expect(entries.map((e) => [e.draft.category, e.draft.amountYen, e.split])).toEqual([
+      ['oil_change', 5000, { index: 1, count: 2 }],
+      ['maintenance', 3000, { index: 2, count: 2 }],
+    ]);
+    expect(entries.map((e) => batchStatus(e.draft))).toEqual(['needs_input', 'ready']);
+  });
+
+  it('内訳が無ければ1件のまま', () => {
+    const draft = { category: 'fuel' as const, date: '2026-12-10', amountYen: 5000 };
+    expect(receiptEntries(draft)).toEqual([{ draft }]);
+  });
+
+  it('割合で分けた見込みなら確かめてもらう', () => {
+    expect(batchCautions({ splitEstimated: true }, '2026-12-11')).toEqual(['税の書き方から、品目の金額の割合で項目ごとに分けた見込みです。']);
   });
 });

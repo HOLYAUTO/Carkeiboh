@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   hasSeveralItemLines,
   splitVehicleItems,
+  splitByCategory,
+  draftForSplit,
+  draftsForSplits,
   isDraftSufficient,
   mergeDrafts,
   parseJapaneseNumber,
@@ -311,5 +314,101 @@ describe('品目の行が何行もあるか（端末の読み取り）', () => {
   });
   it('品目が1行・合計や給油量の行は数えない', () => {
     expect(hasSeveralItemLines(['ENEOS', 'レギュラー 30.00L', '単価 170円', '合計 ¥5,100'])).toBe(false);
+  });
+});
+
+describe('1枚のレシートを項目ごとに分ける（2026-12-11）', () => {
+  const today = '2026-12-11';
+
+  it('オイル交換と整備が混ざった明細：項目ごとの内訳を作る（内税は品目の金額のまま）', () => {
+    const d = sanitizeDraft(
+      {
+        category: 'oil_change',
+        date: '2026-12-10',
+        amountYen: 9000,
+        odo: 41200,
+        filterChanged: true,
+        workKind: 'replacement',
+        items: [
+          { name: 'エンジンオイル 4L', amountYen: 4000, vehicleRelated: true, category: 'oil_change' },
+          { name: 'オイル交換工賃', amountYen: 1000, vehicleRelated: true, category: 'oil_change' },
+          { name: 'ワイパーゴム', amountYen: 2500, vehicleRelated: true, category: 'maintenance' },
+          { name: 'ワイパー交換工賃', amountYen: 500, vehicleRelated: true, category: 'maintenance' },
+          { name: 'お茶', amountYen: 1000, vehicleRelated: false, category: null },
+        ],
+      },
+      today,
+    );
+    expect(d.amountYen).toBe(8000);
+    expect(d.splits).toEqual([
+      { category: 'oil_change', amountYen: 5000, itemNames: ['エンジンオイル 4L', 'オイル交換工賃'] },
+      { category: 'maintenance', amountYen: 3000, itemNames: ['ワイパーゴム', 'ワイパー交換工賃'] },
+    ]);
+    expect(d.splitEstimated).toBeUndefined();
+
+    const [oil, work] = draftsForSplits(d);
+    expect(oil).toEqual({ category: 'oil_change', amountYen: 5000, date: '2026-12-10', odo: 41200, filterChanged: true });
+    // 工賃の行は部品に入れない。作業の内容は整備に残す
+    expect(work).toEqual({ category: 'maintenance', amountYen: 3000, date: '2026-12-10', odo: 41200, parts: 'ワイパーゴム', workKind: 'replacement' });
+  });
+
+  it('外税：割合で分けた見込みにし、合計は支払額と同じにする', () => {
+    const d = splitByCategory({ category: 'fuel', amountYen: 5500 }, [
+      { name: 'レギュラー', amountYen: 4000, vehicleRelated: true, category: 'fuel' },
+      { name: '洗車', amountYen: 1000, vehicleRelated: true, category: 'maintenance' },
+    ]);
+    expect(d.splits?.map((s) => s.amountYen)).toEqual([4400, 1100]);
+    expect(d.splitEstimated).toBe(true);
+  });
+
+  it('端数は合計が支払額と同じになるよう配る', () => {
+    const d = splitByCategory({ amountYen: 1000 }, [
+      { name: 'a', amountYen: 1, vehicleRelated: true, category: 'fuel' },
+      { name: 'b', amountYen: 1, vehicleRelated: true, category: 'maintenance' },
+      { name: 'c', amountYen: 1, vehicleRelated: true, category: 'other' },
+    ]);
+    expect(d.splits!.reduce((a, s) => a + s.amountYen, 0)).toBe(1000);
+  });
+
+  it('項目の分からない品目は、レシート全体の項目に入れる。給油の値は給油の分だけに残す', () => {
+    const d = splitByCategory({ category: 'fuel', amountYen: 5300, fuelLiters: 30, fuelType: 'regular' }, [
+      { name: 'レギュラー', amountYen: 5000, vehicleRelated: true, category: null },
+      { name: 'ウォッシャー液', amountYen: 300, vehicleRelated: null, category: 'maintenance' },
+    ]);
+    expect(d.splits?.map((s) => s.category)).toEqual(['fuel', 'maintenance']);
+    expect(draftForSplit(d, d.splits![0])).toMatchObject({ fuelLiters: 30, fuelType: 'regular' });
+    expect(draftForSplit(d, d.splits![1]).fuelLiters).toBeUndefined();
+  });
+
+  it('項目が1つだけ・金額が無い・値引きで0円以下になる項目があれば分けない', () => {
+    const one = [
+      { name: 'オイル', amountYen: 3000, vehicleRelated: true, category: 'oil_change' as const },
+      { name: '工賃', amountYen: 1000, vehicleRelated: true, category: 'oil_change' as const },
+    ];
+    expect(splitByCategory({ amountYen: 4000 }, one).splits).toBeUndefined();
+    expect(splitByCategory({}, [...one, { name: 'ワイパー', amountYen: 1000, vehicleRelated: true, category: 'maintenance' }]).splits).toBeUndefined();
+    expect(
+      splitByCategory({ amountYen: 3000 }, [
+        ...one,
+        { name: '値引き', amountYen: -1000, vehicleRelated: true, category: 'maintenance' },
+      ]).splits,
+    ).toBeUndefined();
+    expect(draftsForSplits({ amountYen: 4000 })).toEqual([]);
+  });
+
+  it('知らない項目は捨てる（レシート全体の項目に入れる）', () => {
+    const d = sanitizeDraft(
+      {
+        category: 'maintenance',
+        date: '2026-12-10',
+        amountYen: 3000,
+        items: [
+          { name: 'ワイパー', amountYen: 2000, vehicleRelated: true, category: 'wiper' },
+          { name: 'バッテリー点検', amountYen: 1000, vehicleRelated: true, category: 'maintenance' },
+        ],
+      },
+      today,
+    );
+    expect(d.splits).toBeUndefined();
   });
 });

@@ -41,8 +41,13 @@ const SCHEMA = {
             type: 'boolean',
             description: 'クルマの維持に関係する品目か。燃料・オイル・部品・カー用品・洗車・整備や修理の工賃・駐車・通行料・保険・税＝true。飲食物・たばこ・日用品・雑誌など＝false。分からなければ null',
           }),
+          category: nullable({
+            type: 'string',
+            enum: [...EXPENSE_CATEGORIES],
+            description: 'この品目が当たる項目。クルマに関係しない品目・分からない品目は null',
+          }),
         },
-        required: ['name', 'amount_yen', 'vehicle_related'],
+        required: ['name', 'amount_yen', 'vehicle_related', 'category'],
         additionalProperties: false,
       },
     }),
@@ -60,6 +65,8 @@ const SYSTEM = `あなたは自動車の家計簿アプリの入力補助です�
 - 給油のレシートなら、給油量（L）・1Lあたりの単価・油種も読む。単価は値引き前の店頭の単価ではなく、実際に支払った単価
 - 整備・修理の明細なら、点検だけか部品を交換したか（work_kind）と、交換した部品・作業の品名（parts）も読む。修理（故障・事故・板金・塗装）は category を repair、点検・消耗品の交換は maintenance にする
 - 品目（items）は1行ずつ、品名・金額と、クルマの維持に関係するかを返す。コンビニやカー用品店のレシートには、飲み物などクルマに関係しない品目が混ざることがある。迷う品目は vehicle_related を null にする
+- 品目ごとの category も返す。1枚に違う項目が混ざることがある（例：オイル交換とワイパー交換、給油と洗車）。エンジンオイル・オイルフィルター・オイル交換の工賃は oil_change、燃料は fuel、点検・消耗品や部品の交換（タイヤ・ワイパー・バッテリーなど）と洗車は maintenance、故障・事故・板金・塗装は repair にする。工賃・値引きの行は、関係する品目と同じ category にする
+- 全体の category は、金額の一番大きい項目にする
 - 日付はレシートの日付。和暦は西暦に直す。年が書かれていなければ、今日以前で一番近い日付にする
 - category は次から選ぶ：${CATEGORY_GUIDE}`;
 
@@ -93,7 +100,7 @@ Deno.serve(
         workKind: parsed.work_kind,
         parts: parsed.parts,
         items: Array.isArray(parsed.items)
-          ? parsed.items.map((i: Record<string, unknown>) => ({ name: i.name, amountYen: i.amount_yen, vehicleRelated: i.vehicle_related }))
+          ? parsed.items.map((i: Record<string, unknown>) => ({ name: i.name, amountYen: i.amount_yen, vehicleRelated: i.vehicle_related, category: i.category }))
           : null,
       },
       today,
