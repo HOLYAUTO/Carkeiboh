@@ -30,6 +30,7 @@ import { HomeNotices } from '../../components/HomeNotices';
 import { CelebrationCard } from '../../components/CelebrationCard';
 import { SponsorSlot } from '../../components/SponsorSlot';
 import { VehiclePhoto } from '../../components/VehiclePhoto';
+import { VehicleFacts } from '../../components/VehicleFacts';
 import { useAuth } from '../../lib/auth';
 import { useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, km, longDate, monthDay, weekday, yen } from '../../lib/format';
@@ -150,6 +151,7 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
       <HomeNotices />
       <CelebrationCard data={data} />
       <VehiclePhoto vehicle={vehicle} />
+      <VehicleFacts data={data} owner={owner} />
       <NextAction data={data} />
       {/* オイル交換・車検が近いときだけ、近くの整備工場への導線を出す */}
       {((state.oil && nearDue(state.oil.forecast)) || state.upcoming.some((u) => u.kind === 'shaken' || u.kind === 'inspection')) && (
