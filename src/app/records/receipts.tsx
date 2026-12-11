@@ -63,7 +63,8 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
   const unit = vehicleUnit(bundle.vehicle);
   // ホーム画面のアイコンの長押し（レシートを撮る）から開いたときは、すぐカメラを開く
   // draft：記録の入力画面で読み取ったレシートに項目の違う品目があり、「項目ごとに分けて登録する」から開いたとき（JSON）
-  const { camera, draft: draftParam } = useLocalSearchParams<{ camera?: string; draft?: string }>();
+  // album：「記録する」タブの「アルバムから選ぶ」から開いたときは、すぐアルバムを開く
+  const { camera, album, draft: draftParam } = useLocalSearchParams<{ camera?: string; album?: string; draft?: string }>();
   const openedCamera = useRef(false);
 
   /** 読み取った1枚を一覧の件にする。項目の違う品目があれば、項目ごとに分けた何件かになる */
@@ -118,12 +119,12 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
   }, [draftParam]);
 
   useEffect(() => {
-    if (camera === '1' && !openedCamera.current) {
+    if ((camera === '1' || album === '1') && !openedCamera.current) {
       openedCamera.current = true;
-      read('camera');
+      read(camera === '1' ? 'camera' : 'library');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera]);
+  }, [camera, album]);
 
   const toggle = (key: string) => setItems((prev) => prev.map((it) => (it.key === key && it.status === 'ready' && !it.done ? { ...it, selected: !it.selected } : it)));
   const selected = items.filter((it) => it.selected && !it.done);
