@@ -152,7 +152,7 @@ function RootNavigator() {
         <Stack.Screen name="records/[id]" options={{ title: '記録の編集' }} />
         <Stack.Screen name="records/fuel-statement" options={{ title: '掛けカードの明細から登録' }} />
         <Stack.Screen name="records/receipts" options={{ title: '写真で記録' }} />
-        <Stack.Screen name="settings/index" options={{ title: '設定' }} />
+        <Stack.Screen name="notifications" options={{ title: '通知' }} />
         <Stack.Screen name="settings/vehicle" options={{ title: '車両情報と周期' }} />
         <Stack.Screen name="settings/units" options={{ title: '距離の単位（km・mile）' }} />
         <Stack.Screen name="settings/deadlines" options={{ title: '車検・点検・保険の期限' }} />
