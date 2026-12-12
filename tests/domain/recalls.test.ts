@@ -128,3 +128,10 @@ describe('リコール情報：クルマとの照らし合わせ', () => {
     expect(recallNotifications({ ...base, sentKeys: new Set(['recall:r1']) })).toEqual([]);
   });
 });
+
+describe('リコール情報：HTML の文字の戻し方', () => {
+  it('「&amp;lt;」は「&lt;」のまま残す（二重に戻さない）', () => {
+    const page = parseRecallPressPage('<title>報道発表資料：A&amp;lt;B - 国土交通省</title>');
+    expect(page.title).toBe('A&lt;B');
+  });
+});
