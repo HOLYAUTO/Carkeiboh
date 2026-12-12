@@ -6,9 +6,10 @@ import { fuelEconomySegments, fuelEconomyTrend } from '@domain/fuel.ts';
 import { HEALTH_AREA_LABELS, HEALTH_LEVEL_LABELS, vehicleHealthReport, type HealthLevel } from '@domain/health.ts';
 import { effectiveOdo } from '@domain/odo.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
+import { RecallMatches } from '../../components/RecallMatches';
 import { AppText, Badge, Button, Card, Divider, Num, QueryFallback, Screen, SectionTitle, ToggleRow } from '../../components/ui';
 import { alertError } from '../../lib/alerts';
-import { fuelFills, useVehicleBundle, useVehicleCertificate, vehicleUnit, type VehicleBundle } from '../../lib/data';
+import { fuelFills, useVehicleBundle, useVehicleCertificate, useVehicleRole, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, yen } from '../../lib/format';
 import { maintenanceHistory, maintenanceHistoryHtml } from '../../lib/maintenance-history';
 import { openUrl } from '../../lib/maps';
@@ -69,6 +70,8 @@ function Report({ data }: { data: VehicleBundle }) {
   const certificate = useVehicleCertificate(vehicle);
   const maker = findMakerRecallLink(certificate.data?.maker, vehicle.name);
   const makerLinks = orderedMakerRecallLinks(maker);
+  const role = useVehicleRole(vehicle);
+  const identity = certificate.data ? { modelCode: certificate.data.modelCode ?? null, chassisNumber: certificate.data.chassisNumber ?? null } : null;
 
   const share = async () => {
     setBusy(true);
@@ -114,6 +117,11 @@ function Report({ data }: { data: VehicleBundle }) {
         </Card>
       ))}
       <Button title="記録する" variant="secondary" onPress={() => router.push('/records/new')} />
+
+      <SectionTitle>このクルマのリコール・改善対策</SectionTitle>
+      <Card>
+        <RecallMatches vehicleId={vehicle.id} identity={identity} canEdit={role === 'owner' || role === 'editor'} />
+      </Card>
 
       <SectionTitle>リコール・改善対策を調べる</SectionTitle>
       <Card>
