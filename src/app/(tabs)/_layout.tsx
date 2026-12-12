@@ -3,6 +3,7 @@ import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAnnouncements } from '../../lib/announcements';
 import { registerForPush, useAnnouncementNotificationTaps, useFuelVisitNotificationTaps, useShopApplicationNotificationTaps } from '../../lib/push';
 import { fonts, MIN_TAP, spacing, themedStyles, useColors } from '../../theme';
 
@@ -40,19 +41,20 @@ const PRIMARY_SIZE = 60;
 /**
  * 丸いボタンが区切り線より上に出る高さ。
  * はみ出させると Android では出た部分を押しても反応しないため、バーの高さに含めて上に余白を取り、区切り線をその下に引く。
- * 値は、ラベルの位置が他のタブとそろう高さ（他のタブの区切り線からラベルまで：重ね -1 + 上端の線 2 + 余白 8 + アイコン 24 + 間 3 = 36 を、ボタンの高さから引いた分）
+ * 値は、ラベルの位置が他のタブとそろう高さ（他のタブの区切り線からラベルまで：重ね -1 + 余白 4 + アイコンの下地 30 + 間 3 = 36 を、ボタンの高さから引いた分）
  */
 const OVERHANG = PRIMARY_SIZE - 36;
 
 /**
- * タブバー。等幅に並べ、選んでいるタブは上端の赤い線とアイコンの塗り・赤い色で示す。
- * 色だけで伝えないよう、ラベルも必ず出す。
+ * タブバー。等幅に並べ、選んでいるタブはアイコンの後ろの下地（角の丸い帯）とアイコンの塗り・太いラベルで示す。
+ * 色だけで伝えないよう、ラベルも必ず出す。「通知」には未読のお知らせの数を出す。
  * 「記録する」だけはアクセント色の大きな丸いボタンにして、区切り線から少し上に出す。選んでいるときはラベルの下に線を出す。
  */
 function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const colors = useColors();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const unreadCount = useAnnouncements().unread?.length ?? 0;
   return (
     <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.xs }]} accessibilityRole="tablist">
       <View style={styles.divider} pointerEvents="none" />
@@ -86,16 +88,24 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
             </Pressable>
           );
         }
+        const badge = tab.name === 'notifications' && unreadCount > 0 ? (unreadCount > 99 ? '99+' : String(unreadCount)) : null;
         return (
           <Pressable
             key={route.key}
-            style={[styles.item, focused && styles.itemActive]}
+            style={styles.item}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={tab.title}
+            accessibilityLabel={badge ? `${tab.title}、未読のお知らせ${unreadCount}件` : tab.title}
             onPress={onPress}
           >
-            <Ionicons name={focused ? tab.icon : tab.outline} size={24} color={focused ? colors.accentText : colors.textSecondary} />
+            <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
+              <Ionicons name={focused ? tab.icon : tab.outline} size={24} color={focused ? colors.accentText : colors.textSecondary} />
+              {badge && (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{badge}</Text>
+                </View>
+              )}
+            </View>
             <Text style={[styles.label, focused && styles.labelActive]}>{tab.title}</Text>
           </Pressable>
         );
@@ -120,14 +130,29 @@ const useStyles = themedStyles((colors) =>
       minHeight: MIN_TAP + 8,
       alignItems: 'center',
       gap: 3,
-      paddingTop: spacing.sm,
-      borderTopWidth: 2,
-      borderTopColor: 'transparent',
-      // 選んでいるときの上端の赤い線を、区切り線に重ねる
+      paddingTop: 4,
       marginTop: -1,
     },
-    itemActive: { borderTopColor: colors.accent },
-    label: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSecondary },
+    // アイコンの後ろの下地。選んでいるときだけ色を付ける（形は常に置いて、選んだときに位置が変わらないようにする）
+    iconWrap: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+    iconWrapActive: { backgroundColor: colors.accentSoft },
+    // 未読の数。アイコンの右上に重ねる
+    badge: {
+      position: 'absolute',
+      top: -2,
+      left: 32,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      paddingHorizontal: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.accent,
+      borderWidth: 2,
+      borderColor: colors.background,
+    },
+    badgeText: { fontFamily: fonts.numMedium, fontSize: 10, lineHeight: 12, color: colors.onAccent },
+    label: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary },
     labelActive: { fontFamily: fonts.semibold, color: colors.text },
     // 丸いボタンのタブは、区切り線より上の余白から始める（押せる範囲もバーの中に収まる）
     primaryItem: { marginTop: -OVERHANG, paddingTop: 0, borderTopWidth: 0, gap: 0 },
