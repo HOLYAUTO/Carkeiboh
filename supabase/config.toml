@@ -33,6 +33,9 @@ verify_jwt = false
 [functions.notify-dispatch]
 verify_jwt = false
 
+[functions.recall-import]
+verify_jwt = false
+
 [functions.announce-dispatch]
 verify_jwt = false
 

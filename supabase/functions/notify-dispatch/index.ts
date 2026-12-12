@@ -1,9 +1,10 @@
 // 事前通知の配信（毎日 日本時間 9:00、pg_cron から呼ぶ）。
 // 予測は日々変わるため、端末の予約通知に頼らず、毎朝サーバーで計算して送る。
-import { toJstDate, isIsoDate } from '../_shared/domain/dates.ts';
+import { addDays, toJstDate, isIsoDate } from '../_shared/domain/dates.ts';
 import { birthdayCelebration, vehicleCelebrations } from '../_shared/domain/celebrations.ts';
 import { wearNotifications } from '../_shared/domain/health.ts';
 import { effectiveOdo } from '../_shared/domain/odo.ts';
+import { RECALL_NOTIFY_RECENT_DAYS, recallLookupKeys, recallNotifications, type RecallLike, type VinRange } from '../_shared/domain/recalls.ts';
 import { buildVehicleState, vehicleNotifications } from '../_shared/domain/vehicle.ts';
 import {
   toVehicleData,
@@ -40,6 +41,39 @@ function groupBy<T extends { vehicle_id: string }>(rows: T[]): Map<string, T[]> 
   const map = new Map<string, T[]>();
   for (const r of rows) map.set(r.vehicle_id, [...(map.get(r.vehicle_id) ?? []), r]);
   return map;
+}
+
+/** 最近の届け出のうち、このページのクルマの型式・車台の記号に関係しそうなもの */
+async function loadRecentRecalls(
+  admin: SupabaseClient,
+  identities: { modelCode: string | null; chassisNumber: string | null }[],
+  today: string,
+): Promise<(RecallLike & { part: string | null })[]> {
+  const keys = identities.map(recallLookupKeys);
+  const codes = [...new Set(keys.map((k) => k.modelCode).filter((c): c is string => !!c))];
+  const frames = [...new Set(keys.map((k) => k.frame).filter((f): f is string => !!f))];
+  if (codes.length === 0 && frames.length === 0) return [];
+  const since = addDays(today, -RECALL_NOTIFY_RECENT_DAYS);
+  const rows = new Map<string, Record<string, unknown>>();
+  for (const [column, values] of [['model_codes', codes], ['frames', frames]] as const) {
+    if (values.length === 0) continue;
+    const { data, error } = await admin
+      .from('recalls')
+      .select('id, kind, notified_on, part, model_codes, vin_ranges')
+      .eq('status', 'parsed')
+      .gte('notified_on', since)
+      .overlaps(column, values);
+    if (error) throw error;
+    for (const r of data ?? []) rows.set(r.id as string, r);
+  }
+  return [...rows.values()].map((r) => ({
+    id: r.id as string,
+    kind: r.kind === 'improvement' ? 'improvement' : 'recall',
+    notifiedOn: (r.notified_on as string | null) ?? null,
+    part: (r.part as string | null) ?? null,
+    modelCodes: (r.model_codes as string[]) ?? [],
+    vinRanges: (r.vin_ranges as VinRange[]) ?? [],
+  }));
 }
 
 Deno.serve(
@@ -103,6 +137,14 @@ Deno.serve(
       const consumablesBy = groupBy(consumables);
       const consumableSettingsBy = groupBy(consumableSettings);
       const wearChecksBy = groupBy(wearChecks);
+      // リコール：車検証の型式・車台番号と、最近の届け出を照らし合わせる（車台番号はサーバーの中だけで使う）
+      const [certRows, statusRows] = await Promise.all([
+        rowsFor<{ vehicle_id: string; model_code: string | null; chassis_number: string | null }>(admin, 'vehicle_certificates', 'vehicle_id, model_code, chassis_number', ids),
+        rowsFor<{ vehicle_id: string; recall_id: string }>(admin, 'vehicle_recall_statuses', 'vehicle_id, recall_id', ids),
+      ]);
+      const certBy = new Map(certRows.map((c) => [c.vehicle_id, { modelCode: c.model_code, chassisNumber: c.chassis_number }]));
+      const resolvedBy = groupBy(statusRows);
+      const recentRecalls = await loadRecentRecalls(admin, [...certBy.values()], today);
       const tokensBy = new Map<string, string[]>();
       for (const t of tokens.data ?? []) tokensBy.set(t.user_id, [...(tokensBy.get(t.user_id) ?? []), t.token]);
 
@@ -141,6 +183,20 @@ Deno.serve(
               })),
               sentKeys: sent,
               pace: { readings, annualKmEstimate: v.annual_km_estimate, distanceUnit: data.distanceUnit },
+            }),
+          );
+        }
+        // リコール・改善対策の届け出（通知の設定に関係なく知らせる。安全に関わるため）
+        const identity = certBy.get(v.id);
+        if (identity && recentRecalls.length > 0) {
+          pending.push(
+            ...recallNotifications({
+              vehicleName: v.name,
+              today,
+              vehicle: identity,
+              recalls: recentRecalls,
+              resolved: new Set((resolvedBy.get(v.id) ?? []).map((r) => r.recall_id)),
+              sentKeys: sent,
             }),
           );
         }
