@@ -8,11 +8,12 @@ import { distanceUnitLabel, KM_PER_MILE } from '@domain/units.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { MonthlyBarChart } from '../../components/BarChart';
 import { SponsorSlot } from '../../components/SponsorSlot';
-import { AppText, Button, Card, Divider, ErrorView, IconButton, Num, Screen, ScreenHeader, Segmented, Skeleton } from '../../components/ui';
+import { AppText, Button, Card, Divider, ErrorView, Num, Screen, ScreenHeader, Segmented, Skeleton } from '../../components/ui';
 import { fuelFills, useRecurringExpenses, useVehicleBundle, vehicleUnit } from '../../lib/data';
 import { ruleOf } from '../../lib/recurring';
 import { fullDate, km, yen } from '../../lib/format';
 import { spacing, useColors } from '../../theme';
+import { NotificationsButton } from '../../components/NotificationsButton';
 
 const PERIODS: { value: CostPeriod; label: string }[] = [
   { value: 'month', label: '今月' },
@@ -62,7 +63,7 @@ export default function Costs() {
     };
   }, [bundle.data, recurring.data]);
 
-  const header = <ScreenHeader tag="COST" title="維持費" right={<IconButton icon="settings-outline" label="設定" onPress={() => router.push('/settings')} />} />;
+  const header = <ScreenHeader tag="COST" title="維持費" right={<NotificationsButton />} />;
   if (bundle.isPending) {
     return (
       <Screen header={header}>

@@ -4,19 +4,20 @@ import { useMemo } from 'react';
 import { Pressable, RefreshControl, View } from 'react-native';
 import { ShopKindBadge } from '../../components/ShopKindBadge';
 import { SponsorSlot } from '../../components/SponsorSlot';
-import { AppText, Badge, Button, Card, EmptyState, IconButton, QueryFallback, Screen, ScreenHeader, Skeleton } from '../../components/ui';
+import { AppText, Badge, Button, Card, EmptyState, QueryFallback, Screen, ScreenHeader, Skeleton } from '../../components/ui';
 import { useShops, type ShopRow } from '../../lib/data';
 import { formatDistance, sortByDistance } from '../../lib/geo';
 import { useCurrentPosition } from '../../lib/location';
 import { callShop, openRoute } from '../../lib/maps';
 import { spacing, useColors } from '../../theme';
+import { NotificationsButton } from '../../components/NotificationsButton';
 
 const header = (
   <ScreenHeader
     tag="PIT"
     overline="近くの掲載店"
     title="整備工場"
-    right={<IconButton icon="settings-outline" label="設定" onPress={() => router.push('/settings')} />}
+    right={<NotificationsButton />}
   />
 );
 

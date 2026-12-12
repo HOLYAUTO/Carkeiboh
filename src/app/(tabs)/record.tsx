@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { ManualRecordGroups, PhotoRecordCard, PrimaryRecordButtons } from '../../components/RecordMenu';
-import { AppText, Card, Divider, IconButton, ListRow, Notice, Screen, ScreenHeader, SectionTitle } from '../../components/ui';
+import { AppText, Card, Divider, ListRow, Notice, Screen, ScreenHeader, SectionTitle } from '../../components/ui';
 import { useVehicle, useVehicleRole } from '../../lib/data';
+import { NotificationsButton } from '../../components/NotificationsButton';
 
 /**
  * 記録の入口。よく使うオイル交換・給油を大きく出し、ほかの維持費は写真で記録する（2026-12-11 の要望で整理）。
@@ -10,7 +11,7 @@ import { useVehicle, useVehicleRole } from '../../lib/data';
 export default function Record() {
   const vehicle = useVehicle();
   const role = useVehicleRole(vehicle.data);
-  const header = <ScreenHeader tag="RECORD" title="記録する" right={<IconButton icon="settings-outline" label="設定" onPress={() => router.push('/settings')} />} />;
+  const header = <ScreenHeader tag="RECORD" title="記録する" right={<NotificationsButton />} />;
   // 家族から「見るだけ」で共有されたクルマには記録できない（DB の RLS でも止める）
   if (role === 'viewer') {
     return (
