@@ -77,3 +77,21 @@ select cron.schedule(
   '41 19 * * *',
   $$ select public.purge_old_usage_logs(); $$
 );
+
+-- リコール情報の取り込み：1時間ごと（docs/recall-design.md の段階 2）。今年の届出の一覧と、古い年の一覧を1ページずつ順に見て、
+-- まだ読んでいない報道発表を1回に20件まで読む。国交省のサイトに負荷をかけないよう、件数と間隔を絞っている
+select cron.schedule(
+  'recall-import-hourly',
+  '23 * * * *',
+  $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/recall-import',
+    headers := jsonb_build_object(
+      'content-type', 'application/json',
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 150000
+  );
+  $$
+);
