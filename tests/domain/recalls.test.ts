@@ -135,3 +135,24 @@ describe('リコール情報：HTML の文字の戻し方', () => {
     expect(page.title).toBe('A&lt;B');
   });
 });
+
+describe('リコール情報：見出しと中身が別の列に並ぶ届出一覧表', () => {
+  it('別の欄の見出しが混じった値は使わず、届出者は会社名から探す', () => {
+    const mercedes = parseRecallDocument(fixture('005892.txt'));
+    expect(mercedes.maker).toBe('メルセデス・ベンツ日本合同会社');
+    expect(mercedes.part ?? '').not.toContain('改善措置の内容');
+    expect(mercedes.defect ?? '').not.toContain('自動車使用者及び');
+    expect(parseRecallDocument(fixture('005879.txt')).maker).toBe('いすゞ自動車株式会社');
+    expect(parseRecallDocument(fixture('005923.txt')).maker).toBe('東プレ株式会社');
+  });
+
+  it('部位の後ろに続いた余計な文を切る', () => {
+    expect(parseRecallDocument(fixture('005900.txt')).part).toBe('原動機（ウォーターポンプ）');
+  });
+
+  it('型式・車台番号の読み取りは変わらない', () => {
+    const isuzu = parseRecallDocument(fixture('005879.txt'));
+    expect(isuzu.modelCodes.length).toBeGreaterThan(50);
+    expect(isuzu.vinRanges.length).toBeGreaterThan(20);
+  });
+});
