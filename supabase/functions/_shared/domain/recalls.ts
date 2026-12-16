@@ -157,6 +157,40 @@ function between(compact: string, start: RegExp, end: RegExp, max: number): stri
   return clip(e ? rest.slice(0, e.index) : rest.slice(0, max), max);
 }
 
+/** 届出一覧表の見出し。値の中にこれが混じっていたら、別の欄を読んでいる */
+const LABEL_WORDS = ['不具合の部位', '改善措置の内容', '基準不適合', '届出者の氏名', '自動車使用者及び', '車名型式', 'リコール対象車', '発見の動機', '不具合件数', '事故の有無', '状態にあると認める'];
+
+/** 別の欄の見出しが混じった値・数字や記号ばかりの値は捨てる（推測で埋めない） */
+function clean(value: string | null): string | null {
+  if (!value) return null;
+  if (LABEL_WORDS.some((w) => value.includes(w))) return null;
+  if (/～/.test(value) || /^[\d,.件台・\s]+/.test(value)) return null;
+  return value;
+}
+
+/** 部位の後ろに続いてしまった連絡先・問い合わせ先・表の中身を切る */
+function cutTail(value: string | null): string | null {
+  if (!value) return null;
+  const m = /連絡先|問い?合わ?せ先|TEL|電話|製作者名|製作国|「/.exec(value);
+  const v = (m ? value.slice(0, m.index) : value).replace(/不具合$/, '').trim();
+  return v || null;
+}
+
+/** 届出者の欄が読めないとき、文の中の会社名（国土交通省を除く）を探す */
+function findCompanyName(compact: string): string | null {
+  const re = /(?:株式会社|合同会社|有限会社)[A-Za-z0-9ァ-ヶー一-龠ぁ-ゞ･・]{1,20}|[A-Za-z0-9ァ-ヶー一-龠ぁ-ゞ･・]{1,40}?(?:株式会社|合同会社|有限会社)/g;
+  for (const m of compact.matchAll(re)) {
+    // 前に付いてしまった日付・見出し（「令和8年11月18日」「名称」など）を落とす
+    // 問い合わせ先（販売会社・サービス会社）の会社名は届出者ではないので飛ばす
+    if (/先[:：]?$/.test(compact.slice(Math.max(0, (m.index ?? 0) - 3), m.index ?? 0))) continue;
+    const name = m[0].replace(/^.*(?:\d+日|名称|一覧表)/, '').replace(/(?:TEL|Tel|tel).*$/, '');
+    if (!name || /^(?:株式会社|合同会社|有限会社)$/.test(name)) continue;
+    if (/国土交通|リコール|問い?合わ?せ|不具合|連絡先/.test(name)) continue;
+    return name.slice(0, 60);
+  }
+  return null;
+}
+
 const RANGE = /([A-Z0-9]{2,})-(\d{3,})\s*～\s*(?:([A-Z0-9]{2,})-)?(\d{3,})/g;
 const SINGLE = /(?<![A-Z0-9-])([A-Z][A-Z0-9]*|[0-9]+[A-Z][A-Z0-9]*)-(\d{4,})(?![0-9A-Z-])/g;
 const MODEL = /(?<![A-Za-z0-9-])([0-9A-Z]{2,4}-[A-Z0-9]*[A-Z][A-Z0-9]*)(?![A-Za-z0-9-])/g;
@@ -172,10 +206,12 @@ export function parseRecallDocument(rawText: string): RecallDocument {
 
   const num = /(?:リコール|改善対策)届出番号(外-?)?(\d{1,6})/.exec(compact);
   const noticeNumber = num ? `${num[1] ? '外-' : ''}${num[2]}` : null;
-  const maker = between(compact, /届出者の氏名又は名称/, /代表|問い?合わ?せ先|製作国|取締役/, 60);
-  const part = between(compact, /不具合の部位[（(]部品名[)）]/, /基準不適合|不具合件数|状態にあると/, 120);
-  const defect = between(compact, /(?:その原因|状況及びその原因|性能の状況及びその原因)/, /改善措置の内容/, 600);
-  const remedy = between(compact, /改善措置の内容/, /不具合件数|自動車使用者|事故の有無/, 600);
+  // 見出しと中身が別の列に並ぶ PDF では、見出しの並びが中身として読まれる。別の見出しが混じった値は捨てる
+  const maker =
+    clean(between(compact, /届出者の氏名又は名称/, /代表|問い?合わ?せ先|製作国|取締役/, 60)) ?? findCompanyName(compact);
+  const part = clean(cutTail(between(compact, /不具合の部位[（(]部品名[)）]/, /基準不適合|不具合件数|状態にあると/, 120)));
+  const defect = clean(between(compact, /(?:その原因|状況及びその原因|性能の状況及びその原因)/, /改善措置の内容/, 600));
+  const remedy = clean(between(compact, /改善措置の内容/, /不具合件数|自動車使用者|事故の有無/, 600));
 
   // 表（車名・型式・車台番号）の部分。見出しが読めない PDF は、文の全体から探す
   const head = /車\s*名\s*(?:型\s*式|[0-9A-Z]{2,4}-)/.exec(text);
