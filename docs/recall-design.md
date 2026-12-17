@@ -43,6 +43,12 @@
 - **車台番号**：サーバー（通知）と本人の端末（画面）の中だけで照らし合わせる。アプリが `recalls` を探すときに送るのは型式と車台の記号（例：MK53S）だけ
 - **読めないもの**：輸入車の17けたの車台番号（例：HA7KJB4B9MB000820）・建設機械など、型式・範囲の形が違う届け出は `parse_error = 'no_models'` として残し、照らし合わせない
 
+### 2026-12-17 の直し：日本語のフォントの PDF
+
+- 一部の届出一覧表（90msp-RKSJ-H などの日本語のフォント）は、pdf.js に CMap を渡さないと文字が空になり、型式が読めずに `no_models` になっていた
+- `recall-import` に日本語の CMap を同梱した（`supabase/functions/recall-import/cmaps.ts`、`scripts/gen-recall-cmaps.mjs` で作る。pdfjs-dist 4.6.82 の Adobe の CMap）。同梱していないものは jsDelivr から取る
+- 文字の入っていない PDF（紙を読み込んだ画像だけのもの）は `parse_error = 'no_text'` として分ける。照らし合わせはできない
+
 ### 設計のときに考えたこと（元の案）
 
 ```

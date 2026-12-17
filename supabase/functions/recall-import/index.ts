@@ -6,6 +6,7 @@ import { extractText, getDocumentProxy } from 'npm:unpdf@0.12.1';
 import { parseRecallDocument, parseRecallListPage, parseRecallPressPage, MLIT_ORIGIN, type RecallListEntry } from '../_shared/domain/recalls.ts';
 import { handle, HttpError, json, readJson, requireCronSecret, requirePost } from '../_shared/http.ts';
 import { adminClient } from '../_shared/supabase.ts';
+import { BUNDLED_CMAPS } from './cmaps.ts';
 
 interface Body {
   /** 1回に読む報道発表の数（既定 20、最大 60） */
@@ -28,10 +29,39 @@ async function fetchText(url: string): Promise<string> {
   return await res.text();
 }
 
+/** 同梱していない CMap を取りに行く先（pdf.js と同じ版） */
+const CMAP_FALLBACK_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/cmaps/';
+
+function fromBase64(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/**
+ * 日本語のフォント（90ms-RKSJ など）の文字を読むための CMap を pdf.js に渡す。
+ * 渡さないと、その PDF の文字が空になる（届出者・型式が読めず no_models になっていた）
+ */
+class CMapReader {
+  constructor(_options: unknown) {}
+  async fetch({ name }: { name: string }) {
+    const bundled = BUNDLED_CMAPS[name];
+    if (bundled) return { cMapData: fromBase64(bundled), compressionType: 1 };
+    const res = await fetch(`${CMAP_FALLBACK_URL}${encodeURIComponent(name)}.bcmap`, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`CMap ${name}: HTTP ${res.status}`);
+    return { cMapData: new Uint8Array(await res.arrayBuffer()), compressionType: 1 };
+  }
+}
+
 async function fetchPdfText(url: string): Promise<string> {
   const res = await fetch(url, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
-  const pdf = await getDocumentProxy(new Uint8Array(await res.arrayBuffer()));
+  const pdf = await getDocumentProxy(new Uint8Array(await res.arrayBuffer()), {
+    CMapReaderFactory: CMapReader,
+    cMapUrl: 'bundled/',
+    cMapPacked: true,
+  } as Parameters<typeof getDocumentProxy>[1]);
   const { text } = await extractText(pdf, { mergePages: true });
   return Array.isArray(text) ? text.join(' ') : text;
 }
@@ -99,7 +129,8 @@ Deno.serve(
           update.status = 'failed';
           update.parse_error = 'no_list_pdf';
         } else {
-          const doc = parseRecallDocument(await fetchPdfText(press.pdfUrl));
+          const pdfText = await fetchPdfText(press.pdfUrl);
+          const doc = parseRecallDocument(pdfText);
           await sleep(WAIT_MS);
           update.status = 'parsed';
           update.notice_number = doc.noticeNumber;
@@ -111,7 +142,8 @@ Deno.serve(
           update.vin_ranges = doc.vinRanges.slice(0, 1000);
           update.frames = [...new Set(doc.vinRanges.map((r) => r.frame))].slice(0, 500);
           // 型式も車台番号も読めないもの（輸入車・建設機械など）は、照らし合わせられないことを残す
-          update.parse_error = doc.modelCodes.length === 0 && doc.vinRanges.length === 0 ? 'no_models' : null;
+          // 文字の入っていない PDF（紙を読み込んだ画像だけのもの）は no_text として分ける
+          update.parse_error = pdfText.trim() === '' ? 'no_text' : doc.modelCodes.length === 0 && doc.vinRanges.length === 0 ? 'no_models' : null;
         }
       } catch (e) {
         console.error('recall-import item', row.id, e);
