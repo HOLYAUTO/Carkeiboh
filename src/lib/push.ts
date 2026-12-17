@@ -92,6 +92,17 @@ export function useFuelVisitNotificationTaps() {
   }, [response]);
 }
 
+/** 「休憩しませんか」（休憩の案内）を押したら、休憩の案内の画面を開く（「休憩した」を押せるように） */
+export function useDriveBreakNotificationTaps() {
+  const response = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    if ((response.notification.request.content.data as { kind?: unknown } | undefined)?.kind !== 'drive_break') return;
+    Notifications.clearLastNotificationResponse();
+    router.push('/drive');
+  }, [response]);
+}
+
 function isAnnouncement(data: unknown): data is { kind: 'announcement'; announcementId: string } {
   const d = data as { kind?: unknown; announcementId?: unknown } | undefined;
   return d?.kind === 'announcement' && typeof d.announcementId === 'string';

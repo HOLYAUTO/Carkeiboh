@@ -15,6 +15,8 @@ export const STORAGE_KEYS = {
   fuelVisitEnterPrefix: 'ijilog.fuelVisit.enter.',
   /** 駐車位置のメモ（端末の中だけ。サーバーに送らない） */
   parkingMemo: 'ijilog.parkingMemo',
+  /** 休憩の案内：今の運転（始めた時刻・予約した通知。端末の中だけ） */
+  driveSession: 'ijilog.driveSession',
   /** ウィジェットの材料（クルマごとの次の予定・今月の維持費・お知らせ）。アプリとウィジェットのあいだだけで使う */
   widgetSnapshots: 'ijilog.widgetSnapshots',
   /** この端末でパスキーを登録したか（'1'）。ログインの画面に「パスキーでログイン」を出すかに使う */
