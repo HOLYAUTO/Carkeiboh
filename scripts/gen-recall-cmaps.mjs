@@ -5,8 +5,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('CMap のフォルダーを渡してください');
-// 国交省の PDF で使われている日本語の CMap（足りないものは関数の中でネットから取る）
-const NAMES = ['90ms-RKSJ-H', '90ms-RKSJ-V', '90msp-RKSJ-H', '90msp-RKSJ-V', 'Adobe-Japan1-UCS2', 'UniJIS-UCS2-H', 'UniJIS-UCS2-V', 'UniJIS-UTF16-H', 'UniJIS-UTF16-V', 'H', 'V'];
+// 国交省の PDF で使われている日本語の CMap のうち、小さいものだけを同梱する（Adobe-Japan1-UCS2 など大きいものは関数の中でネットから取り、覚えておく）
+const NAMES = ['90ms-RKSJ-H', '90ms-RKSJ-V', '90msp-RKSJ-H', '90msp-RKSJ-V', 'H', 'V'];
 const license = readFileSync(`${dir}/LICENSE`, 'utf8').trim().split('\n').map((l) => ` * ${l}`.trimEnd()).join('\n');
 const entries = NAMES.map((n) => `  '${n}': '${readFileSync(`${dir}/${n}.bcmap`).toString('base64')}',`).join('\n');
 writeFileSync(

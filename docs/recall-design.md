@@ -46,7 +46,7 @@
 ### 2026-12-17 の直し：日本語のフォントの PDF
 
 - 一部の届出一覧表（90msp-RKSJ-H などの日本語のフォント）は、pdf.js に CMap を渡さないと文字が空になり、型式が読めずに `no_models` になっていた
-- `recall-import` に日本語の CMap を同梱した（`supabase/functions/recall-import/cmaps.ts`、`scripts/gen-recall-cmaps.mjs` で作る。pdfjs-dist 4.6.82 の Adobe の CMap）。同梱していないものは jsDelivr から取る
+- `recall-import` に日本語の CMap のうち小さいもの（90ms-RKSJ・90msp-RKSJ・H・V）を同梱した（`supabase/functions/recall-import/cmaps.ts`、`scripts/gen-recall-cmaps.mjs` で作る。pdfjs-dist 4.6.82 の Adobe の CMap）。大きいもの（Adobe-Japan1-UCS2 など）は jsDelivr から取り、1回の呼び出しの中では覚えておく。取れなかったときは読み取りの失敗にせず、次の回に読み直す
 - 文字の入っていない PDF（紙を読み込んだ画像だけのもの）は `parse_error = 'no_text'` として分ける。照らし合わせはできない
 
 ### 設計のときに考えたこと（元の案）
