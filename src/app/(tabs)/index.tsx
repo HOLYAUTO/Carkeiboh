@@ -12,7 +12,6 @@ import {
   Badge,
   Card,
   Divider,
-  IconButton,
   ListRow,
   NextActionCard,
   Num,
@@ -30,18 +29,20 @@ import { HomeNotices } from '../../components/HomeNotices';
 import { CelebrationCard } from '../../components/CelebrationCard';
 import { SponsorSlot } from '../../components/SponsorSlot';
 import { VehiclePhoto } from '../../components/VehiclePhoto';
+import { NotificationsButton } from '../../components/NotificationsButton';
+import { VehicleFacts } from '../../components/VehicleFacts';
 import { useAuth } from '../../lib/auth';
 import { useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, km, longDate, monthDay, weekday, yen } from '../../lib/format';
 import { cardShadow, fonts, radius, spacing, themedStyles, useColors } from '../../theme';
 
-const settingsButton = <IconButton icon="settings-outline" label="設定" onPress={() => router.push('/settings')} />;
+const notificationsButton = <NotificationsButton />;
 
 export default function Home() {
   const { bundle } = useVehicleBundle();
   if (bundle.isPending) {
     return (
-      <Screen header={<ScreenHeader tag="GARAGE LOG" title="" right={settingsButton} />}>
+      <Screen header={<ScreenHeader tag="GARAGE LOG" title="" right={notificationsButton} />}>
         <Skeleton height={220} />
         <Skeleton height={88} />
         <Skeleton height={160} />
@@ -138,7 +139,7 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
           overline={longDate(today)}
           title={vehicle.name}
           plate={vehicle.plate_number ?? undefined}
-          right={settingsButton}
+          right={notificationsButton}
           onTitlePress={() => router.push('/vehicles')}
           titlePressLabel={`${vehicle.name}。クルマを切り替える・追加する`}
         />
@@ -150,6 +151,7 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
       <HomeNotices />
       <CelebrationCard data={data} />
       <VehiclePhoto vehicle={vehicle} />
+      <VehicleFacts data={data} owner={owner} />
       <NextAction data={data} />
       {/* オイル交換・車検が近いときだけ、近くの整備工場への導線を出す */}
       {((state.oil && nearDue(state.oil.forecast)) || state.upcoming.some((u) => u.kind === 'shaken' || u.kind === 'inspection')) && (

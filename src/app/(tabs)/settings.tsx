@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
-import { AppText, Badge, Card, Divider, ListRow, QueryFallback, Screen, SectionTitle } from '../../components/ui';
+import { AppText, Badge, Card, Divider, ListRow, QueryFallback, Screen, ScreenHeader, SectionTitle } from '../../components/ui';
+import { NotificationsButton } from '../../components/NotificationsButton';
 import { signOut, useAuth } from '../../lib/auth';
 import { APP_OWNER, config, DEVELOPER } from '../../lib/config';
 import { useInvalidate, useVehicleBundle } from '../../lib/data';
@@ -73,7 +74,7 @@ export default function Settings() {
   };
 
   return (
-    <Screen>
+    <Screen header={<ScreenHeader tag="SETTINGS" title="設定" right={<NotificationsButton />} />}>
       <SectionTitle>クルマ</SectionTitle>
       <Card style={{ gap: 0, paddingVertical: 4 }}>
         <ListRow title="クルマの切り替え・追加" detail={`${FREE_VEHICLE_LIMIT}台まで無料・${FREE_VEHICLE_LIMIT + 1}台目からは複数台プラン`} onPress={() => router.push('/vehicles')} />
@@ -131,6 +132,8 @@ export default function Settings() {
 
       <SectionTitle>表示</SectionTitle>
       <Card style={{ gap: 0, paddingVertical: 4 }}>
+        <ListRow title="通知" detail="届いた通知・オイル交換や車検などの通知のオン・オフ" onPress={() => router.push('/notifications')} />
+        <Divider />
         <ListRow title="給油の記録のしかた" detail={FUEL_DETECT_LABELS[fuelMode.data ?? 'off']} onPress={() => router.push('/fuel-detect')} />
         <Divider />
         <ListRow title="お祝い・記念日" detail="誕生日・納車記念日・走行距離の節目（任意）" onPress={() => router.push('/settings/celebrations')} />

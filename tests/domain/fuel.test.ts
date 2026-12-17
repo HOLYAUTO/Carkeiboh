@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateFuelCost,
+  estimateFuelLiters,
   formatKmPerLiter,
   fuelEconomySegments,
   fuelTaxRatesOn,
@@ -163,5 +164,22 @@ describe('summarizeFuel', () => {
   it('燃費は小数1桁で書く', () => {
     expect(formatKmPerLiter(17.2727)).toBe('17.3km/L');
     expect(formatKmPerLiter(15)).toBe('15.0km/L');
+  });
+});
+
+describe('estimateFuelLiters', () => {
+  it('金額 ÷ 単価を 0.01L で丸める', () => {
+    expect(estimateFuelLiters(5000, 165)).toBe(30.3);
+    expect(estimateFuelLiters(6400, 160)).toBe(40);
+    expect(estimateFuelLiters(4321, 172.5)).toBe(25.05);
+  });
+  it('金額・単価が使えない値なら null', () => {
+    expect(estimateFuelLiters(0, 160)).toBeNull();
+    expect(estimateFuelLiters(5000, 0)).toBeNull();
+    expect(estimateFuelLiters(5000, 160.25)).toBeNull();
+    expect(estimateFuelLiters(Number.NaN, 160)).toBeNull();
+  });
+  it('量として入れられない値（1000L を超える）なら null', () => {
+    expect(estimateFuelLiters(10_000_000, 100)).toBeNull();
   });
 });

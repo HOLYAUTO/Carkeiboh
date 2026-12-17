@@ -4,7 +4,14 @@ import { View } from 'react-native';
 import { businessAmount, withConsumptionTax, type LoanKind } from '@domain/bookkeeping.ts';
 import { findPossibleDuplicates } from '@domain/duplicates.ts';
 import { checkPhotoDate } from '@domain/photo-date.ts';
-import { calculateFuelCost, fuelEconomySegments, isValidFuelLiters, isValidFuelUnitPrice } from '@domain/fuel.ts';
+import {
+  calculateFuelCost,
+  estimateFuelLiters,
+  FUEL_TYPE_LABELS,
+  fuelEconomySegments,
+  isValidFuelLiters,
+  isValidFuelUnitPrice,
+} from '@domain/fuel.ts';
 import { checkOdoEntry } from '@domain/odo.ts';
 import { distanceUnitLabel, fromKm, toKm } from '@domain/units.ts';
 import { fiscalYearOf } from '@domain/vehicle-tax.ts';
@@ -25,7 +32,7 @@ import {
   type VehicleBundle,
   type WorkKind,
 } from '../lib/data';
-import { parseDecimal, parseInteger, parseMillimeters, yen } from '../lib/format';
+import { fullDate, parseDecimal, parseInteger, parseMillimeters, yen } from '../lib/format';
 import { isWearKind, kindLabel, type EditTarget, type RecordKind } from '../lib/record-kinds';
 import { spacing } from '../theme';
 import { ComputedAmount } from './ComputedAmount';
@@ -40,6 +47,7 @@ import {
   initialAmountIsManual,
   initialValues,
   isDirty,
+  lastFuelUnitPrice,
   recordDate,
   recordTaxes,
   type FormValues,
@@ -120,6 +128,9 @@ export function RecordForm({
   const wear = isWearKind(kind) ? kind : null;
   const payableOnAccount = canPayOnAccount(kind);
   const fuelRowId = target?.type === 'expense' && target.row.category === 'fuel' ? target.row.id : null;
+  // 新しい給油・オイル交換は「走行距離と金額」だけを見せ、ほかは自動で入れた内容としてまとめる（「内容を変える」で開く）
+  const simple = !target && (isFuel || isOil);
+  const [showDetails, setShowDetails] = useState(false);
 
   // 走行距離
   const estimateKm = target ? null : estimateMeterKm(bundle, kind, date);
@@ -156,6 +167,13 @@ export function RecordForm({
   const taxExcludedEntry = onAccount && payableOnAccount && !isFuel;
   const onAccountTotal = taxExcludedEntry && fieldOk && exemptOk ? withConsumptionTax(fieldYen!, date, exemptN ?? 0) : null;
   const amountYen = onAccountTotal ? onAccountTotal.totalYen : fieldYen;
+  // 金額だけ入れた給油は、同じ油種の前回の税込の単価から給油量を見込む（量か単価を入れたら、見込みは使わない）
+  const lastUnitPrice = isFuel && !target ? lastFuelUnitPrice(bundle, fuelType) : null;
+  const estimatedLiters =
+    isFuel && !target && litersN == null && unitPriceN == null && !onAccount && fieldOk && lastUnitPrice != null
+      ? estimateFuelLiters(fieldYen!, lastUnitPrice)
+      : null;
+  const fuelLiters = litersN ?? estimatedLiters;
   // ponytail: タイヤ・ブレーキの費用は「整備」の支出で記録する（オイルのように記録へ紐づけない）。
   // 実証実験で費用まで一度に入れたいという声が多ければ、expenses に wear_check_id を足す
   const amountRequired = !isOil && !isOdoOnly && !wear;
@@ -174,9 +192,9 @@ export function RecordForm({
   // 給油の記録は多くても数百件なので、毎回計算する（useMemo にすると、計算後の金額の表示と組み合わせたとき React Compiler の lint が通らない）
   const economy = (() => {
     // 見込みの走行距離では燃費を出さない（メーターの数字を入れてから）
-    if (!isFuel || !fullTank || odoFromEstimate || odoKm == null || !Number.isFinite(odoKm) || litersN == null || !litersValid) return null;
+    if (!isFuel || !fullTank || odoFromEstimate || odoKm == null || !Number.isFinite(odoKm) || fuelLiters == null || !litersValid) return null;
     const others = fuelFills(bundle.expenses.filter((e) => e.id !== fuelRowId));
-    const candidate = { id: '__editing__', date, odoKm, liters: litersN, fullTank: true, amountYen: 0 };
+    const candidate = { id: '__editing__', date, odoKm, liters: fuelLiters, fullTank: true, amountYen: 0 };
     return fuelEconomySegments([...others, candidate], toMeterReplacements(bundle.meterReplacements)).find((seg) => seg.toId === '__editing__') ?? null;
   })();
 
@@ -189,6 +207,8 @@ export function RecordForm({
   const interestN = isLoan && loanKind === 'loan' ? parseInteger(interest) : null;
   const interestOk = interestN == null || (Number.isFinite(interestN) && interestN >= 0 && (amountYen == null || interestN <= amountYen));
   const valid = !!date && odoValid && amountValid && remainingValid && fuelValid && exemptOk && interestOk;
+  // 入れた値に直すところがあれば、まとめずに入力欄を開いておく
+  const detailsOpen = !simple || showDetails || !fuelValid;
 
   // 見込みの走行距離や自動で入れた金額だけでは、入力途中にしない（比べるのは入力欄に入れた値）
   const dirty = isDirty(form, initial);
@@ -336,7 +356,7 @@ export function RecordForm({
   const confirmNotDuplicate = async (): Promise<boolean> => {
     if (target || isOdoOnly || isWearKind(kind) || amountYen == null) return true;
     const category = kind;
-    const matches = findPossibleDuplicates({ date, category, amountYen, fuelLiters: isFuel ? litersN : null }, expensesForMatch(bundle.expenses));
+    const matches = findPossibleDuplicates({ date, category, amountYen, fuelLiters: isFuel ? fuelLiters : null }, expensesForMatch(bundle.expenses));
     if (matches.length === 0) return true;
     const lines = matches.slice(0, 3).map((m) => `・${m.message}`);
     if (matches.length > 3) lines.push(`ほか${matches.length - 3}件`);
@@ -374,7 +394,7 @@ export function RecordForm({
       odoKm,
       note: note.trim() || null,
       work: hasWork ? { kind: workKind || null, parts: parts.trim() || null } : null,
-      fuel: isFuel ? { liters: litersN, unitPrice: unitPriceN, priceBasis: unitPriceN != null ? basis : null, fuelType, fullTank } : null,
+      fuel: isFuel ? { liters: fuelLiters, unitPrice: unitPriceN, priceBasis: unitPriceN != null ? basis : null, fuelType, fullTank } : null,
       loan: isLoan ? { kind: loanKind || null, interestYen: interestN } : null,
       payment,
     });
@@ -416,7 +436,7 @@ export function RecordForm({
       )}
       <Card>
         <AppText variant="heading">{kindLabel(kind)}</AppText>
-        <DateField label="日付" value={date} onChange={(v) => v && update({ date: v })} />
+        {detailsOpen && <DateField label="日付" value={date} onChange={(v) => v && update({ date: v })} />}
         <Field
           label={odoRequired ? '走行距離（ODO）' : '走行距離（ODO・任意）'}
           value={odo}
@@ -436,16 +456,23 @@ export function RecordForm({
                   : undefined
           }
         />
-        {payableOnAccount && <PaymentFields onAccount={onAccount} onChange={(v) => update({ onAccount: v })} showStatementLink={isFuel && !target} />}
-        {isFuel && (
+        {payableOnAccount && detailsOpen && <PaymentFields onAccount={onAccount} onChange={(v) => update({ onAccount: v })} showStatementLink={isFuel && !target} />}
+        {isFuel && detailsOpen && (
           <FuelFields
             fuelType={fuelType}
             onFuelType={(v) => update({ fuelType: v })}
             liters={liters}
-            onLiters={(v) => update({ liters: v })}
+            onLiters={(v) => {
+              update({ liters: v });
+              // 直している途中で入力欄が閉じないよう、開いたままにする
+              setShowDetails(true);
+            }}
             litersValid={litersValid}
             unitPrice={unitPrice}
-            onUnitPrice={(v) => update({ unitPrice: v })}
+            onUnitPrice={(v) => {
+              update({ unitPrice: v });
+              setShowDetails(true);
+            }}
             unitPriceValid={unitPriceValid}
             onAccount={onAccount}
             fullTank={fullTank}
@@ -472,7 +499,15 @@ export function RecordForm({
             }}
             keyboardType="number-pad"
             suffix="円"
-            hint={isFuel ? '給油量と単価を入れると、金額を自動で入れます。' : isOil ? '入力すると維持費に1件として数えます。' : undefined}
+            hint={
+              isFuel
+                ? detailsOpen
+                  ? '給油量と単価を入れると、金額を自動で入れます。'
+                  : 'レシートの合計の金額です。'
+                : isOil
+                  ? '入力すると維持費に1件として数えます。'
+                  : undefined
+            }
           />
         )}
         {isShaken && (
@@ -521,8 +556,11 @@ export function RecordForm({
           />
         )}
         {economy && <FuelEconomyPreview kmPerLiter={economy.kmPerLiter} distanceKm={economy.distanceKm} liters={economy.liters} unit={unit} />}
-        {isOil && <OilSpecNote vehicle={bundle.vehicle} />}
-        {isOil && (
+        {economy && estimatedLiters != null && (
+          <AppText variant="caption">給油量は、金額と前回の単価からの見込みです。給油量を入れると、より正確になります。</AppText>
+        )}
+        {isOil && detailsOpen && <OilSpecNote vehicle={bundle.vehicle} />}
+        {isOil && detailsOpen && (
           <ToggleRow
             title="フィルターも交換した"
             description="オイルフィルターは別の周期で管理し、通知も別に出します。"
@@ -576,7 +614,51 @@ export function RecordForm({
           <AppText variant="caption">オイル交換は「オイル交換」から記録してください（金額が二重に数えられるのを防ぐため）。</AppText>
         )}
       </Card>
+      {!detailsOpen && (
+        <Card>
+          <AppText variant="label">自動で入れた内容</AppText>
+          <SummaryRow label="日付" value={date === bundle.today ? `${fullDate(date)}（今日）` : fullDate(date)} />
+          {isFuel && (
+            <>
+              <SummaryRow
+                label="給油量"
+                value={
+                  litersN != null
+                    ? `${litersText(litersN)}L${unitPriceN != null ? `（${litersText(unitPriceN)}円/L）` : ''}`
+                    : estimatedLiters != null
+                      ? `約${litersText(estimatedLiters)}L（前回の単価 ${litersText(lastUnitPrice)}円/L から）`
+                      : lastUnitPrice != null
+                        ? '金額を入れると見込みます'
+                        : '金額だけで記録します'
+                }
+              />
+              <SummaryRow label="油種" value={FUEL_TYPE_LABELS[fuelType]} />
+              <SummaryRow label="満タン" value={fullTank ? '満タンにした' : '満タンではない'} />
+            </>
+          )}
+          {isOil && (
+            <>
+              <SummaryRow label="フィルター" value={filterChanged ? '交換した' : '交換していない'} />
+              <SummaryRow label="次の交換" value="記録すると自動で計算します" />
+            </>
+          )}
+          {payableOnAccount && <SummaryRow label="支払い" value={onAccount ? 'かけ（掛けカード）' : 'その場で払った'} />}
+          <Button title="内容を変える" variant="plain" onPress={() => setShowDetails(true)} />
+        </Card>
+      )}
       <Button title={target ? '保存する' : '記録する'} disabled={!valid} loading={busy} onPress={save} />
+    </View>
+  );
+}
+
+/** 「自動で入れた内容」の1行（項目名と値） */
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
+      <AppText variant="caption">{label}</AppText>
+      <AppText variant="body" style={{ flexShrink: 1, textAlign: 'right' }}>
+        {value}
+      </AppText>
     </View>
   );
 }

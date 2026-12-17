@@ -10,25 +10,23 @@ import {
   Button,
   Card,
   Divider,
-  IconButton,
   ListCard,
   ListRow,
   Notice,
   QueryFallback,
   Screen,
-  ScreenHeader,
   SectionTitle,
   Skeleton,
   ToggleRow,
-} from '../../components/ui';
-import { AnnouncementRow } from '../../components/AnnouncementRow';
-import { setShopNewsOptIn, useAnnouncements } from '../../lib/announcements';
-import { updateVehicle, useInvalidate, useVehicleBundle, vehicleUnit, type VehicleRow } from '../../lib/data';
-import { fullDate, km } from '../../lib/format';
-import { getPushStatus, registerForPush, type PushStatus } from '../../lib/push';
-import { spacing } from '../../theme';
-import { alertError } from '../../lib/alerts';
-import { withCode } from '../../lib/error-codes';
+} from '../components/ui';
+import { AnnouncementRow } from '../components/AnnouncementRow';
+import { setShopNewsOptIn, useAnnouncements } from '../lib/announcements';
+import { updateVehicle, useInvalidate, useVehicleBundle, vehicleUnit, type VehicleRow } from '../lib/data';
+import { fullDate, km } from '../lib/format';
+import { getPushStatus, registerForPush, type PushStatus } from '../lib/push';
+import { spacing } from '../theme';
+import { alertError } from '../lib/alerts';
+import { withCode } from '../lib/error-codes';
 
 const ITEMS: { kind: ReminderKind; column: keyof VehicleRow; description: string }[] = [
   // 距離はクルマの単位で出す（下の画面で差し替える）
@@ -59,10 +57,9 @@ export default function Notifications() {
     }, []),
   );
 
-  const header = <ScreenHeader tag="NOTICE" title="通知" right={<IconButton icon="settings-outline" label="設定" onPress={() => router.push('/settings')} />} />;
   if (bundle.isPending) {
     return (
-      <Screen header={header}>
+      <Screen>
         <Skeleton height={200} />
         <Skeleton height={160} />
       </Screen>
@@ -114,7 +111,7 @@ export default function Notifications() {
   };
 
   return (
-    <Screen header={header}>
+    <Screen>
       {push && push !== 'granted' && push !== 'unsupported' && (
         <Card>
           <AppText variant="heading">通知を受け取る</AppText>

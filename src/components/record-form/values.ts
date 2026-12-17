@@ -136,3 +136,14 @@ export function recordTaxes(kind: RecordKind, vehicle: VehicleRow, certificate: 
     note: carTax?.note ?? weightTax?.note ?? null,
   };
 }
+
+/**
+ * 給油量の見込みに使う、同じ油種の前回の税込の単価（円/L）。記録が無ければ null。
+ * bundle.expenses は日付の新しい順なので、最初に見つかったものが前回
+ */
+export function lastFuelUnitPrice(bundle: VehicleBundle, fuelType: FuelType): number | null {
+  const row = bundle.expenses.find(
+    (e) => e.category === 'fuel' && e.fuel_type === fuelType && e.fuel_unit_price != null && e.fuel_price_basis === 'tax_included',
+  );
+  return row?.fuel_unit_price != null ? Number(row.fuel_unit_price) : null;
+}

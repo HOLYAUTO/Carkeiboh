@@ -229,6 +229,16 @@ export function summarizeFuel(fills: FuelFill[], from: IsoDate, to: IsoDate, rep
   };
 }
 
+/**
+ * 金額だけ入れた給油の、給油量の見込み（L）。金額 ÷ 税込の単価を 0.01L で丸める。
+ * 単価は前回の給油など、その日の店頭の単価に近いものを渡す。量として入れられない値になるなら null
+ */
+export function estimateFuelLiters(amountYen: number, unitPriceYen: number): number | null {
+  if (!Number.isFinite(amountYen) || amountYen <= 0 || !isValidFuelUnitPrice(unitPriceYen)) return null;
+  const liters = round2(amountYen / unitPriceYen);
+  return isValidFuelLiters(liters) ? liters : null;
+}
+
 /** 燃費を「12.3km/L」のように小数1桁で書く */
 export function formatKmPerLiter(kmPerLiter: number): string {
   return `${(Math.round(kmPerLiter * 10) / 10).toFixed(1)}km/L`;
