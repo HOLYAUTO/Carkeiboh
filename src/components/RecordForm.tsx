@@ -14,6 +14,7 @@ import {
 } from '@domain/fuel.ts';
 import { checkOdoEntry } from '@domain/odo.ts';
 import { distanceUnitLabel, fromKm, toKm } from '@domain/units.ts';
+import type { ShakenLegalFees } from '@domain/shaken-fees.ts';
 import { fiscalYearOf } from '@domain/vehicle-tax.ts';
 import { draftForSplit, type RecordDraft } from '@shared/record-draft.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
@@ -60,6 +61,15 @@ function litersText(n: number | null): string {
 
 
 /** レシートの品目ごとの判定（車に関係しない品目を除いた・分からない品目がある）を、利用者に知らせる文 */
+/** 車検の法定費用の目安の内訳（自動で入れたことと、違えば直すことを書く） */
+function legalFeesHint(f: ShakenLegalFees): string {
+  const parts = [`重量税 ${yen(f.weightTaxYen)}`];
+  if (f.compulsoryInsuranceYen != null) parts.push(`自賠責保険料（24か月）${yen(f.compulsoryInsuranceYen)}`);
+  parts.push(`印紙代 ${yen(f.stampYen)}`);
+  const missing = f.compulsoryInsuranceYen == null ? '自賠責保険料を足してください。' : '';
+  return `目安を自動で入れました（${parts.join('・')}）。${missing}請求書と違えば直してください。`;
+}
+
 function receiptItemNotes(d: RecordDraft, usesAmount: boolean): string[] {
   if (!usesAmount) return [];
   const list = (items: { name: string; amountYen: number }[]) => items.map((i) => `${i.name} ${yen(i.amountYen)}`).join('、');
@@ -114,7 +124,7 @@ export function RecordForm({
   const [odoTouched, setOdoTouched] = useState(!!target);
   // 金額を自分で入れた（またはレシートから読んだ）ら、給油量×単価の計算で上書きしない。空にすると自動に戻る
   const [amountManual, setAmountManual] = useState(() => initialAmountIsManual(initial));
-  // 車検の「うち法定費用」は、自分で入れるまで計算した重量税を入れておく（編集で既に値があれば上書きしない）
+  // 車検の「うち法定費用」は、自分で入れるまで計算した目安（重量税・自賠責保険料・印紙代）を入れておく（編集で既に値があれば上書きしない）
   const [exemptManual, setExemptManual] = useState(initial.exempt !== '' || !!target);
   const [busy, setBusy] = useState(false);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
@@ -153,7 +163,7 @@ export function RecordForm({
 
   // 自動車税・重量税
   const taxes = recordTaxes(kind, bundle.vehicle, certificate.data, date);
-  const { carTax, weightTax } = taxes;
+  const { carTax, legalFees } = taxes;
 
   // 金額。自分で入れていなければ、給油量×単価や自動車税で計算した額を入れる
   const autoAmountYen = fuelCost?.totalYen ?? carTax?.amountYen ?? null;
@@ -161,7 +171,7 @@ export function RecordForm({
   const fieldYen = parseInteger(amount);
   const fieldOk = fieldYen != null && Number.isFinite(fieldYen) && fieldYen > 0;
   // かけ（給油以外）は、入れた税抜の金額に消費税を足して税込にする。車検は法定費用（消費税のかからない分）を除いて足す
-  const exemptText = !exemptManual && weightTax ? String(weightTax.amountYen) : form.exempt;
+  const exemptText = !exemptManual && legalFees ? String(legalFees.totalYen) : form.exempt;
   const exemptN = isShaken ? parseInteger(exemptText) : null;
   const exemptOk = exemptN == null || (Number.isFinite(exemptN) && exemptN >= 0 && (!fieldOk || exemptN <= fieldYen!));
   const taxExcludedEntry = onAccount && payableOnAccount && !isFuel;
@@ -523,8 +533,8 @@ export function RecordForm({
             hint={
               !exemptOk
                 ? '金額より小さい数字を入れてください'
-                : !exemptManual && weightTax
-                  ? '重量税を自動で入れました。自賠責保険料・印紙代があれば足してください。'
+                : !exemptManual && legalFees
+                  ? legalFeesHint(legalFees)
                   : '重量税・自賠責保険料・印紙代の合計です。請求書に書いてあれば入れてください。'
             }
           />

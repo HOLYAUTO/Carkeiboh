@@ -2,6 +2,7 @@
 import { automobileTaxFor, automobileTaxUnsupportedReason, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor, weightTaxUnsupportedReason } from '@domain/vehicle-tax.ts';
 import { canBeOnAccount, loanKindForAcquisition, type LoanKind } from '@domain/bookkeeping.ts';
 import { calculateFuelCost, type FuelType } from '@domain/fuel.ts';
+import { shakenLegalFees } from '@domain/shaken-fees.ts';
 import { dailyPace, estimatedMeterReading } from '@domain/pace.ts';
 import { fromKm, type DistanceUnit } from '@domain/units.ts';
 import { taxPrefecture, type VehicleCertificate } from '@domain/vehicle-certificate.ts';
@@ -125,6 +126,8 @@ export function recordTaxes(kind: RecordKind, vehicle: VehicleRow, certificate: 
   return {
     carTax,
     weightTax,
+    /** 車検の法定費用の目安（重量税＋自賠責保険料＋印紙代） */
+    legalFees: shakenLegalFees(spec, weightTax),
     specLabel: vehicleTaxSpecLabel(spec),
     specComplete: !!(spec.vehicleClass && spec.firstRegisteredOn && spec.powertrain),
     /** 税額を出したい項目なのに、計算できない */
