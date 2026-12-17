@@ -481,6 +481,40 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
+  it('リコール：届け出はだれでも読めるが書けない。確かめた記録は本人のクルマだけに付けられる', async () => {
+    await asAdmin(
+      `insert into public.recalls (id, kind, status, notified_on, model_codes, frames, vin_ranges, source_url)
+       values ('jidosha08_hh_000001', 'recall', 'parsed', '2026-12-01', '{DAA-MK53S}', '{MK53S}', '[{"frame":"MK53S","from":1,"to":9}]', 'https://www.mlit.go.jp/x.html')`,
+    );
+    await asUser(null, async (c) => {
+      await expectFail(c, () => c.query(`select count(*) from public.recalls`), /permission denied/);
+    });
+    await asUser(alice, async (c) => {
+      const r = await c.query(`select count(*)::int as n from public.recalls where model_codes @> '{DAA-MK53S}'`);
+      expect(r.rows[0].n).toBe(1);
+      await expectFail(c, () => c.query(`insert into public.recalls (id, source_url) values ('jidosha08_hh_000002', 'x')`), /permission denied/);
+      await expectFail(c, () => c.query(`update public.recalls set part = 'x'`), /permission denied/);
+      await c.query(`insert into public.vehicle_recall_statuses (vehicle_id, recall_id, status) values ($1, 'jidosha08_hh_000001', 'done')`, [aliceVehicle]);
+      await c.query(`update public.vehicle_recall_statuses set status = 'not_applicable' where vehicle_id = $1`, [aliceVehicle]);
+      await expectFail(
+        c,
+        () => c.query(`insert into public.vehicle_recall_statuses (vehicle_id, recall_id, status) values ($1, 'jidosha08_hh_000001', 'done')`, [bobVehicle]),
+        /row-level security/,
+      );
+      await expectFail(
+        c,
+        () => c.query(`insert into public.vehicle_recall_statuses (vehicle_id, recall_id, status) values ($1, 'jidosha08_hh_000001', 'fixed')`, [aliceVehicle]),
+        /check constraint|duplicate key/,
+      );
+    });
+    await asUser(bob, async (c) => {
+      const r = await c.query(`select count(*)::int as n from public.vehicle_recall_statuses`);
+      expect(r.rows[0].n).toBe(0);
+      const d = await c.query(`delete from public.vehicle_recall_statuses`);
+      expect(d.rowCount).toBe(0);
+    });
+  });
+
   it('お祝いの設定（誕生日の月日・通知）は本人だけが読み書きでき、月日の形を DB でも確かめる', async () => {
     await asUser(alice, async (c) => {
       await c.query(`insert into public.celebration_settings (birthday_md, notify) values ('12-08', false)`);
