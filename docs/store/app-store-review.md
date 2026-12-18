@@ -10,7 +10,7 @@
 | 1 | プライバシーポリシー・利用規約の【要確認】（住所の番地・代表者・連絡先・制定日など）を埋め、たにぐち自動車の確認を受ける（`社内資料/法務/`） | たにぐち自動車・HOLY | 【要確認】は埋めて公開済み（2026-11-19、制定日 2026年12月1日。公開版の文面は holy-auto/holy-inc の `src/content/ijilog/`）。たにぐち自動車と専門家の確認は未 |
 | 2 | 2つを **HOLY のホームページ**に公開し（2026-11-14 決定）、URL をアプリ（`eas.json` の production の `EXPO_PUBLIC_PRIVACY_URL`・`EXPO_PUBLIC_TERMS_URL` と EAS の production の環境変数）とストアに入れる | HOLY | 2つとも公開・`eas.json` に設定済み（https://www.holy-inc.jp/ijilog/privacy、https://www.holy-inc.jp/ijilog/terms）。App Store Connect は入力済み（2026-11-29 に API で確認：「App 情報」のプライバシーポリシー URL、「概要」の末尾に利用規約（EULA）とプライバシーポリシー）。Google Play も入力済み（2026-12-01、Play Console の「アプリのコンテンツ」→「プライバシー ポリシー」） |
 | 3 | 定期購入 `ijilog_plus_monthly`（サブスクリプショングループ「複数台プラン」）と消耗型 `ijilog_restore_fee` を作る。最初のバージョンには定期購入だけを付ける（手順は `docs/store/app-store-iap.md`） | HOLY | 未 |
-| 4 | スクリーンショット（6.9インチ：1320×2868 など）を、TestFlight で入れた実機から撮る | HOLY | 未 |
+| 4 | スクリーンショット（6.9インチ：1290×2796 など）を入れる | HOLY | 5 枚を作成・決定（2026-12-12、`docs/store/screenshots.md`）。App Store Connect の 1.0.1 に Ledra の画面の画像が入っていたので、差し替える（未） |
 | 5 | カテゴリを決める | HOLY | 決定（2026-11-21）：ライフスタイル／ファイナンス（`docs/store/store-listing.md` 5章）。App Store Connect に入力済み（2026-11-29、API で。それまではユーティリティ／ライフスタイルになっていた）。Google Play（自動車・乗り物）も入力済み（2026-12-01、Play Console の「ストアの設定」） |
 | 6 | 下の「App のプライバシー」「年齢制限」を入れる | HOLY | 未 |
 
@@ -21,7 +21,7 @@
 
 1. アプリ → イジログ → 「配信」タブ → 左の列の「iOSアプリ」のバージョン（1.0）
 2. 「ビルド」で 11 を選ぶ（2026-11-21 に作ったストア版。輸出コンプライアンスは `ITSAppUsesNonExemptEncryption: false` を入れてあるので聞かれない）
-3. 「プロダクトページ情報」の概要・キーワード・サポート URL・スクリーンショットを入れる（文面は `docs/store/store-listing.md`）
+3. 「プロダクトページ情報」の概要・キーワード・サポート URL・スクリーンショットを入れる（文面は `docs/store/store-listing.md`、スクリーンショットは `docs/store/screenshots.md`）
 4. 「App 内課金とサブスクリプション」に 2 つの商品を付ける（1 の #3）
 5. 「App Review に関する情報」に連絡先と、メモ（`store-listing.md` の4章）を入れる。「サインインが必要」はオフにする（オンにすると ID・パスワードが必須になる。審査する人は自分でアカウントを作れる）。ログインのしかたはメモに書いてある
 6. 「審査用に追加」→「審査へ提出」
