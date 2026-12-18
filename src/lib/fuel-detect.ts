@@ -11,7 +11,7 @@ import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { AT_STATION_METERS, stationAt, tilesAround, type FuelStation } from '@shared/fuel-stations.ts';
+import { AT_STATION_METERS, isTileCacheFresh, stationAt, tilesAround, type FuelStation } from '@shared/fuel-stations.ts';
 import { invokeFunction } from './supabase';
 import { STORAGE_KEYS } from './storage-keys';
 
@@ -54,7 +54,8 @@ export async function stationsInTiles(tiles: string[]): Promise<FuelStation[]> {
   for (const tile of tiles) {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.fuelStationsTilePrefix + tile).catch(() => null);
     const cached = raw ? (JSON.parse(raw) as { at: number; stations: FuelStation[] }) : null;
-    if (cached && now - cached.at < TILE_CACHE_DAYS * 86_400_000) found.push(...cached.stations);
+    // 0件の区画は1日だけ使う（サーバーが混んでいて0件が返った区画を、30日も使い続けないため）
+    if (cached && isTileCacheFresh(cached.stations.length, cached.at, now, TILE_CACHE_DAYS)) found.push(...cached.stations);
     else missing.push(tile);
   }
   if (missing.length > 0) {

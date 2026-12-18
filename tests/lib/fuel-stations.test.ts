@@ -5,6 +5,8 @@ import {
   isTileKey,
   isVisit,
   nearestStations,
+  isOverpassFailure,
+  isTileCacheFresh,
   parseOverpass,
   stationAt,
   tileBounds,
@@ -88,5 +90,23 @@ describe('shouldNotifyVisit（スタンドを出たときの通知）', () => {
   });
   it('同じスタンドは1日1回まで', () => {
     expect(shouldNotifyVisit({ enteredAtMs: 1000, exitedAtMs: 1000 + 5 * min, lastFuelSavedAtMs: null, alreadyNotifiedToday: true })).toBe(false);
+  });
+});
+
+describe('Overpass の返事が使えるか・ためた区画の鮮度', () => {
+  it('混んでいて時間切れになった返事は失敗にする（0件としてためない）', () => {
+    expect(isOverpassFailure({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 26 seconds.' })).toBe(true);
+    expect(isOverpassFailure({ elements: [], remark: 'runtime error: Query run out of memory' })).toBe(true);
+    expect(isOverpassFailure(null)).toBe(true);
+    expect(isOverpassFailure({ remark: 'x' })).toBe(true);
+    expect(isOverpassFailure({ elements: [] })).toBe(false);
+    expect(isOverpassFailure({ elements: [{ type: 'node', id: 1, lat: 1, lon: 1 }] })).toBe(false);
+  });
+  it('0件の区画は1日、スタンドのある区画は決めた日数だけ使う', () => {
+    const day = 86_400_000;
+    expect(isTileCacheFresh(0, 0, day / 2, 30)).toBe(true);
+    expect(isTileCacheFresh(0, 0, day, 30)).toBe(false);
+    expect(isTileCacheFresh(3, 0, 29 * day, 30)).toBe(true);
+    expect(isTileCacheFresh(3, 0, 30 * day, 30)).toBe(false);
   });
 });

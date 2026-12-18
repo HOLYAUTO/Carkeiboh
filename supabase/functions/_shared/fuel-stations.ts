@@ -113,6 +113,25 @@ export function parseOverpass(json: unknown): FuelStation[] {
   return out;
 }
 
+/** 0件の区画をためておく日数。混んでいて時間切れになった返事を長く使わないため、スタンドのある区画（30日）より短くする */
+export const EMPTY_TILE_CACHE_DAYS = 1;
+
+/**
+ * Overpass API の返事が使えるか。混んでいると、200 のまま elements が空で remark に「runtime error」「timed out」が入る。
+ * そのときは0件として扱わず、失敗にする（ためない）
+ */
+export function isOverpassFailure(json: unknown): boolean {
+  const j = json as { elements?: unknown; remark?: unknown } | null;
+  if (!j || !Array.isArray(j.elements)) return true;
+  return typeof j.remark === 'string' && /runtime error|timed out|out of memory|rate limit|too many/i.test(j.remark);
+}
+
+/** ためておいた区画を、まだ使ってよいか（スタンドのある区画は cacheDays、0件の区画は EMPTY_TILE_CACHE_DAYS） */
+export function isTileCacheFresh(stationCount: number, fetchedAtMs: number, nowMs: number, cacheDays: number): boolean {
+  const days = stationCount > 0 ? cacheDays : EMPTY_TILE_CACHE_DAYS;
+  return nowMs - fetchedAtMs < days * 86_400_000;
+}
+
 /**
  * スタンドを出たときに「給油しましたか？」を出すか。2〜60分いた・そのあいだに給油を記録していない・
  * 今日そのスタンドでまだ出していない、のすべてを満たすときだけ
