@@ -39,6 +39,14 @@ function fromBase64(b64: string): Uint8Array {
   return out;
 }
 
+/** ネットから取った CMap（同じ呼び出しの中で何度も取りに行かない） */
+const fetchedCMaps = new Map<string, Uint8Array>();
+
+/** CMap を取れなかった。届け出の読み取りの失敗ではないので、次の回に読み直す */
+class CMapUnavailable extends Error {}
+/** この PDF で取れなかった CMap（pdf.js は CMap の失敗を警告にして文字を空にするため、ここで覚えておく） */
+const failedCMaps = new Set<string>();
+
 /**
  * 日本語のフォント（90ms-RKSJ など）の文字を読むための CMap を pdf.js に渡す。
  * 渡さないと、その PDF の文字が空になる（届出者・型式が読めず no_models になっていた）
@@ -48,21 +56,33 @@ class CMapReader {
   async fetch({ name }: { name: string }) {
     const bundled = BUNDLED_CMAPS[name];
     if (bundled) return { cMapData: fromBase64(bundled), compressionType: 1 };
-    const res = await fetch(`${CMAP_FALLBACK_URL}${encodeURIComponent(name)}.bcmap`, { signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) throw new Error(`CMap ${name}: HTTP ${res.status}`);
-    return { cMapData: new Uint8Array(await res.arrayBuffer()), compressionType: 1 };
+    let data = fetchedCMaps.get(name);
+    if (!data) {
+      try {
+        const res = await fetch(`${CMAP_FALLBACK_URL}${encodeURIComponent(name)}.bcmap`, { signal: AbortSignal.timeout(10_000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = new Uint8Array(await res.arrayBuffer());
+      } catch (e) {
+        failedCMaps.add(name);
+        throw new CMapUnavailable(`CMap ${name}: ${e instanceof Error ? e.message : e}`);
+      }
+      fetchedCMaps.set(name, data);
+    }
+    return { cMapData: data, compressionType: 1 };
   }
 }
 
 async function fetchPdfText(url: string): Promise<string> {
   const res = await fetch(url, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
+  failedCMaps.clear();
   const pdf = await getDocumentProxy(new Uint8Array(await res.arrayBuffer()), {
     CMapReaderFactory: CMapReader,
     cMapUrl: 'bundled/',
     cMapPacked: true,
   } as Parameters<typeof getDocumentProxy>[1]);
   const { text } = await extractText(pdf, { mergePages: true });
+  if (failedCMaps.size > 0) throw new CMapUnavailable(`CMap ${[...failedCMaps].join(',')} を取れませんでした`);
   return Array.isArray(text) ? text.join(' ') : text;
 }
 
@@ -147,6 +167,8 @@ Deno.serve(
         }
       } catch (e) {
         console.error('recall-import item', row.id, e);
+        // CMap を取れなかっただけなら、読み取りの失敗にせず、次の回に読み直す
+        if (e instanceof CMapUnavailable) continue;
         update.status = 'failed';
         update.parse_error = String(e instanceof Error ? e.message : e).slice(0, 300);
       }
