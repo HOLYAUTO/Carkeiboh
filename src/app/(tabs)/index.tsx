@@ -11,6 +11,7 @@ import {
   AppText,
   Badge,
   Card,
+  Disclosure,
   ListRow,
   NextActionCard,
   Num,
@@ -239,22 +240,24 @@ function OilCard({ forecast, unit }: { forecast: ServiceForecast; unit: Distance
         )}
       </Tachometer>
 
-      {/* 数字は「目安日（あと何日）」と「交換の距離」の2つだけ。目安日は距離と期間の早い方 */}
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Stat
-          icon="calendar-outline"
-          label="目安日"
-          value={forecast.dueDate ? monthDay(forecast.dueDate) : '—'}
-          sub={forecast.remainingDays != null ? formatDaysLeft(forecast.remainingDays) : undefined}
-          caution={near}
-        />
-        <Stat
-          icon="speedometer-outline"
-          label="交換の距離"
-          value={forecast.dueOdoKm != null ? km(forecast.dueOdoKm, unit) : '—'}
-          sub={`前回 ${km(forecast.baseline.odoKm, unit)}`}
-        />
-      </View>
+      {/* 数字は「目安日（あと何日）」と「交換の距離」の2つ。目安日は距離と期間の早い方。ふだんは閉じておく */}
+      <Disclosure title="目安日・交換の距離" summary={forecast.dueDate ? `目安日 ${monthDay(forecast.dueDate)}${forecast.remainingDays != null ? `（${formatDaysLeft(forecast.remainingDays)}）` : ''}` : undefined}>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Stat
+            icon="calendar-outline"
+            label="目安日"
+            value={forecast.dueDate ? monthDay(forecast.dueDate) : '—'}
+            sub={forecast.remainingDays != null ? formatDaysLeft(forecast.remainingDays) : undefined}
+            caution={near}
+          />
+          <Stat
+            icon="speedometer-outline"
+            label="交換の距離"
+            value={forecast.dueOdoKm != null ? km(forecast.dueOdoKm, unit) : '—'}
+            sub={`前回 ${km(forecast.baseline.odoKm, unit)}`}
+          />
+        </View>
+      </Disclosure>
     </Card>
   );
 }

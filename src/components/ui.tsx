@@ -444,6 +444,42 @@ export function ListRow({
 }
 
 /**
+ * 押すと開く「詳細」。内訳や細かい数字はふだん閉じておき、見たいときだけ開く。
+ * 閉じているときも、右の summary（例：いちばん多い項目）で中身の見当がつくようにする
+ */
+export function Disclosure({
+  title,
+  summary,
+  heading,
+  children,
+}: {
+  title: string;
+  summary?: string;
+  /** カードの見出しとして大きく出すとき true */
+  heading?: boolean;
+  children: ReactNode;
+}) {
+  const colors = useColors();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={summary ? `${title}。${summary}` : title}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)}
+        style={({ pressed }) => ({ minHeight: MIN_TAP, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, opacity: pressed ? 0.6 : 1 })}
+      >
+        <AppText variant={heading ? 'heading' : 'label'} style={{ flexShrink: 0 }}>{title}</AppText>
+        <AppText variant="caption" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{open ? '' : (summary ?? '')}</AppText>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+      </Pressable>
+      {open && children}
+    </>
+  );
+}
+
+/**
  * アイコンと短いラベルのタイルを横に並べる（説明文の代わりに、絵で見分けられる入口にする）。
  * 読み上げ（a11y）には、ラベルより詳しい名前を渡せる
  */

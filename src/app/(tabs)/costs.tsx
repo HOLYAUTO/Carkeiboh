@@ -9,7 +9,7 @@ import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { MonthlyBarChart } from '../../components/BarChart';
 import { SponsorSlot } from '../../components/SponsorSlot';
 import { Ionicons } from '@expo/vector-icons';
-import { AppText, Badge, Button, Card, Divider, ErrorView, ListRow, Num, Screen, ScreenHeader, Segmented, Skeleton } from '../../components/ui';
+import { AppText, Badge, Button, Card, Disclosure, Divider, ErrorView, ListRow, Num, Screen, ScreenHeader, Segmented, Skeleton } from '../../components/ui';
 import { fuelFills, useRecurringExpenses, useVehicleBundle, vehicleUnit } from '../../lib/data';
 import { ruleOf } from '../../lib/recurring';
 import { CATEGORY_ICONS } from '../../lib/category-icons';
@@ -86,22 +86,31 @@ export default function Costs() {
   );
   const breakdown = (
     <Card>
-      <AppText variant="heading">内訳</AppText>
       {summary.byCategory.length === 0 ? (
-        <AppText variant="caption">この期間の支出なし</AppText>
+        <>
+          <AppText variant="heading">内訳</AppText>
+          <AppText variant="caption">この期間の支出なし</AppText>
+        </>
       ) : (
-        summary.byCategory.map((c) => (
-          <View key={c.category} style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <CategoryLabel category={c.category} />
-              <AppText>
-                <Num>{yen(c.totalYen)}</Num>
-                <AppText variant="caption">{`  ${Math.round(c.ratio * 100)}%`}</AppText>
-              </AppText>
+        // ふだんは閉じて、いちばん多い項目だけを見せる
+        <Disclosure
+          heading
+          title="内訳"
+          summary={`${EXPENSE_CATEGORY_LABELS[summary.byCategory[0].category]} ${Math.round(summary.byCategory[0].ratio * 100)}% ほか`}
+        >
+          {summary.byCategory.map((c) => (
+            <View key={c.category} style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <CategoryLabel category={c.category} />
+                <AppText>
+                  <Num>{yen(c.totalYen)}</Num>
+                  <AppText variant="caption">{`  ${Math.round(c.ratio * 100)}%`}</AppText>
+                </AppText>
+              </View>
+              <Bar ratio={c.ratio} />
             </View>
-            <Bar ratio={c.ratio} />
-          </View>
-        ))
+          ))}
+        </Disclosure>
       )}
     </Card>
   );
@@ -116,17 +125,19 @@ export default function Costs() {
         </View>
         <Num size={36} accessibilityLabel={`${yen(summary.totalYen)}。記録した支出だけの合計です`}>{yen(summary.totalYen)}</Num>
         <Divider />
-        <View style={{ flexDirection: 'row' }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="label">月平均</AppText>
-            <Num size={18}>{yen(summary.monthlyAverageYen)}</Num>
+        <Disclosure title={`月平均・1${distanceUnitLabel(unit)}あたり`} summary={`月 ${yen(summary.monthlyAverageYen)}`}>
+          <View style={{ flexDirection: 'row' }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="label">月平均</AppText>
+              <Num size={18}>{yen(summary.monthlyAverageYen)}</Num>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="label">{`1${distanceUnitLabel(unit)}あたり`}</AppText>
+              <Num size={18}>{perUnitYen != null ? `¥${perUnitYen.toLocaleString('ja-JP')}` : '—'}</Num>
+              <AppText variant="caption">{summary.distanceKm != null ? `${km(summary.distanceKm, unit)} 走行` : '距離の記録が不足'}</AppText>
+            </View>
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="label">{`1${distanceUnitLabel(unit)}あたり`}</AppText>
-            <Num size={18}>{perUnitYen != null ? `¥${perUnitYen.toLocaleString('ja-JP')}` : '—'}</Num>
-            <AppText variant="caption">{summary.distanceKm != null ? `${km(summary.distanceKm, unit)} 走行` : '距離の記録が不足'}</AppText>
-          </View>
-        </View>
+        </Disclosure>
       </Card>
 
       {monthly}
@@ -140,41 +151,44 @@ export default function Costs() {
           <AppText variant="label">平均燃費（満タン法）</AppText>
           <Num size={28}>{fuel.averageKmPerLiter != null ? formatKmPerLiter(fuel.averageKmPerLiter) : '—'}</Num>
           {fuel.averageKmPerLiter == null && <AppText variant="caption">満タンの給油が2回たまると計算します</AppText>}
-          <Divider />
-          <View style={{ flexDirection: 'row' }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="label">前回の燃費</AppText>
-              <Num size={16}>{fuel.latest ? formatKmPerLiter(fuel.latest.kmPerLiter) : '—'}</Num>
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="label">給油量</AppText>
-              <Num size={16}>{`${fuel.liters.toLocaleString('ja-JP')}L`}</Num>
-              <AppText variant="caption">{`${fuel.count}回・${yen(fuel.amountYen)}`}</AppText>
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="label">平均単価</AppText>
-              <Num size={16}>{fuel.averageUnitPriceYen != null ? `¥${fuel.averageUnitPriceYen.toLocaleString('ja-JP')}/L` : '—'}</Num>
-            </View>
-          </View>
           {fuel.trend && <FuelTrend trend={fuel.trend} />}
-          {fuel.recent.length >= 2 && (
-            <>
-              <Divider />
-              <AppText variant="label">燃費の推移</AppText>
-              {[...fuel.recent].reverse().map((s) => {
-                const max = Math.max(...fuel.recent.map((x) => x.kmPerLiter));
-                return (
-                  <View key={`${s.from}-${s.to}-${s.toId ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                    <AppText variant="caption" style={{ width: 84 }}>{fullDate(s.to)}</AppText>
-                    <View style={{ flex: 1 }}>
-                      <Bar ratio={s.kmPerLiter / max} />
+          <Divider />
+          {/* 細かい数字と推移は、ふだん閉じておく */}
+          <Disclosure title="給油の詳細・燃費の推移" summary={`${fuel.count}回・${yen(fuel.amountYen)}`}>
+            <View style={{ flexDirection: 'row' }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="label">前回の燃費</AppText>
+                <Num size={16}>{fuel.latest ? formatKmPerLiter(fuel.latest.kmPerLiter) : '—'}</Num>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="label">給油量</AppText>
+                <Num size={16}>{`${fuel.liters.toLocaleString('ja-JP')}L`}</Num>
+                <AppText variant="caption">{`${fuel.count}回・${yen(fuel.amountYen)}`}</AppText>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="label">平均単価</AppText>
+                <Num size={16}>{fuel.averageUnitPriceYen != null ? `¥${fuel.averageUnitPriceYen.toLocaleString('ja-JP')}/L` : '—'}</Num>
+              </View>
+            </View>
+            {fuel.recent.length >= 2 && (
+              <>
+                <Divider />
+                <AppText variant="label">燃費の推移</AppText>
+                {[...fuel.recent].reverse().map((s) => {
+                  const max = Math.max(...fuel.recent.map((x) => x.kmPerLiter));
+                  return (
+                    <View key={`${s.from}-${s.to}-${s.toId ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                      <AppText variant="caption" style={{ width: 84 }}>{fullDate(s.to)}</AppText>
+                      <View style={{ flex: 1 }}>
+                        <Bar ratio={s.kmPerLiter / max} />
+                      </View>
+                      <Num style={{ width: 72, textAlign: 'right' }}>{formatKmPerLiter(s.kmPerLiter)}</Num>
                     </View>
-                    <Num style={{ width: 72, textAlign: 'right' }}>{formatKmPerLiter(s.kmPerLiter)}</Num>
-                  </View>
-                );
-              })}
-            </>
-          )}
+                  );
+                })}
+              </>
+            )}
+          </Disclosure>
         </Card>
       )}
 
@@ -238,7 +252,6 @@ type Forecast = NonNullable<ReturnType<typeof forecastNext12Months>>;
 
 /** 今後12か月の見込み。計算の前提は文章ではなくチップで示し、項目ごとの額は押したときだけ開く */
 function ForecastCard({ forecast }: { forecast: Forecast }) {
-  const [open, setOpen] = useState(false);
   const notes: { text: string; caution?: boolean }[] = [
     { text: `直近${forecast.basisMonths}か月から` },
     ...(forecast.recurringYen > 0 ? [{ text: '決まった支出 込み' }] : []),
@@ -259,14 +272,14 @@ function ForecastCard({ forecast }: { forecast: Forecast }) {
         ))}
       </View>
       <Divider />
-      <Button title={open ? '項目ごとの額を閉じる' : '項目ごとの額を見る'} variant="plain" onPress={() => setOpen((v) => !v)} />
-      {open &&
-        forecast.byCategory.map((c) => (
+      <Disclosure title="項目ごとの額">
+        {forecast.byCategory.map((c) => (
           <View key={c.category} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <CategoryLabel category={c.category} />
             <Num>{yen(c.totalYen)}</Num>
           </View>
         ))}
+      </Disclosure>
     </Card>
   );
 }
