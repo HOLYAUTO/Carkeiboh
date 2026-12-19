@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { EXPENSE_CATEGORY_LABELS, forecastNext12Months, ownershipCost, summarizeCosts, type CostPeriod } from '@domain/costs.ts';
+import { EXPENSE_CATEGORY_LABELS, forecastNext12Months, type ExpenseCategory, ownershipCost, summarizeCosts, type CostPeriod } from '@domain/costs.ts';
 import { monthKey } from '@domain/dates.ts';
 import { formatKmPerLiter, fuelEconomySegments, fuelEconomyTrend, summarizeFuel } from '@domain/fuel.ts';
 import { distanceUnitLabel, KM_PER_MILE } from '@domain/units.ts';
@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppText, Badge, Button, Card, Divider, ErrorView, ListRow, Num, Screen, ScreenHeader, Segmented, Skeleton } from '../../components/ui';
 import { fuelFills, useRecurringExpenses, useVehicleBundle, vehicleUnit } from '../../lib/data';
 import { ruleOf } from '../../lib/recurring';
+import { CATEGORY_ICONS } from '../../lib/category-icons';
 import { fullDate, km, yen } from '../../lib/format';
 import { spacing, useColors } from '../../theme';
 import { NotificationsButton } from '../../components/NotificationsButton';
@@ -92,7 +93,7 @@ export default function Costs() {
         summary.byCategory.map((c) => (
           <View key={c.category} style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <AppText>{EXPENSE_CATEGORY_LABELS[c.category]}</AppText>
+              <CategoryLabel category={c.category} />
               <AppText>
                 <Num>{yen(c.totalYen)}</Num>
                 <AppText variant="caption">{`  ${Math.round(c.ratio * 100)}%`}</AppText>
@@ -212,6 +213,17 @@ export default function Costs() {
   );
 }
 
+/** 項目名の前に、その項目のアイコンを付ける */
+function CategoryLabel({ category }: { category: ExpenseCategory }) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 }}>
+      <Ionicons name={CATEGORY_ICONS[category] as keyof typeof Ionicons.glyphMap} size={16} color={colors.accentText} />
+      <AppText>{EXPENSE_CATEGORY_LABELS[category]}</AppText>
+    </View>
+  );
+}
+
 /** 割合の横棒（0〜1） */
 function Bar({ ratio }: { ratio: number }) {
   const colors = useColors();
@@ -251,7 +263,7 @@ function ForecastCard({ forecast }: { forecast: Forecast }) {
       {open &&
         forecast.byCategory.map((c) => (
           <View key={c.category} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText>{EXPENSE_CATEGORY_LABELS[c.category]}</AppText>
+            <CategoryLabel category={c.category} />
             <Num>{yen(c.totalYen)}</Num>
           </View>
         ))}

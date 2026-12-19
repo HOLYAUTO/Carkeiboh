@@ -239,46 +239,49 @@ function OilCard({ forecast, unit }: { forecast: ServiceForecast; unit: Distance
         )}
       </Tachometer>
 
+      {/* 数字は「目安日（あと何日）」と「交換の距離」の2つだけ。目安日は距離と期間の早い方 */}
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Stat label={`前回 ${monthDay(forecast.baseline.date)}`} value={km(forecast.baseline.odoKm, unit)} />
-        <Stat label="予定距離" value={forecast.dueOdoKm != null ? km(forecast.dueOdoKm, unit) : '—'} />
         <Stat
+          icon="calendar-outline"
           label="目安日"
           value={forecast.dueDate ? monthDay(forecast.dueDate) : '—'}
           sub={forecast.remainingDays != null ? formatDaysLeft(forecast.remainingDays) : undefined}
           caution={near}
         />
-      </View>
-
-      {/* 目安日の決め方（距離と期間の早い方）は、文章ではなく小さなチップで示す */}
-      <View style={styles.chips}>
-        {forecast.dateByDistance && <Chip icon="speedometer-outline" text={`距離 ${monthDay(forecast.dateByDistance)}`} />}
-        {forecast.dateByTime && <Chip icon="calendar-outline" text={`期間 ${monthDay(forecast.dateByTime)}`} />}
-        <Chip icon="car-outline" text={forecast.paceBasis === 'actual' ? `1日 約${km(forecast.kmPerDay, unit)}` : '1日の距離は仮'} />
+        <Stat
+          icon="speedometer-outline"
+          label="交換の距離"
+          value={forecast.dueOdoKm != null ? km(forecast.dueOdoKm, unit) : '—'}
+          sub={`前回 ${km(forecast.baseline.odoKm, unit)}`}
+        />
       </View>
     </Card>
   );
 }
 
-function Chip({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
-  const colors = useColors();
-  const styles = useStyles();
-  return (
-    <View style={styles.chip}>
-      <Ionicons name={icon} size={12} color={colors.textSecondary} />
-      <Text style={styles.chipText}>{text}</Text>
-    </View>
-  );
-}
-
 /** 小さな数値のかたまり（ラベル＋値）。3つ並べて使う */
-function Stat({ label, value, sub, caution }: { label: string; value: string; sub?: string; caution?: boolean }) {
+function Stat({
+  icon,
+  label,
+  value,
+  sub,
+  caution,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+  sub?: string;
+  caution?: boolean;
+}) {
   const colors = useColors();
   const styles = useStyles();
   return (
     <View style={[styles.stat, caution && { backgroundColor: colors.cautionBackground }]}>
-      <Text style={[styles.statLabel, caution && { color: colors.caution }]}>{label}</Text>
-      <Num size={14} style={caution ? { color: colors.caution } : undefined}>{value}</Num>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Ionicons name={icon} size={12} color={caution ? colors.caution : colors.textSecondary} />
+        <Text style={[styles.statLabel, caution && { color: colors.caution }]}>{label}</Text>
+      </View>
+      <Num size={18} style={caution ? { color: colors.caution } : undefined}>{value}</Num>
       {sub && <Text style={[styles.statSub, caution && { color: colors.caution }]}>{sub}</Text>}
     </View>
   );
@@ -341,16 +344,19 @@ function UpcomingRow({ item }: { item: UpcomingItem }) {
       onPress={onPress}
       style={({ pressed }) => [styles.row, caution && { backgroundColor: colors.cautionBackground }, pressed && { opacity: 0.7 }]}
     >
-      {/* 予定表のように、日付を左に大きく置く */}
+      {/* 判断に使う「あと何日」を左に大きく置き、日付は小さく添える */}
       <View style={styles.dateBlock}>
-        <Num size={20} style={{ color: caution ? colors.caution : colors.text }}>{monthDay(item.dueOn)}</Num>
-        <Text style={styles.dateWeekday}>{`（${weekday(item.dueOn)}）`}</Text>
+        <Text style={styles.dateWeekday}>{item.remainingDays >= 0 ? 'あと' : '超過'}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+          <Num size={22} style={{ color: caution ? colors.caution : colors.text }}>{Math.abs(item.remainingDays)}</Num>
+          <Text style={[styles.dateWeekday, caution && { color: colors.caution }]}>日</Text>
+        </View>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <AppText numberOfLines={2} style={{ fontFamily: fonts.semibold }}>{item.label}</AppText>
-        <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: caution ? colors.caution : colors.textSecondary }}>
-          {formatDaysLeft(item.remainingDays)}
-          {item.estimated ? '（推定）' : ''}
+        <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary }}>
+          {`${monthDay(item.dueOn)}（${weekday(item.dueOn)}）`}
+          {item.estimated ? '・推定' : ''}
         </Text>
       </View>
       {caution && <Badge label={badge.label} tone={badge.tone} />}
@@ -379,18 +385,7 @@ const useStyles = themedStyles((colors) =>
       paddingVertical: spacing.md,
       ...cardShadow,
     },
-    dateBlock: { width: 56, alignItems: 'center', paddingRight: spacing.md, borderRightWidth: 1, borderRightColor: colors.border },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-    chip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 3,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surfaceVariant,
-    },
-    chipText: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSecondary },
+    dateBlock: { width: 64, alignItems: 'center', paddingRight: spacing.md, borderRightWidth: 1, borderRightColor: colors.border },
     dateWeekday: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSecondary },
   }),
 );
