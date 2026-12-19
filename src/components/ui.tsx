@@ -443,6 +443,46 @@ export function ListRow({
   );
 }
 
+/**
+ * アイコンと短いラベルのタイルを横に並べる（説明文の代わりに、絵で見分けられる入口にする）。
+ * 読み上げ（a11y）には、ラベルより詳しい名前を渡せる
+ */
+export function ShortcutTiles({
+  items,
+}: {
+  items: { icon: keyof typeof Ionicons.glyphMap; label: string; a11y?: string; onPress: () => void }[];
+}) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      {items.map((item) => (
+        <Pressable
+          key={item.label}
+          accessibilityRole="button"
+          accessibilityLabel={item.a11y ?? item.label}
+          onPress={item.onPress}
+          style={({ pressed }) => ({
+            flex: 1,
+            minHeight: 76,
+            borderRadius: radius.card,
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingVertical: spacing.sm,
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Ionicons name={item.icon} size={22} color={colors.accentText} />
+          <Text numberOfLines={1} style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.text }}>{item.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function Divider() {
   const colors = useColors();
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />;

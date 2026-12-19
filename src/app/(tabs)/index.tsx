@@ -11,7 +11,6 @@ import {
   AppText,
   Badge,
   Card,
-  Divider,
   ListRow,
   NextActionCard,
   Num,
@@ -20,6 +19,7 @@ import {
   Screen,
   ScreenHeader,
   SectionTitle,
+  ShortcutTiles,
   Skeleton,
   Tachometer,
 } from '../../components/ui';
@@ -67,7 +67,7 @@ function NextAction({ data }: { data: VehicleBundle }) {
       <NextActionCard
         tone="caution"
         title="車検の更新を登録する"
-        reason={`車検の満了日（${fullDate(overdueShaken.dueOn)}）を${-overdueShaken.remainingDays}日過ぎています。更新を登録するまでこの表示は消えません。`}
+        reason={`満了日 ${fullDate(overdueShaken.dueOn)}（${-overdueShaken.remainingDays}日超過）`}
         cta="満了日を登録する"
         onPress={() => router.push('/settings/deadlines')}
       />
@@ -80,7 +80,7 @@ function NextAction({ data }: { data: VehicleBundle }) {
       <NextActionCard
         tone="caution"
         title="自賠責保険の更新を登録する"
-        reason={`自賠責保険の満期（${fullDate(overdueCompulsory.dueOn)}）を${-overdueCompulsory.remainingDays}日過ぎています。自賠責が切れたクルマは公道を走れません。更新したら新しい満期日を登録してください。`}
+        reason={`満期 ${fullDate(overdueCompulsory.dueOn)}（${-overdueCompulsory.remainingDays}日超過）。切れたままでは公道を走れません`}
         cta="満期日を登録する"
         onPress={() => router.push('/settings/deadlines')}
       />
@@ -91,7 +91,7 @@ function NextAction({ data }: { data: VehicleBundle }) {
     return (
       <NextActionCard
         title="前回のオイル交換を記録する"
-        reason="記録すると、次の交換まであと何kmかを表示します。"
+        reason="次の交換まであと何kmかが出ます"
         cta="オイル交換を記録する"
         onPress={() => router.push({ pathname: '/records/new', params: { kind: 'oil_change' } })}
       />
@@ -108,7 +108,7 @@ function NextAction({ data }: { data: VehicleBundle }) {
       <NextActionCard
         tone={overdue ? 'caution' : 'accent'}
         title={overdue ? 'オイル交換の目安を過ぎています' : 'オイル交換の時期です'}
-        reason={`${parts.join('・')}。交換したら記録すると、次の目安を出し直します。`}
+        reason={parts.join('・')}
         cta="オイル交換を記録する"
         onPress={() => router.push({ pathname: '/records/new', params: { kind: 'oil_change' } })}
       />
@@ -156,20 +156,19 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
       {/* オイル交換・車検が近いときだけ、近くの整備工場への導線を出す */}
       {((state.oil && nearDue(state.oil.forecast)) || state.upcoming.some((u) => u.kind === 'shaken' || u.kind === 'inspection')) && (
         <Card style={{ paddingVertical: 4 }}>
-          <ListRow title="近くの整備工場を探す" detail="ルート検索や電話での予約ができます" onPress={() => router.push('/shops')} />
+          <ListRow title="近くの整備工場を探す" onPress={() => router.push('/shops')} />
         </Card>
       )}
       {state.oil && <OilCard forecast={state.oil.forecast} unit={vehicleUnit(data.vehicle)} />}
       {state.filter && <FilterRow forecast={state.filter.forecast} unit={vehicleUnit(data.vehicle)} />}
-      <Card style={{ paddingVertical: 4 }}>
-        <ListRow title="愛車の健康診断" detail="記録から見た、気をつけたいことのまとめ" onPress={() => router.push('/reports/health')} />
-        <Divider />
-        <ListRow title="緊急時の連絡先" detail="事故・故障のとき、保険会社・ロードサービスへ" onPress={() => router.push('/emergency')} />
-        <Divider />
-        <ListRow title="駐車位置のメモ" detail="停めた場所・階・柱の番号（端末の中だけに保存）" onPress={() => router.push('/parking')} />
-        <Divider />
-        <ListRow title="休憩の案内" detail="運転を始めてから2時間ごとに通知します" onPress={() => router.push('/drive')} />
-      </Card>
+      <ShortcutTiles
+        items={[
+          { icon: 'pulse-outline', label: '健康診断', a11y: '愛車の健康診断', onPress: () => router.push('/reports/health') },
+          { icon: 'call-outline', label: '緊急連絡', a11y: '緊急時の連絡先', onPress: () => router.push('/emergency') },
+          { icon: 'location-outline', label: '駐車位置', a11y: '駐車位置のメモ', onPress: () => router.push('/parking') },
+          { icon: 'cafe-outline', label: '休憩', a11y: '休憩の案内（2時間ごとに通知）', onPress: () => router.push('/drive') },
+        ]}
+      />
 
       <Pressable accessibilityRole="button" accessibilityLabel="維持費を見る" onPress={() => router.push('/costs')}>
         <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
@@ -184,12 +183,11 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
           <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} style={{ alignSelf: 'center' }} />
         </Card>
       </Pressable>
-      <AppText variant="caption" style={{ marginTop: -spacing.sm, marginLeft: spacing.xs }}>登録済みの合計です</AppText>
 
       <SectionTitle action={owner ? { label: '期限を登録', onPress: () => router.push('/settings/deadlines') } : undefined}>もうすぐの期限</SectionTitle>
       {state.upcoming.length === 0 ? (
         <Card>
-          <AppText variant="caption">90日以内の期限はありません。車検・保険の日付は「期限を登録」から登録できます。</AppText>
+          <AppText variant="caption">90日以内の期限なし</AppText>
         </Card>
       ) : (
         <View style={{ gap: spacing.sm }}>
@@ -252,17 +250,24 @@ function OilCard({ forecast, unit }: { forecast: ServiceForecast; unit: Distance
         />
       </View>
 
-      <Divider />
-      <AppText variant="caption">
-        {forecast.dateByDistance && `予定距離に届く予測日 ${monthDay(forecast.dateByDistance)}`}
-        {forecast.dateByDistance && forecast.dateByTime && ' ／ '}
-        {forecast.dateByTime && `期間の目安 ${monthDay(forecast.dateByTime)}`}
-        {'\n'}早い方を目安日にしています。
-        {forecast.paceBasis === 'actual'
-          ? `走行ペースは記録から推定（1日約${km(forecast.kmPerDay, unit)}）。`
-          : '走行距離の記録が2件以上たまるまで、年間走行距離の目安で推定しています。'}
-      </AppText>
+      {/* 目安日の決め方（距離と期間の早い方）は、文章ではなく小さなチップで示す */}
+      <View style={styles.chips}>
+        {forecast.dateByDistance && <Chip icon="speedometer-outline" text={`距離 ${monthDay(forecast.dateByDistance)}`} />}
+        {forecast.dateByTime && <Chip icon="calendar-outline" text={`期間 ${monthDay(forecast.dateByTime)}`} />}
+        <Chip icon="car-outline" text={forecast.paceBasis === 'actual' ? `1日 約${km(forecast.kmPerDay, unit)}` : '1日の距離は仮'} />
+      </View>
     </Card>
+  );
+}
+
+function Chip({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.chip}>
+      <Ionicons name={icon} size={12} color={colors.textSecondary} />
+      <Text style={styles.chipText}>{text}</Text>
+    </View>
   );
 }
 
@@ -348,7 +353,7 @@ function UpcomingRow({ item }: { item: UpcomingItem }) {
           {item.estimated ? '（推定）' : ''}
         </Text>
       </View>
-      <Badge label={badge.label} tone={badge.tone} />
+      {caution && <Badge label={badge.label} tone={badge.tone} />}
       <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
     </Pressable>
   );
@@ -375,6 +380,17 @@ const useStyles = themedStyles((colors) =>
       ...cardShadow,
     },
     dateBlock: { width: 56, alignItems: 'center', paddingRight: spacing.md, borderRightWidth: 1, borderRightColor: colors.border },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceVariant,
+    },
+    chipText: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSecondary },
     dateWeekday: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSecondary },
   }),
 );

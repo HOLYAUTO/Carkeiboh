@@ -10,7 +10,7 @@ const fixtures = require('./fixtures.js');
 const SHOTS = [
   { name: 'raw1', path: '/', scroll: 318 },
   { name: 'raw2', path: '/costs', click: '今年' },
-  { name: 'raw3', path: '/costs', click: '今年', scroll: 1100 },
+  { name: 'raw3', path: '/costs', click: '今年', scroll: 1372 },
   { name: 'raw4', path: '/record' },
   { name: 'raw5', path: '/notifications' },
 ];
