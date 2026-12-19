@@ -96,7 +96,7 @@ export default function Records() {
     <Screen>
       {items.length === 0 ? (
         <Card>
-          <AppText variant="caption">まだ記録がありません。「記録する」から登録できます。</AppText>
+          <AppText variant="caption">まだ記録がありません</AppText>
         </Card>
       ) : (
         <ListCard>

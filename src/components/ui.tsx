@@ -443,6 +443,87 @@ export function ListRow({
   );
 }
 
+/**
+ * 押すと開く「詳細」。内訳や細かい数字はふだん閉じておき、見たいときだけ開く。
+ * 閉じているときも、右の summary（例：いちばん多い項目）で中身の見当がつくようにする
+ */
+export function Disclosure({
+  title,
+  summary,
+  heading,
+  forceOpen,
+  children,
+}: {
+  title: string;
+  summary?: string;
+  /** カードの見出しとして大きく出すとき true */
+  heading?: boolean;
+  /** 中の入力に誤りがあるときなど、見せないと困るときは true（閉じられなくする） */
+  forceOpen?: boolean;
+  children: ReactNode;
+}) {
+  const colors = useColors();
+  const [opened, setOpen] = useState(false);
+  const open = opened || !!forceOpen;
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={summary ? `${title}。${summary}` : title}
+        accessibilityState={{ expanded: open }}
+        disabled={forceOpen}
+        onPress={() => setOpen((v) => !v)}
+        style={({ pressed }) => ({ minHeight: MIN_TAP, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, opacity: pressed ? 0.6 : 1 })}
+      >
+        <AppText variant={heading ? 'heading' : 'label'} style={{ flexShrink: 0 }}>{title}</AppText>
+        <AppText variant="caption" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{open ? '' : (summary ?? '')}</AppText>
+        {!forceOpen && <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />}
+      </Pressable>
+      {open && children}
+    </>
+  );
+}
+
+/**
+ * アイコンと短いラベルのタイルを横に並べる（説明文の代わりに、絵で見分けられる入口にする）。
+ * 読み上げ（a11y）には、ラベルより詳しい名前を渡せる
+ */
+export function ShortcutTiles({
+  items,
+}: {
+  items: { icon: keyof typeof Ionicons.glyphMap; label: string; a11y?: string; onPress: () => void }[];
+}) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      {items.map((item) => (
+        <Pressable
+          key={item.label}
+          accessibilityRole="button"
+          accessibilityLabel={item.a11y ?? item.label}
+          onPress={item.onPress}
+          style={({ pressed }) => ({
+            flex: 1,
+            minHeight: 76,
+            borderRadius: radius.card,
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingVertical: spacing.sm,
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Ionicons name={item.icon} size={22} color={colors.accentText} />
+          <Text numberOfLines={1} style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.text }}>{item.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function Divider() {
   const colors = useColors();
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />;

@@ -38,7 +38,7 @@ export function RecurringPrompt({ data }: { data: VehicleBundle }) {
           <View key={key} style={{ gap: spacing.xs }}>
             {i > 0 && <Divider />}
             <AppText>{`${recurringLabel(item.rule)}（${fullDate(item.dueOn)}）`}</AppText>
-            <AppText variant="caption">{item.amountYen != null ? yen(item.amountYen) : '金額を計算できません（車検証の内容を入れてください）'}</AppText>
+            <AppText variant="caption">{item.amountYen != null ? yen(item.amountYen) : '金額を計算できません（車検証を入れてください）'}</AppText>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
                 {item.amountYen != null ? (
@@ -64,7 +64,7 @@ export function RecurringPrompt({ data }: { data: VehicleBundle }) {
           </View>
         );
       })}
-      <AppText variant="caption">金額が違うときは、記録したあとに「記録の一覧」から直せます。</AppText>
+      <AppText variant="caption">金額は記録したあと「記録の一覧」で直せます</AppText>
     </Card>
   );
 }

@@ -49,13 +49,13 @@ export default function OdometerSettings() {
       <Card>
         <AppText variant="label">最新の走行距離（実走行）</AppText>
         <AppText variant="heading">{latest ? `${km(latest.odoKm, unit)}（${fullDate(latest.date)}）` : '記録なし'}</AppText>
-        <AppText variant="caption">走行距離は「記録する」の「走行距離だけ」からいつでも記録できます。記録が増えるほど予測が正確になります。</AppText>
+        <AppText variant="caption">記録が増えるほど、予測が正確になります。</AppText>
       </Card>
 
       <SectionTitle>メーター交換の訂正</SectionTitle>
       <Card>
         <AppText variant="caption">
-          メーターを交換して表示の値が戻った場合に登録します。交換後に入力した値へ、交換前の走行分を足して計算します。
+          メーターを交換して数字が戻ったときに登録します（交換前の分を足して計算）。
         </AppText>
         <DateField label="交換した日" value={date} onChange={setDate} optional />
         <Field label="交換前のメーターの最終値" value={before} onChangeText={setBefore} keyboardType="number-pad" suffix={distanceUnitLabel(unit)} />

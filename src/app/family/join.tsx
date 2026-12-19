@@ -31,7 +31,7 @@ export default function JoinFamily() {
     <Screen>
       <Card>
         <AppText variant="caption">
-          家族のクルマの持ち主が「設定 → 家族で共有」で作った8文字の招待コードを入れてください。参加すると、そのクルマが「クルマの切り替え」に出ます。共有されたクルマは、あなたの台数に数えません。
+          持ち主から届いた8文字の招待コードを入れてください。参加したクルマは「クルマの切り替え」に出ます（あなたの台数には数えません）。
         </AppText>
       </Card>
       <Field label="招待コード" value={code} onChangeText={setCode} placeholder="ABCD-EFGH" autoCapitalize="characters" autoCorrect={false} maxLength={12} />

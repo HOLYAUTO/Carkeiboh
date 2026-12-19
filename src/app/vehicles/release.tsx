@@ -81,7 +81,7 @@ function Form({ vehicleId, vehicleName, nextVehicleId }: { vehicleId: string; ve
   return (
     <Screen>
       <AppText variant="caption">
-        「{vehicleName}」を手放したときの手続きです。記録はアプリから見えなくなりますが、消さずに残します（アカウントを削除したときは、すべて消えます）。
+        「{vehicleName}」を手放します。記録は見えなくなりますが、消さずに残します（アカウントを削除すると消えます）。
       </AppText>
 
       <SectionTitle>手放す理由</SectionTitle>
@@ -128,7 +128,7 @@ function Form({ vehicleId, vehicleName, nextVehicleId }: { vehicleId: string; ve
               <Divider />
               <ToggleRow
                 title="次の持ち主に記録を引き継げるようにする"
-                description="準備中の機能です。オンにすると、次の持ち主がこのクルマを登録して整備工場と連携したときに、オイル交換などの記録を見られるようにする予定です。氏名・連絡先・メモ・写真は渡しません。"
+                description="準備中。次の持ち主が整備工場と連携したとき、オイル交換などの記録を見られるようにする予定です。氏名・連絡先・メモ・写真は渡しません。"
                 value={shareHistory}
                 onChange={setShareHistory}
               />

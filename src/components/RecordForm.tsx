@@ -53,7 +53,7 @@ import {
   recordTaxes,
   type FormValues,
 } from './record-form/values';
-import { AppText, Button, Card, ChoiceChips, DateField, Field, Notice, ToggleRow } from './ui';
+import { AppText, Button, Card, ChoiceChips, DateField, Disclosure, Field, Notice, ToggleRow } from './ui';
 
 function litersText(n: number | null): string {
   return n == null ? '' : n.toLocaleString('ja-JP', { maximumFractionDigits: 2 });
@@ -460,9 +460,9 @@ export function RecordForm({
             odoKm != null && !Number.isFinite(odoKm)
               ? '数字で入力してください'
               : odoFromEstimate
-                ? 'これまでのペースからの見込みです。メーターの数字と違えば直してください。'
+                ? 'ペースからの見込み（メーターと違えば直す）'
                 : isFuel
-                  ? '満タンの給油で入れると、燃費を計算します。'
+                  ? '満タンなら燃費を計算'
                   : undefined
           }
         />
@@ -512,10 +512,10 @@ export function RecordForm({
             hint={
               isFuel
                 ? detailsOpen
-                  ? '給油量と単価を入れると、金額を自動で入れます。'
-                  : 'レシートの合計の金額です。'
+                  ? '給油量×単価で自動で入ります'
+                  : 'レシートの合計'
                 : isOil
-                  ? '入力すると維持費に1件として数えます。'
+                  ? '入れると維持費に数えます'
                   : undefined
             }
           />
@@ -535,7 +535,7 @@ export function RecordForm({
                 ? '金額より小さい数字を入れてください'
                 : !exemptManual && legalFees
                   ? legalFeesHint(legalFees)
-                  : '重量税・自賠責保険料・印紙代の合計です。請求書に書いてあれば入れてください。'
+                  : '重量税・自賠責保険料・印紙代の合計'
             }
           />
         )}
@@ -567,13 +567,13 @@ export function RecordForm({
         )}
         {economy && <FuelEconomyPreview kmPerLiter={economy.kmPerLiter} distanceKm={economy.distanceKm} liters={economy.liters} unit={unit} />}
         {economy && estimatedLiters != null && (
-          <AppText variant="caption">給油量は、金額と前回の単価からの見込みです。給油量を入れると、より正確になります。</AppText>
+          <AppText variant="caption">給油量は前回の単価からの見込み</AppText>
         )}
         {isOil && detailsOpen && <OilSpecNote vehicle={bundle.vehicle} />}
         {isOil && detailsOpen && (
           <ToggleRow
             title="フィルターも交換した"
-            description="オイルフィルターは別の周期で管理し、通知も別に出します。"
+            description="別の周期で管理します"
             value={filterChanged}
             onChange={(v) => update({ filterChanged: v })}
           />
@@ -592,7 +592,7 @@ export function RecordForm({
                 hint={
                   !interestOk
                     ? '金額より小さい数字を入れてください'
-                    : '返済予定表の「利息」の欄の額です。確定申告のまとめで、利息は経費（支払利息）、元金は経費にしない額として分けます。'
+                    : '返済予定表の「利息」の額（確定申告で経費に分けます）'
                 }
               />
             )}
@@ -608,21 +608,35 @@ export function RecordForm({
             />
           </>
         )}
-        {hasWork && (
-          <Field
-            label="交換した部品・作業（任意）"
-            value={parts}
-            onChangeText={(v) => update({ parts: v })}
-            maxLength={200}
-            placeholder="例：ワイパーゴム、バッテリー、エアコンフィルター"
-            hint="ワイパー・バッテリーなどの交換は「消耗品・空気圧」にも記録すると、次の目安をお知らせします。"
-          />
-        )}
-        {!isOil && !isOdoOnly && <Field label="メモ（任意）" value={note} onChangeText={(v) => update({ note: v })} maxLength={200} />}
-        {wear && <AppText variant="caption">費用は「整備」から記録してください。</AppText>}
-        {kind === 'maintenance' && (
-          <AppText variant="caption">オイル交換は「オイル交換」から記録してください（金額が二重に数えられるのを防ぐため）。</AppText>
-        )}
+        {(hasWork || (!isOil && !isOdoOnly)) &&
+          (() => {
+            const optional = (
+              <>
+                {hasWork && (
+                  <Field
+                    label="交換した部品・作業（任意）"
+                    value={parts}
+                    onChangeText={(v) => update({ parts: v })}
+                    maxLength={200}
+                    placeholder="例：ワイパーゴム、バッテリー、エアコンフィルター"
+                    hint="ワイパーなどは「消耗品」にも記録すると次の目安を通知"
+                  />
+                )}
+                {!isOil && !isOdoOnly && <Field label="メモ（任意）" value={note} onChangeText={(v) => update({ note: v })} maxLength={200} />}
+              </>
+            );
+            // 新しく記録するときは、任意の欄をふだん閉じる。読み取りで入った値は閉じた行に出す。
+            // 編集のときは入っている値が見えるよう開いたまま（開閉の切り替えで入力欄が作り直されないよう、target で分ける）
+            if (target) return optional;
+            const filled = [parts, note].map((v) => v.trim()).filter(Boolean).join('・');
+            return (
+              <Disclosure title={hasWork ? '部品・メモ（任意）' : 'メモ（任意）'} summary={filled || undefined}>
+                {optional}
+              </Disclosure>
+            );
+          })()}
+        {wear && <AppText variant="caption">費用は「整備」で記録</AppText>}
+        {kind === 'maintenance' && <AppText variant="caption">オイル交換は「オイル交換」で記録（二重に数えないため）</AppText>}
       </Card>
       {!detailsOpen && (
         <Card>

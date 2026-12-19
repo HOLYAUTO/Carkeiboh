@@ -87,7 +87,7 @@ function Form({ row, vehicles }: { row: EmergencyContactRow | undefined; vehicle
           <ChoiceChips options={vehicleOptions} value={vehicleId} onChange={setVehicleId} />
         </>
       )}
-      <AppText variant="caption">医療の情報（血液型・持病など）は、ここには入れないでください。端末のメディカル ID・緊急情報をお使いください。</AppText>
+      <AppText variant="caption">医療の情報（血液型・持病など）は入れず、端末のメディカル ID・緊急情報へ</AppText>
       <Button title="保存する" onPress={save} disabled={!valid || busy} loading={busy} />
       {row && <Button title="削除する" variant="destructive" onPress={remove} disabled={busy} />}
     </Screen>

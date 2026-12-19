@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { COST_LINE_LABELS, estimateAnnualCost, type PurchaseCandidate } from '@domain/purchase-compare.ts';
 import { POWERTRAIN_LABELS, POWERTRAINS, parseYearMonth, VEHICLE_CLASS_LABELS, VEHICLE_CLASSES, type Powertrain, type VehicleClass } from '@domain/vehicle-tax.ts';
 import { vehicleTaxSpec } from '@shared/db-mapping.ts';
-import { AppText, Button, Card, ChoiceChips, Divider, Field, Num, Screen, SectionTitle, Segmented } from '../../components/ui';
+import { AppText, Button, Card, ChoiceChips, Disclosure, Divider, Field, Num, Screen, SectionTitle, Segmented } from '../../components/ui';
 import { todayJst, useVehicle } from '../../lib/data';
 import { parseDecimal, parseInteger, yen } from '../../lib/format';
 import { spacing } from '../../theme';
@@ -105,9 +105,7 @@ export default function PurchaseCompare() {
 
   return (
     <Screen>
-      <AppText variant="caption">
-        候補のクルマの、1年あたりの維持費の目安を比べます。税金は車検証の項目（種別・排気量・車両重量・初度登録・燃料）から計算し、燃料代・保険・駐車場は入れた値で計算します。入れた値は保存しません。
-      </AppText>
+      <AppText variant="caption">候補の1年あたりの維持費を比べます（入れた値は保存しません）</AppText>
 
       <SectionTitle>比べた結果（1年あたり・目安）</SectionTitle>
       <Card>
@@ -117,20 +115,22 @@ export default function PurchaseCompare() {
             <Num size={18}>{yen(results[i].totalYen)}</Num>
           </View>
         ))}
-        <AppText variant="caption">計算できなかった項目・入れていない項目は合計に入りません（下の内訳に「—」で出ます）。</AppText>
+        <AppText variant="caption">入れていない項目は合計に入りません</AppText>
       </Card>
 
       <Segmented options={drafts.map((x, i) => ({ value: String(i), label: x.name.slice(0, 8) || `候補${i + 1}` }))} value={String(editing)} onChange={(v) => setEditing(Number(v))} />
 
       <Card style={{ gap: spacing.sm }}>
-        <AppText variant="heading">内訳</AppText>
-        {results[editing].lines.map((l) => (
-          <View key={l.key} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText variant="caption" style={{ flex: 1 }}>{`${COST_LINE_LABELS[l.key]}${l.assumed ? '（目安の値）' : ''}`}</AppText>
-            <Num>{l.yen != null ? yen(l.yen) : '—'}</Num>
-          </View>
-        ))}
-        {results[editing].heavyTax && <AppText variant="caption">初度登録から13年（ディーゼルは11年）を過ぎ、税金が重くなる額で計算しています。</AppText>}
+        {/* 内訳はふだん閉じ、入力欄を先に見せる */}
+        <Disclosure heading title="内訳" summary={`合計 ${yen(results[editing].totalYen)}`}>
+          {results[editing].lines.map((l) => (
+            <View key={l.key} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <AppText variant="caption" style={{ flex: 1 }}>{`${COST_LINE_LABELS[l.key]}${l.assumed ? '（目安の値）' : ''}`}</AppText>
+              <Num>{l.yen != null ? yen(l.yen) : '—'}</Num>
+            </View>
+          ))}
+        </Disclosure>
+        {results[editing].heavyTax && <AppText variant="caption">13年（ディーゼルは11年）を過ぎた重い税額で計算</AppText>}
         <Divider />
         <Field label="呼び名" value={d.name} onChangeText={(name) => set({ name })} maxLength={20} />
         <ChoiceChips options={VEHICLE_CLASSES.map((value) => ({ value, label: VEHICLE_CLASS_LABELS[value] }))} value={d.vehicleClass} onChange={(vehicleClass) => set({ vehicleClass })} />
@@ -157,9 +157,12 @@ export default function PurchaseCompare() {
           }}
         />
       )}
-      <AppText variant="caption">
-        目安です。実際の税額は、エコカー減税・グリーン化特例・お住まいの地域で変わります。自賠責は24か月の保険料の半分で計算しています。購入の前に、販売店の見積もりで確かめてください。
-      </AppText>
+      <AppText variant="caption">目安です。購入前に販売店の見積もりで確かめてください。</AppText>
+      <Disclosure title="計算について">
+        <AppText variant="caption">
+          税金は車検証の項目（種別・排気量・車両重量・初度登録・燃料）から計算し、燃料代・保険・駐車場は入れた値で計算します。実際の税額は、エコカー減税・グリーン化特例・お住まいの地域で変わります。自賠責は24か月の保険料の半分で計算しています。
+        </AppText>
+      </Disclosure>
     </Screen>
   );
 }

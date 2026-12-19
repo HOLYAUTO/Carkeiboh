@@ -88,17 +88,17 @@ export function VehiclePhoto({ vehicle }: { vehicle: VehicleRow }) {
         accessibilityLabel={`${vehicle.name}の写真を追加する`}
         onPress={openMenu}
         disabled={busy}
-        style={({ pressed }) => [styles.frame, styles.empty, pressed && { opacity: 0.6 }]}
+        style={({ pressed }) => [styles.emptyRow, pressed && { opacity: 0.6 }]}
       >
         {busy ? (
           <ActivityIndicator color={colors.accent} />
         ) : (
           <>
             <View style={styles.emptyIcon}>
-              <Ionicons name="car-sport-outline" size={28} color={colors.accentText} />
+              <Ionicons name="car-sport-outline" size={20} color={colors.accentText} />
             </View>
             <Text style={styles.emptyTitle}>愛車の写真を追加</Text>
-            <Text style={styles.emptyCaption}>撮影するか、撮っておいた写真から選べます</Text>
+            <Ionicons name="add" size={20} color={colors.textSecondary} style={{ marginLeft: 'auto' }} />
           </>
         )}
       </Pressable>
@@ -143,27 +143,29 @@ const useStyles = themedStyles((colors) =>
       overflow: 'hidden',
       backgroundColor: colors.surfaceVariant,
     },
-    empty: {
+    /** 写真がまだ無いときは、大きな枠を取らず1行で出す */
+    emptyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      minHeight: 56,
       backgroundColor: colors.card,
       borderWidth: 1.5,
       borderStyle: 'dashed',
       borderColor: colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.xs,
-      padding: spacing.lg,
+      borderRadius: radius.card,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
     },
     emptyIcon: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       backgroundColor: colors.accentSoft,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: spacing.xs,
     },
     emptyTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
-    emptyCaption: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary, textAlign: 'center' },
     center: { alignItems: 'center', justifyContent: 'center' },
     badge: {
       position: 'absolute',

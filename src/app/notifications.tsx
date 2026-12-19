@@ -9,6 +9,7 @@ import {
   AppText,
   Button,
   Card,
+  Disclosure,
   Divider,
   ListCard,
   ListRow,
@@ -28,15 +29,16 @@ import { spacing } from '../theme';
 import { alertError } from '../lib/alerts';
 import { withCode } from '../lib/error-codes';
 
-const ITEMS: { kind: ReminderKind; column: keyof VehicleRow; description: string }[] = [
+/** short はスイッチの下に出す短い時期、detail は「通知の時期（くわしく）」を開いたときに出す説明 */
+const ITEMS: { kind: ReminderKind; column: keyof VehicleRow; short: string; detail: string }[] = [
   // 距離はクルマの単位で出す（下の画面で差し替える）
-  { kind: 'oil', column: 'notify_oil', description: '推定の残りが{remaining}、目安日の1か月前・2週間前・当日（距離と期間の早い方）' },
-  { kind: 'filter', column: 'notify_filter', description: 'フィルターの周期で、オイル交換と同じタイミング' },
-  { kind: 'consumable', column: 'notify_consumables', description: 'ワイパー・エアクリーナーなどの目安日の2週間前・当日。空気圧の点検は当日だけ。予約済みの品目は止めます' },
-  { kind: 'shaken', column: 'notify_shaken', description: '満了の3か月前・2か月前・1か月前・7日前・当日' },
-  { kind: 'inspection', column: 'notify_inspection', description: '予定の2か月前・1か月前・7日前・当日（法定・任意）' },
-  { kind: 'insurance', column: 'notify_insurance', description: '自動車保険・自賠責の満期の2か月前・1か月前・14日前・7日前・前日' },
-  { kind: 'car_tax', column: 'notify_car_tax', description: '5月の納付時期（5月1日）' },
+  { kind: 'oil', column: 'notify_oil', short: '残り{remaining}・1か月前〜当日', detail: '推定の残りが{remaining}、目安日の1か月前・2週間前・当日（距離と期間の早い方）' },
+  { kind: 'filter', column: 'notify_filter', short: 'オイル交換と同じ時期', detail: 'フィルターの周期で、オイル交換と同じタイミング' },
+  { kind: 'consumable', column: 'notify_consumables', short: '2週間前・当日', detail: 'ワイパー・エアクリーナーなどの目安日の2週間前・当日。空気圧の点検は当日だけ。予約済みの品目は止めます' },
+  { kind: 'shaken', column: 'notify_shaken', short: '3か月前〜当日', detail: '満了の3か月前・2か月前・1か月前・7日前・当日' },
+  { kind: 'inspection', column: 'notify_inspection', short: '2か月前〜当日', detail: '予定の2か月前・1か月前・7日前・当日（法定・任意）' },
+  { kind: 'insurance', column: 'notify_insurance', short: '2か月前〜前日', detail: '自動車保険・自賠責の満期の2か月前・1か月前・14日前・7日前・前日' },
+  { kind: 'car_tax', column: 'notify_car_tax', short: '5月1日', detail: '5月の納付時期（5月1日）' },
 ];
 
 export default function Notifications() {
@@ -115,7 +117,7 @@ export default function Notifications() {
       {push && push !== 'granted' && push !== 'unsupported' && (
         <Card>
           <AppText variant="heading">通知を受け取る</AppText>
-          <AppText variant="caption">期限が近づいたら、日本時間の朝9時にお知らせします。</AppText>
+          <AppText variant="caption">期限が近づくと、朝9時にお知らせします。</AppText>
           <Button title="通知を許可する" onPress={enablePush} />
         </Card>
       )}
@@ -123,7 +125,7 @@ export default function Notifications() {
       <SectionTitle>直近の警告</SectionTitle>
       {alerts.length === 0 ? (
         <Card>
-          <AppText variant="caption">30日以内の期限や、過ぎている期限はありません。</AppText>
+          <AppText variant="caption">30日以内・期限切れなし</AppText>
         </Card>
       ) : (
         alerts.map((a) => (
@@ -140,15 +142,23 @@ export default function Notifications() {
           <ToggleRow
             key={item.kind}
             title={REMINDER_LABELS[item.kind]}
-            description={item.description.replace('{remaining}', km(SERVICE_REMAINING_KM_ALERT, vehicleUnit(vehicle)))}
+            description={item.short.replace('{remaining}', km(SERVICE_REMAINING_KM_ALERT, vehicleUnit(vehicle)))}
             value={pending[item.column] ?? (vehicle[item.column] as boolean)}
             onChange={(v) => toggle(item.column, v)}
           />
         ))}
       </ListCard>
-      <AppText variant="caption" style={{ marginHorizontal: spacing.xs }}>
-        通知は日本時間9:00に届きます。通知が届かなくても、期限はホームに必ず表示します。
-      </AppText>
+      <Card>
+        <Disclosure title="通知の時期（くわしく）">
+          {ITEMS.map((item) => (
+            <View key={item.kind} style={{ gap: 2 }}>
+              <AppText variant="label">{REMINDER_LABELS[item.kind]}</AppText>
+              <AppText variant="caption">{item.detail.replace('{remaining}', km(SERVICE_REMAINING_KM_ALERT, vehicleUnit(vehicle)))}</AppText>
+            </View>
+          ))}
+          <AppText variant="caption">通知は日本時間9:00に届きます。届かなくても、期限はホームに必ず出ます。</AppText>
+        </Disclosure>
+      </Card>
 
       <SectionTitle action={{ label: '一覧を見る', onPress: () => router.push('/announcements') }}>お知らせ</SectionTitle>
       {announcements.visible && announcements.visible.length > 0 && (
@@ -161,14 +171,14 @@ export default function Notifications() {
       <Card style={{ gap: 0, paddingVertical: spacing.sm }}>
         <ToggleRow
           title="アップデート・修正のお知らせ"
-          description="アプリの修正や新しい機能をホームでお知らせします。大切なお知らせは通知でも届きます。"
+          description="ホームに表示（大切なものは通知でも）"
           value
           disabled
         />
         <Divider />
         <ToggleRow
           title="たにぐち自動車の最新情報"
-          description="新しいサービス・キャンペーン・営業日のお知らせなどを、ホームと通知でお届けします。"
+          description="サービス・キャンペーン・営業日（ホームと通知）"
           value={pendingShopNews ?? announcements.prefs?.shopNewsOptIn === true}
           onChange={toggleShopNews}
           disabled={!announcements.prefs}
@@ -191,9 +201,9 @@ export default function Notifications() {
       </Card>
 
       {recent.length > 0 && (
-        <>
-          <SectionTitle>最近届いた通知</SectionTitle>
-          <Card style={{ gap: spacing.sm }}>
+        // 届いた通知の履歴は畳み、閉じた行には最新の1件の見出しを出す
+        <Card style={{ gap: spacing.sm }}>
+          <Disclosure heading title="最近届いた通知" summary={recent[0].title}>
             {recent.slice(0, 10).map((n, i) => (
               <View key={n.id} style={{ gap: 2 }}>
                 {i > 0 && <Divider />}
@@ -201,8 +211,8 @@ export default function Notifications() {
                 <AppText variant="caption">{n.body}</AppText>
               </View>
             ))}
-          </Card>
-        </>
+          </Disclosure>
+        </Card>
       )}
     </Screen>
   );

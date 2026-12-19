@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { ManualRecordGroups, PhotoRecordCard, PrimaryRecordButtons } from '../../components/RecordMenu';
-import { AppText, Card, Divider, ListRow, Notice, Screen, ScreenHeader, SectionTitle } from '../../components/ui';
+import { Card, Divider, ListRow, Notice, Screen, ScreenHeader, SectionTitle } from '../../components/ui';
 import { useVehicle, useVehicleRole } from '../../lib/data';
 import { NotificationsButton } from '../../components/NotificationsButton';
 
@@ -31,11 +31,10 @@ export default function Record() {
       <PhotoRecordCard />
       <SectionTitle>手で入力する</SectionTitle>
       <ManualRecordGroups />
-      <AppText variant="caption">入力画面でも、写真（レシート・メーター）や音声から入力できます。</AppText>
       <Card style={{ paddingVertical: 4 }}>
-        <ListRow title="掛けカードの明細から給油をまとめて登録" detail="月の明細の写真を読み取ります" onPress={() => router.push('/records/fuel-statement')} />
+        <ListRow title="掛けカードの明細から給油をまとめて登録" onPress={() => router.push('/records/fuel-statement')} />
         <Divider />
-        <ListRow title="記録の一覧" detail="編集・削除はこちらから" onPress={() => router.push('/records')} />
+        <ListRow title="記録の一覧・編集" onPress={() => router.push('/records')} />
       </Card>
     </Screen>
   );

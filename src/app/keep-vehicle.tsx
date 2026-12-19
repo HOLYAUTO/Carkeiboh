@@ -106,7 +106,7 @@ export default function KeepVehicle() {
 
       <Button title={full ? 'このクルマを残す' : `このクルマを残す（あと${limit - chosen.length}台選べます）`} onPress={confirm} disabled={chosen.length === 0} loading={busy} />
       <AppText variant="caption" style={{ textAlign: 'center' }}>
-        すべてのクルマを使い続けるには、複数台プランを申し込んでください。
+        すべて使い続けるなら複数台プランへ
       </AppText>
       <Button title="複数台プランを見る" variant="secondary" onPress={() => router.push('/plan')} />
     </Screen>

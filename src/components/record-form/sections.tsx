@@ -16,7 +16,7 @@ export function PaymentFields({ onAccount, onChange, showStatementLink }: { onAc
       <Segmented options={PAYMENT_OPTIONS} value={onAccount ? 'on_account' : 'now'} onChange={(v) => onChange(v === 'on_account')} />
       {onAccount && (
         <>
-          <AppText variant="caption">掛けカードの請求書の税抜の単価を入れてください。消費税などはアプリで足します。</AppText>
+          <AppText variant="caption">税抜の単価を入れる（消費税はアプリで足します）</AppText>
           {showStatementLink && <Button title="月の明細からまとめて登録する" variant="plain" onPress={() => router.push('/records/fuel-statement')} />}
         </>
       )}
@@ -29,12 +29,12 @@ const WEAR_FORM: Record<WearKind, { replaced: string; remaining: string; hint: s
   tire: {
     replaced: 'タイヤを交換した',
     remaining: '溝の深さ（いちばん浅いところ・任意）',
-    hint: '分からなければ空欄で大丈夫です。新品は8mm前後、1.6mm でスリップサインが出ます。',
+    hint: '分からなければ空欄でOK（新品8mm前後・1.6mmで交換）',
   },
   brake: {
     replaced: 'ブレーキパッドを交換した',
     remaining: 'パッドの厚さ（いちばん薄いところ・任意）',
-    hint: '整備工場で言われた数字を入れてください。分からなければ空欄で大丈夫です。',
+    hint: '整備工場で言われた数字。分からなければ空欄でOK',
   },
 };
 
@@ -56,7 +56,7 @@ export function WearFields({
   const form = WEAR_FORM[kind];
   return (
     <>
-      <ToggleRow title={form.replaced} description="点検・確認だけなら、オフのまま記録します。" value={replaced} onChange={onReplaced} />
+      <ToggleRow title={form.replaced} description="点検だけならオフ" value={replaced} onChange={onReplaced} />
       <Field
         label={form.remaining}
         value={remaining}
@@ -89,8 +89,8 @@ export function TaxSpecNotice({
         {specComplete && reason
           ? reason
           : specComplete
-          ? `このクルマ（${specLabel}）の${tax}は自動で計算できません。${kind === 'car_tax' ? '納付書' : '請求書'}の金額を入れてください。`
-          : `車検証の内容を入れると、${tax}を自動で計算します。`}
+          ? `${tax}は自動で計算できません（${specLabel}）。${kind === 'car_tax' ? '納付書' : '請求書'}の金額を入れてください`
+          : `車検証を入れると${tax}を自動で計算`}
       </AppText>
       {!specComplete && <Button title="車検証の内容を入れる" variant="secondary" onPress={() => router.push('/settings/certificate')} />}
     </>

@@ -70,7 +70,7 @@ export default function Announcements() {
         <Card style={{ gap: spacing.sm }}>
           <AppText variant="heading">たにぐち自動車の最新情報</AppText>
           <AppText variant="caption">
-            受け取らない設定です。新しいサービス・キャンペーン・営業日のお知らせなどを、ホームと通知でお届けします。通知タブからいつでも止められます。
+            いまは受け取らない設定です。サービス・キャンペーン・営業日のお知らせが届きます（いつでも止められます）。
           </AppText>
           <Button title="受け取る" variant="secondary" loading={busy} onPress={optIn} />
         </Card>
@@ -78,12 +78,12 @@ export default function Announcements() {
 
       {items.length === 0 ? (
         <Card>
-          <EmptyState icon="megaphone-outline" title="お知らせはまだありません" description="アプリの修正や新しい機能をお知らせします。" />
+          <EmptyState icon="megaphone-outline" title="お知らせはまだありません" description="修正や新しい機能をお知らせします" />
         </Card>
       ) : (
         <ListCard>
           {items.map((a) => (
-            <AnnouncementRow key={a.id} announcement={a} isNew={seenAt == null || Date.parse(a.published_at) > seenAt} showBody />
+            <AnnouncementRow key={a.id} announcement={a} isNew={seenAt == null || Date.parse(a.published_at) > seenAt} />
           ))}
         </ListCard>
       )}

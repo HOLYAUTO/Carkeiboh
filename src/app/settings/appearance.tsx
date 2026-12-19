@@ -11,7 +11,7 @@ export default function Appearance() {
 
   return (
     <Screen>
-      <AppText variant="caption">選ぶとすぐに反映します。この端末に保存され、次に開いたときも同じ色で表示します。</AppText>
+      <AppText variant="caption">選ぶとすぐ反映（この端末に保存）</AppText>
 
       {/* 今の色で、ホームの主な部品を小さく並べて見せる */}
       <View accessibilityLabel="見本" style={{ gap: spacing.sm }}>
@@ -52,9 +52,9 @@ export default function Appearance() {
         </View>
       </Card>
       <AppText variant="caption" style={{ marginHorizontal: spacing.xs }}>
-        期限切れなどの注意の表示は、どの色を選んでも見分けやすいよう
+        注意の表示は、どの色でも
         <Text style={{ color: colors.caution, fontFamily: fonts.semibold }}>琥珀色</Text>
-        のままにしています。
+        です。
       </AppText>
     </Screen>
   );

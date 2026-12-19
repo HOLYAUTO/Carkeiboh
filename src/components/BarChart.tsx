@@ -31,8 +31,9 @@ export function MonthlyBarChart({ data, currentMonth }: { data: { month: string;
                 backgroundColor: current ? colors.accent : colors.surfaceVariant,
               }}
             />
-            <AppText variant="caption" style={current ? { color: colors.text } : undefined}>
-              {Number(d.month.slice(5))}月
+            <AppText variant="caption" numberOfLines={1} style={current ? { color: colors.text } : undefined}>
+              {/* 12か月並ぶと「10月」が2行に割れるので、7か月以上のときは数字だけにする（読み上げは「○月」のまま） */}
+              {visible.length > 6 ? Number(d.month.slice(5)) : `${Number(d.month.slice(5))}月`}
             </AppText>
           </View>
         );

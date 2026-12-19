@@ -6,7 +6,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { EXPENSE_CATEGORY_LABELS, type ExpenseCategory } from '@domain/costs.ts';
 import { FUEL_TYPE_LABELS } from '@domain/fuel.ts';
 import type { RecordDraft } from '@shared/record-draft.ts';
-import { AppText, Badge, Button, Card, Divider, Notice, Num, QueryFallback, Screen } from '../../components/ui';
+import { AppText, Badge, Button, Card, Disclosure, Divider, Notice, Num, QueryFallback, Screen } from '../../components/ui';
 import { PAID_NOW, saveExpense, useInvalidate, useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, yen } from '../../lib/format';
 import { pickPhotos } from '../../lib/photo';
@@ -178,11 +178,10 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
 
   return (
     <Screen>
-      <AppText>レシートを撮るか、ためておいたレシートの写真を選ぶと、読み取って登録します（アルバムからは一度に{MAX_PHOTOS}枚まで）。</AppText>
-      <Button title="レシートを撮る" variant={items.length > 0 ? 'secondary' : 'primary'} loading={!!progress} onPress={() => read('camera')} />
+            <Button title="レシートを撮る" variant={items.length > 0 ? 'secondary' : 'primary'} loading={!!progress} onPress={() => read('camera')} />
       <Button title={items.length > 0 ? 'さらにアルバムから選ぶ' : 'アルバムから選ぶ（何枚でも）'} variant="secondary" disabled={!!progress} onPress={() => read('library')} />
       {progress && <AppText variant="caption">{progress}</AppText>}
-      {items.length > 0 && <Notice title="読み取った内容を確認してください">写真と見比べてから登録してください。足りないものは「開いて入力」から1枚ずつ入れられます。</Notice>}
+      {items.length > 0 && <Notice title="読み取った内容を確認してください">写真と見比べてから登録してください。</Notice>}
       {items.length > 0 && (
         <Card>
           {items.map((it, i) => {
@@ -221,7 +220,7 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
                   )}
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText variant="caption">{detail}</AppText>
-                    {it.split && <AppText variant="caption">{`1枚のレシートを項目ごとに分けた ${it.split.count}件のうち ${it.split.index}件目`}</AppText>}
+                    {it.split && <Badge label={`分けた ${it.split.index}/${it.split.count}`} tone="neutral" />}
                     {d?.parts && <AppText variant="caption">{d.parts}</AppText>}
                     {it.done && <Badge label="登録済み" tone="accent" />}
                     {!it.done && it.duplicate && <Badge label="登録済みと思われます" tone="neutral" />}
@@ -236,9 +235,15 @@ function Receipts({ bundle }: { bundle: VehicleBundle }) {
         </Card>
       )}
       {selected.length > 0 && <Button title={`${selected.length}件を登録する`} loading={busy} onPress={save} />}
-      <AppText variant="caption">
-        写真は読み取りだけに使い、保存しません。1枚のレシートにオイル交換と整備など違う項目が混ざっていれば、項目ごとに分けて並べます。オイル交換・走行距離のレシートは、走行距離を入れるため1枚ずつ開いて入力します。
-      </AppText>
+      {/* 写真を保存しないことは、個人情報に関わるので開いたまま出す */}
+      <AppText variant="caption">写真は読み取りだけに使い、保存しません</AppText>
+      <Card style={{ paddingVertical: 4 }}>
+        <Disclosure title="くわしく">
+          <AppText variant="caption">
+            {`アルバムからは一度に${MAX_PHOTOS}枚まで。違う項目が混ざったレシートは、項目ごとに分けて並べます。オイル交換・走行距離のレシートは、走行距離を入れるため1枚ずつ開いて入力します。`}
+          </AppText>
+        </Disclosure>
+      </Card>
     </Screen>
   );
 }

@@ -45,9 +45,9 @@ export default function Vehicles() {
       </ListCard>
 
       <ListCard>
-        <ListRow title="過去に所有したクルマ" detail="手放したクルマの記録を見返す" onPress={() => router.push('/vehicles/past')} />
+        <ListRow title="過去に所有したクルマ" onPress={() => router.push('/vehicles/past')} />
         <Divider />
-        <ListRow title="招待コードで参加する" detail="家族のクルマを共有してもらう" onPress={() => router.push('/family/join')} />
+        <ListRow title="家族のクルマに招待コードで参加" onPress={() => router.push('/family/join')} />
       </ListCard>
 
       <SectionTitle>クルマを追加</SectionTitle>
@@ -55,14 +55,14 @@ export default function Vehicles() {
         <Badge label={planName === 'plus' ? vehicleLimit == null ? '複数台プラン・台数の上限なし' : `複数台プラン・${vehicleLimit}台まで` : `無料プラン・${vehicleLimit}台まで`} tone={planName === 'plus' ? 'accent' : 'neutral'} />
         <AppText variant="caption">
           {canAdd
-            ? `${vehicleLimit == null ? '台数の上限なく' : `あと${vehicleLimit - owned.length}台`}登録できます。家族のクルマもまとめて、1台ずつ記録・通知を管理できます。`
+            ? `${vehicleLimit == null ? '上限なく' : `あと${vehicleLimit - owned.length}台`}登録できます`
             : planName === 'plus'
-              ? `登録できるのは${vehicleLimit}台までです。手放したクルマは「車両情報と周期」の「このクルマを手放す」から外せます。`
-              : `${(vehicleLimit ?? FREE_VEHICLE_LIMIT) + 1}台目からは複数台プラン（有料）で登録できます。`}
+              ? `${vehicleLimit}台まで。手放したクルマは「車両情報と周期」から外せます`
+              : `${(vehicleLimit ?? FREE_VEHICLE_LIMIT) + 1}台目からは複数台プラン（有料）`}
         </AppText>
         {plan.data.suspendedRestorable + plan.data.suspendedNeedsFee > 0 && (
           <AppText variant="caption">
-            休止中のクルマが{plan.data.suspendedRestorable + plan.data.suspendedNeedsFee}台あります（データは残っています）。表示を戻すには「複数台プラン」をご覧ください{canAdd && planName === 'free' ? '（無料プランの枠でも戻せます）' : ''}。
+            休止中 {plan.data.suspendedRestorable + plan.data.suspendedNeedsFee}台（データは残っています）。戻すには「複数台プラン」へ{canAdd && planName === 'free' ? '（無料の枠でも戻せます）' : ''}
           </AppText>
         )}
         <ListRow

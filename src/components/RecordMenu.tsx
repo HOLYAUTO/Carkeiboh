@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { kindLabel } from '../lib/record-kinds';
 import { PRIMARY_KINDS, RECORD_GROUPS, type RecordMenuEntry, type RecordMenuGroup } from '../lib/record-menu';
 import { cardShadow, fonts, MIN_TAP, radius, spacing, useColors } from '../theme';
-import { AppText, Card, Divider, ListRow } from './ui';
+import { Card, Divider, ListRow } from './ui';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -72,16 +72,28 @@ export function PhotoRecordCard() {
         <Ionicons name="camera" size={22} color={colors.onAccent} />
         <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: colors.onAccent }}>写真で記録する</Text>
       </Pressable>
-      <AppText variant="caption">
-        整備・車検・駐車場などの維持費は、レシートや整備明細を撮るだけ。項目を読み取り、オイル交換と整備のように混ざっていれば分けて並べます。
-      </AppText>
+      {/* 説明文の代わりに、撮れるものをアイコンで示す */}
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.lg }}>
+        {(
+          [
+            ['receipt-outline', 'レシート'],
+            ['construct-outline', '整備明細'],
+            ['car-outline', '駐車場'],
+          ] as const
+        ).map(([icon, label]) => (
+          <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name={icon} size={14} color={colors.textSecondary} />
+            <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary }}>{label}</Text>
+          </View>
+        ))}
+      </View>
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: '/records/receipts', params: { album: '1' } })}
         style={({ pressed }) => ({ minHeight: MIN_TAP, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, opacity: pressed ? 0.6 : 1 })}
       >
         <Ionicons name="images-outline" size={18} color={colors.accentText} />
-        <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: colors.accentText }}>アルバムから選ぶ（何枚でもまとめて）</Text>
+        <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: colors.accentText }}>アルバムから選ぶ（複数可）</Text>
       </Pressable>
     </Card>
   );
@@ -129,7 +141,7 @@ export function ManualRecordGroups() {
               })}
             >
               <Ionicons name={group.icon as IconName} size={22} color={colors.accentText} />
-              <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text }}>{group.title}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text }}>{group.title}</Text>
               {!single && <Ionicons name={selected ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />}
             </Pressable>
           );

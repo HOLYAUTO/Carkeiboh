@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { diffDays, formatDaysLeft } from '@domain/dates.ts';
+import { SOON_DAYS } from '@domain/reminders.ts';
 import { formatKmPerLiter, fuelEconomySegments } from '@domain/fuel.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { AppText, Card, Num } from './ui';
@@ -23,6 +25,8 @@ export function VehicleFacts({ data, owner }: { data: VehicleBundle; owner: bool
   }, [expenses, meterReplacements]);
 
   const daysLeft = shakenOn ? diffDays(today, shakenOn) : null;
+  const shakenNear = daysLeft != null && daysLeft <= SOON_DAYS;
+  const fuelDiff = economy.latest && economy.previous ? economy.latest.kmPerLiter - economy.previous.kmPerLiter : null;
   const shakenPress = owner ? () => router.push('/settings/deadlines') : undefined;
 
   return (
@@ -36,30 +40,41 @@ export function VehicleFacts({ data, owner }: { data: VehicleBundle; owner: bool
         disabled={!shakenPress}
         style={({ pressed }) => [{ flex: 1, gap: 2 }, pressed && { opacity: 0.7 }]}
       >
-        <AppText variant="label">車検日</AppText>
-        <Num size={20}>{shakenOn ? fullDate(shakenOn) : '未登録'}</Num>
-        <AppText variant="caption" style={daysLeft != null && daysLeft < 0 ? { color: colors.caution } : undefined}>
-          {daysLeft != null ? formatDaysLeft(daysLeft) : owner ? '満了日を登録する' : '持ち主が登録すると表示'}
-        </AppText>
+        <AppText variant="label">車検まで</AppText>
+        {/* 判断に使うのは「あと何日か」なので、日数を大きく、日付を小さくする。30日以内・超過は注意の色 */}
+        <Num size={22} style={shakenNear ? { color: colors.caution } : undefined}>
+          {daysLeft != null ? (daysLeft >= 0 ? `あと${daysLeft}日` : `${-daysLeft}日超過`) : '未登録'}
+        </Num>
+        <AppText variant="caption">{shakenOn ? fullDate(shakenOn) : owner ? '満了日を登録する' : '持ち主が登録すると表示'}</AppText>
       </Pressable>
       <View style={{ width: 1, backgroundColor: colors.border, marginHorizontal: spacing.md }} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
-          economy.latest ? `今回の燃費 ${formatKmPerLiter(economy.latest.kmPerLiter)}。給油・燃費を見る` : '今回の燃費 まだ計算できません'
+          economy.latest
+            ? `今回の燃費 ${formatKmPerLiter(economy.latest.kmPerLiter)}${economy.previous ? `、前回 ${formatKmPerLiter(economy.previous.kmPerLiter)}` : ''}。給油・燃費を見る`
+             : '今回の燃費 まだ計算できません'
         }
         onPress={() => router.push('/costs')}
         style={({ pressed }) => [{ flex: 1, gap: 2 }, pressed && { opacity: 0.7 }]}
       >
         <AppText variant="label">今回の燃費</AppText>
-        <Num size={20}>{economy.latest ? formatKmPerLiter(economy.latest.kmPerLiter) : '—'}</Num>
-        <AppText variant="caption">
-          {economy.latest
-            ? economy.previous
-              ? `前回 ${formatKmPerLiter(economy.previous.kmPerLiter)}`
-              : `${fullDate(economy.latest.to)} の満タン給油`
-            : '満タン給油を2回記録すると表示'}
-        </AppText>
+        <Num size={22}>{economy.latest ? formatKmPerLiter(economy.latest.kmPerLiter) : '—'}</Num>
+        {fuelDiff != null && economy.previous ? (
+          // 前回との差を矢印で（悪くなったときは注意の色）
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <Ionicons
+              name={fuelDiff < 0 ? 'arrow-down' : fuelDiff > 0 ? 'arrow-up' : 'remove'}
+              size={12}
+              color={fuelDiff < 0 ? colors.caution : colors.textSecondary}
+            />
+            <AppText variant="caption" style={fuelDiff < 0 ? { color: colors.caution } : undefined}>
+              {`前回より ${fuelDiff > 0 ? '+' : ''}${fuelDiff.toFixed(1)}km/L`}
+            </AppText>
+          </View>
+        ) : (
+          <AppText variant="caption">{economy.latest ? `${fullDate(economy.latest.to)} の満タン給油` : '満タン給油を2回記録すると表示'}</AppText>
+        )}
       </Pressable>
     </Card>
   );

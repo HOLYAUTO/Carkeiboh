@@ -26,7 +26,7 @@ export function FuelStationPrompt({ data }: { data: VehicleBundle }) {
   return (
     <Card>
       <AppText variant="heading">{`${station.name}にいます`}</AppText>
-      <AppText>給油したら、そのまま記録できます（日付・スタンド名・油種は入れておきます）。</AppText>
+      <AppText variant="caption">日付・スタンド名・油種は入れておきます</AppText>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <View style={{ flex: 1 }}>
           <Button

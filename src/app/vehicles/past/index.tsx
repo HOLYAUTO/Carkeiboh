@@ -21,7 +21,7 @@ export default function PastVehicles() {
   if (past.data.length === 0) {
     return (
       <Screen>
-        <EmptyState icon="car-outline" title="手放したクルマはありません" description="乗り換え・廃車で手放したクルマの記録は、消さずにここに残ります。" />
+        <EmptyState icon="car-outline" title="手放したクルマはありません" description="手放したクルマの記録は、消さずにここに残ります" />
       </Screen>
     );
   }
@@ -41,10 +41,9 @@ export default function PastVehicles() {
       </ListCard>
       <Card>
         <AppText variant="caption">
-          手放したクルマの記録は、アカウントを削除するまで消さずに保管しています。
           {plan.data.plan === 'plus'
-            ? '複数台プランでは、すべてのクルマの記録を見返せます。'
-            : `無料プランで見返せるのは、手放してから${PAST_VEHICLE_FREE_YEARS}年以内の、いちばん新しく手放した1台です。${locked ? 'ほかのクルマは、複数台プランで見返せます（記録は消えていません）。' : ''}`}
+            ? 'すべてのクルマの記録を見返せます（アカウントを削除するまで保管）'
+            : `無料プランで見返せるのは、手放して${PAST_VEHICLE_FREE_YEARS}年以内の最新の1台。${locked ? 'ほかも記録は消えていません（複数台プランで見返せます）' : '記録はアカウントを削除するまで保管'}`}
         </AppText>
         {locked && <ListRow title="複数台プランを見る" onPress={() => router.push('/plan')} />}
       </Card>

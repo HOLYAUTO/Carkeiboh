@@ -49,7 +49,7 @@ function Form({ settings, vehicle }: { settings: CelebrationSettings; vehicle: V
   return (
     <Screen>
       <AppText variant="caption">
-        誕生日・納車記念日・走行距離の節目（メーターの単位で1万ごと。1万km・1万mile など）に、ホームに花束のカードを出してお祝いします。登録はどれも任意です。
+        誕生日・納車記念日・走行距離の節目（1万ごと）に、ホームでお祝いします（どれも任意）。
       </AppText>
       <Card>
         <ToggleRow title="お祝いの通知" description="その日の朝に通知でもお知らせします" value={notify} onChange={setNotify} />
@@ -57,7 +57,7 @@ function Form({ settings, vehicle }: { settings: CelebrationSettings; vehicle: V
 
       <SectionTitle>あなたの誕生日（任意）</SectionTitle>
       <Card>
-        <AppText variant="caption">月と日だけを保存します（生まれた年は聞きません）。消すときは月を選び直して日を空にしてください。</AppText>
+        <AppText variant="caption">月と日だけを保存します（年は聞きません）。消すときは月を選び直して日を空に。</AppText>
         <ChoiceChips options={MONTHS} value={month} onChange={(v) => setMonth(v === month ? null : v)} />
         <Field label="日" value={dayText} onChangeText={setDayText} keyboardType="number-pad" suffix="日" maxLength={2} hint={birthdayValid ? undefined : '月と日を正しく入れてください'} />
       </Card>
@@ -65,7 +65,7 @@ function Form({ settings, vehicle }: { settings: CelebrationSettings; vehicle: V
       <SectionTitle>{`納車日（${vehicle.name}・任意）`}</SectionTitle>
       <Card>
         <DateField label="納車した日" value={deliveredOn} onChange={setDeliveredOn} optional />
-        <AppText variant="caption">{`未入力のときは、「車両情報と周期」の購入した日${vehicle.purchased_on ? `（${vehicle.purchased_on}）` : ''}を使います。`}</AppText>
+        <AppText variant="caption">{`未入力なら購入した日${vehicle.purchased_on ? `（${vehicle.purchased_on}）` : ''}を使います`}</AppText>
       </Card>
 
       <Button title="保存する" onPress={save} disabled={!birthdayValid || busy} loading={busy} />

@@ -121,7 +121,7 @@ export default function FuelDetectChoice() {
 
   return (
     <Screen>
-      <AppText>ガソリンスタンドに来たら、給油の記録をお知らせできます。知らせ方を選んでください。あとから設定で変えられます。</AppText>
+      <AppText>スタンドに来たときの、給油の知らせ方を選んでください（あとで設定から変えられます）</AppText>
       {OPTIONS.map((o) => {
         const on = selected === o.mode;
         return (

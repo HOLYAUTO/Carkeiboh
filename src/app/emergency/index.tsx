@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Linking, View } from 'react-native';
-import { AppText, Button, Card, EmptyState, Notice, QueryFallback, Screen, SectionTitle } from '../../components/ui';
+import { AppText, Button, Card, Disclosure, EmptyState, Notice, QueryFallback, Screen, SectionTitle } from '../../components/ui';
 import { alertError } from '../../lib/alerts';
 import { EMERGENCY_KIND_LABELS, useEmergencyContacts, useVehicles, type EmergencyContactRow } from '../../lib/data';
 import { dialUrl } from '../../lib/emergency';
@@ -30,7 +30,7 @@ export default function EmergencyContacts() {
         <EmptyState
           icon="call-outline"
           title="連絡先が登録されていません"
-          description="保険証券・会員証にある、事故の受付やロードサービスの電話番号を登録しておくと、ここからすぐ電話できます。"
+          description="保険会社・ロードサービスの番号を入れておくと、ここからすぐ電話できます。"
           action={{ label: '連絡先を登録する', onPress: () => edit() }}
         />
       ) : (
@@ -50,11 +50,13 @@ export default function EmergencyContacts() {
         </>
       )}
 
-      <SectionTitle>医療の情報について</SectionTitle>
+      {/* 事故・故障のときにすること（下）は安全に関わるので開いたまま。医療の情報の案内は畳む */}
       <Card>
-        <AppText variant="caption">
-          血液型・持病・服薬などの医療の情報は、イジログでは預かりません。iPhone は「ヘルスケア」アプリのメディカル ID、Android は「緊急情報」に登録すると、ロック中の画面から救急隊などが見られます。登録した内容の正しさは、ご自身で確かめてください。
-        </AppText>
+        <Disclosure title="医療の情報について" summary="イジログでは預かりません">
+          <AppText variant="caption">
+            血液型・持病・服薬などの医療の情報は、イジログでは預かりません。iPhone は「ヘルスケア」アプリのメディカル ID、Android は「緊急情報」に登録すると、ロック中の画面から救急隊などが見られます。登録した内容の正しさは、ご自身で確かめてください。
+          </AppText>
+        </Disclosure>
       </Card>
       <SectionTitle>事故・故障のときにすること</SectionTitle>
       <Card>

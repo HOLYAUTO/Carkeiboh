@@ -122,7 +122,7 @@ function LedraRecord({ bundle, row, expense }: { bundle: VehicleBundle; row: Oil
           <AppText variant="heading">オイル交換</AppText>
           <Badge label="証明付き" />
         </View>
-        <AppText variant="caption">整備工場の記録（Ledra）から取り込んだ記録です。内容は変更できません。</AppText>
+        <AppText variant="caption">整備工場の記録（Ledra）から。変更できません</AppText>
         <Info label="作業日" value={fullDate(row.performed_on)} />
         <Info label="走行距離（ODO）" value={km(row.odo_km, vehicleUnit(bundle.vehicle))} />
         <Info label="オイル交換" value={row.oil_changed ? 'あり' : 'なし'} />
@@ -135,7 +135,7 @@ function LedraRecord({ bundle, row, expense }: { bundle: VehicleBundle; row: Oil
         </Card>
       ) : (
         <Card>
-          <Field label="金額（任意）" value={amount} onChangeText={setAmount} keyboardType="number-pad" suffix="円" hint="入力すると維持費に1件として数えます。" />
+          <Field label="金額（任意）" value={amount} onChangeText={setAmount} keyboardType="number-pad" suffix="円" hint="入れると維持費に数えます" />
           <Button title="金額を保存する" disabled={!valid} loading={busy} onPress={save} />
         </Card>
       )}
@@ -152,7 +152,7 @@ function LedraExpenseRecord({ bundle, row }: { bundle: VehicleBundle; row: Expen
           <AppText variant="heading">{EXPENSE_CATEGORY_LABELS[row.category]}</AppText>
           <Badge label="証明付き" />
         </View>
-        <AppText variant="caption">整備工場の記録（Ledra）から取り込んだ金額です。内容は変更できません。</AppText>
+        <AppText variant="caption">整備工場の記録（Ledra）から。変更できません</AppText>
         <Info label="作業日" value={fullDate(row.spent_on)} />
         {row.odo_km != null && <Info label="走行距離（ODO）" value={km(row.odo_km, vehicleUnit(bundle.vehicle))} />}
         <Info label="金額" value={yen(row.amount_yen)} />
@@ -172,7 +172,7 @@ function LedraWearRecord({ bundle, row }: { bundle: VehicleBundle; row: WearChec
           <AppText variant="heading">{wearTitle(row)}</AppText>
           <Badge label="証明付き" />
         </View>
-        <AppText variant="caption">整備工場の記録（Ledra）から取り込んだ記録です。内容は変更できません。</AppText>
+        <AppText variant="caption">整備工場の記録（Ledra）から。変更できません</AppText>
         <Info label="作業日" value={fullDate(row.performed_on)} />
         {row.odo_km != null && <Info label="走行距離（ODO）" value={km(row.odo_km, vehicleUnit(bundle.vehicle))} />}
         <Info label={row.kind === 'tire' ? '溝の深さ' : 'パッドの厚さ'} value={row.remaining_mm != null ? `${Number(row.remaining_mm)}mm` : '—'} />

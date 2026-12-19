@@ -7,7 +7,7 @@ import { HEALTH_AREA_LABELS, HEALTH_LEVEL_LABELS, vehicleHealthReport, type Heal
 import { effectiveOdo } from '@domain/odo.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { RecallMatches } from '../../components/RecallMatches';
-import { AppText, Badge, Button, Card, Divider, Num, QueryFallback, Screen, SectionTitle, ToggleRow } from '../../components/ui';
+import { AppText, Badge, Button, Card, Disclosure, Divider, Num, QueryFallback, Screen, SectionTitle, ToggleRow } from '../../components/ui';
 import { alertError } from '../../lib/alerts';
 import { fuelFills, useVehicleBundle, useVehicleCertificate, useVehicleRole, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, yen } from '../../lib/format';
@@ -62,6 +62,9 @@ function Report({ data }: { data: VehicleBundle }) {
     });
   }, [data, state, today, vehicle]);
 
+  const needsLook = report.items.filter((i) => i.level === 'attention' || i.level === 'soon');
+  const others = report.items.filter((i) => i.level !== 'attention' && i.level !== 'soon');
+
   const ranking = useMemo(
     () => costRanking(data.expenses.map((e) => ({ date: e.spent_on, amountYen: e.amount_yen, category: e.category })), today),
     [data.expenses, today],
@@ -96,26 +99,25 @@ function Report({ data }: { data: VehicleBundle }) {
           <Badge label={`問題なし ${report.counts.ok}`} tone="accent" />
           <Badge label={`記録なし ${report.counts.unknown}`} tone="neutral" />
         </View>
-        <AppText variant="caption">
-          記録・期限・走行ペースから計算した目安です。クルマを見て確かめたものではありません。気になるときは整備工場で点検を受けてください。
-        </AppText>
+        <AppText variant="caption">記録から計算した目安です。気になるときは整備工場で点検を。</AppText>
       </Card>
 
-      {report.items.map((item) => (
-        <Card key={`${item.area}-${item.label}`} style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-            <View style={{ flex: 1 }}>
-              <AppText variant="label">{HEALTH_AREA_LABELS[item.area]}</AppText>
-              <AppText variant="heading">{item.label}</AppText>
-            </View>
-            <Badge label={HEALTH_LEVEL_LABELS[item.level]} tone={LEVEL_TONE[item.level]} />
-          </View>
-          <AppText variant="caption">
-            {item.message}
-            {item.dueOn ? `（${fullDate(item.dueOn)}）` : ''}
-          </AppText>
-        </Card>
+      {/* 確かめたい・もうすぐの項目だけ開いて出し、問題なし・記録なしはまとめて畳む */}
+      {needsLook.map((item) => (
+        <HealthItemCard key={`${item.area}-${item.label}`} item={item} />
       ))}
+      {others.length > 0 && (
+        <Card>
+          <Disclosure title="問題なし・記録なし" summary={`${others.length}件`}>
+            {others.map((item, i) => (
+              <View key={`${item.area}-${item.label}`} style={{ gap: 4 }}>
+                {i > 0 && <Divider />}
+                <HealthItemBody item={item} />
+              </View>
+            ))}
+          </Disclosure>
+        </Card>
+      )}
       <Button title="記録する" variant="secondary" onPress={() => router.push('/records/new')} />
 
       <SectionTitle>このクルマのリコール・改善対策</SectionTitle>
@@ -125,23 +127,18 @@ function Report({ data }: { data: VehicleBundle }) {
 
       <SectionTitle>リコール・改善対策を調べる</SectionTitle>
       <Card>
-        <AppText variant="caption">
-          {maker
-            ? `${maker.label}のサイトで、車検証の車台番号を入れると、このクルマが対象かどうかを調べられます。イジログからは車台番号を送りません。`
-            : 'メーカーのサイトで、車検証の車台番号を入れると、このクルマが対象かどうかを調べられます。イジログからは車台番号を送りません。車検証の「車名」を登録すると、そのメーカーを先頭に出します。'}
-        </AppText>
-        {makerLinks.map((m, i) => (
-          <Button
-            key={m.label}
-            title={`${m.label}で調べる`}
-            icon="open-outline"
-            variant={maker && i === 0 ? 'primary' : 'secondary'}
-            onPress={() => openUrl(m.url)}
-          />
-        ))}
-        <Divider />
-        <AppText variant="caption">車名・型式で、届け出られたリコールの一覧を見ることもできます。</AppText>
+        <AppText variant="caption">車台番号を入れて対象か調べられます（イジログからは送りません）</AppText>
+        {/* このクルマのメーカーが分かればそれだけを出し、ほかのメーカーはふだん閉じる */}
+        {maker && makerLinks[0] && (
+          <Button title={`${makerLinks[0].label}で調べる`} icon="open-outline" variant="primary" onPress={() => openUrl(makerLinks[0].url)} />
+        )}
         <Button title={MLIT_RECALL_SEARCH.label} icon="open-outline" variant="secondary" onPress={() => openUrl(MLIT_RECALL_SEARCH.url)} />
+        <Divider />
+        <Disclosure title={maker ? 'ほかのメーカーで調べる' : 'メーカーのサイトで調べる'} summary={`${makerLinks.length - (maker ? 1 : 0)}社`}>
+          {makerLinks.slice(maker ? 1 : 0).map((m) => (
+            <Button key={m.label} title={`${m.label}で調べる`} icon="open-outline" variant="secondary" onPress={() => openUrl(m.url)} />
+          ))}
+        </Disclosure>
       </Card>
 
       <SectionTitle>支出ランキング（直近12か月）</SectionTitle>
@@ -149,8 +146,11 @@ function Report({ data }: { data: VehicleBundle }) {
         {ranking.items.length === 0 ? (
           <AppText variant="caption">直近12か月の支出はまだありません。</AppText>
         ) : (
-          <>
-            <AppText variant="caption">{`${fullDate(ranking.from)} 〜 ${fullDate(ranking.to)}・登録済みの合計 ${yen(ranking.totalYen)}`}</AppText>
+          <Disclosure
+            title={`1位 ${EXPENSE_CATEGORY_LABELS[ranking.items[0].category]}`}
+            summary={`合計 ${yen(ranking.totalYen)}`}
+          >
+            <AppText variant="caption">{`${fullDate(ranking.from)} 〜 ${fullDate(ranking.to)}`}</AppText>
             {ranking.items.map((r) => (
               <View key={r.category} style={{ gap: 4 }}>
                 <Divider />
@@ -170,18 +170,44 @@ function Report({ data }: { data: VehicleBundle }) {
                 </View>
               </View>
             ))}
-          </>
+          </Disclosure>
         )}
       </Card>
 
       <SectionTitle>整備履歴を PDF で共有</SectionTitle>
       <Card>
-        <AppText variant="caption">
-          {`オイル交換・整備・修理・車検・消耗品・タイヤとブレーキの記録 ${history.length}件を、A4 の PDF にします。売却や整備工場への相談のときに渡せます。ナンバー・名義などは入れません。PDF は端末の中で作り、イジログのサーバーには送りません。`}
-        </AppText>
+        <AppText variant="caption">{`整備の記録 ${history.length}件を PDF に。ナンバー・名義は入れず、端末の中で作ります。`}</AppText>
         <ToggleRow title="金額を入れる" value={includeAmounts} onChange={setIncludeAmounts} />
         <Button title="PDF を作って共有する" onPress={share} loading={busy} disabled={busy} />
       </Card>
     </Screen>
+  );
+}
+
+type HealthItem = ReturnType<typeof vehicleHealthReport>['items'][number];
+
+function HealthItemBody({ item }: { item: HealthItem }) {
+  return (
+    <>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <AppText variant="label">{HEALTH_AREA_LABELS[item.area]}</AppText>
+          <AppText variant="heading">{item.label}</AppText>
+        </View>
+        <Badge label={HEALTH_LEVEL_LABELS[item.level]} tone={LEVEL_TONE[item.level]} />
+      </View>
+      <AppText variant="caption">
+        {item.message}
+        {item.dueOn ? `（${fullDate(item.dueOn)}）` : ''}
+      </AppText>
+    </>
+  );
+}
+
+function HealthItemCard({ item }: { item: HealthItem }) {
+  return (
+    <Card style={{ gap: 4 }}>
+      <HealthItemBody item={item} />
+    </Card>
   );
 }

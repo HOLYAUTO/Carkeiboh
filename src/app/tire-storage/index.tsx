@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { AppText, Badge, Button, Card, EmptyState, ListCard, ListRow, QueryFallback, Screen, SectionTitle } from '../../components/ui';
+import { AppText, Badge, Button, Card, Disclosure, EmptyState, ListCard, ListRow, QueryFallback, Screen, SectionTitle } from '../../components/ui';
 import { TIRE_SEASON_LABELS, useTireStorages, useVehicle, type TireStorageRow } from '../../lib/data';
 import { fullDate } from '../../lib/format';
 
@@ -26,7 +26,7 @@ export default function TireStorages() {
 
   return (
     <Screen>
-      <AppText variant="caption">夏タイヤ・冬タイヤを整備工場・タイヤ店・自宅などに預けたら記録しておくと、どこに何本あるかをすぐ確かめられます。</AppText>
+      <AppText variant="caption">預けたタイヤの場所と本数を記録します</AppText>
       {list.data.length === 0 ? (
         <EmptyState icon="disc-outline" title="預けているタイヤはありません" description="預け先・預けた日・本数・溝の残りを記録できます。" action={{ label: '記録する', onPress: () => open() }} />
       ) : (
@@ -34,7 +34,7 @@ export default function TireStorages() {
           <SectionTitle>保管中</SectionTitle>
           {keeping.length === 0 ? (
             <Card>
-              <AppText variant="caption">いま預けているタイヤはありません。</AppText>
+              <AppText variant="caption">保管中のタイヤなし</AppText>
             </Card>
           ) : (
             <ListCard>
@@ -49,15 +49,15 @@ export default function TireStorages() {
               ))}
             </ListCard>
           )}
+          {/* 引き取り済みは履歴なので、ふだん閉じておく */}
           {returned.length > 0 && (
-            <>
-              <SectionTitle>引き取ったもの</SectionTitle>
-              <ListCard>
+            <Card style={{ paddingVertical: 4 }}>
+              <Disclosure title="引き取ったもの" summary={`${returned.length}件`}>
                 {returned.map((t) => (
                   <ListRow key={t.id} title={`${TIRE_SEASON_LABELS[t.season]}・${t.storage_place}`} detail={detail(t)} onPress={() => open(t.id)} />
                 ))}
-              </ListCard>
-            </>
+              </Disclosure>
+            </Card>
           )}
           <Button title="預けたタイヤを記録する" onPress={() => open()} />
         </>

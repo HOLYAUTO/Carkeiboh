@@ -34,7 +34,7 @@ function AppUpdateCard() {
         <Ionicons name="sparkles-outline" size={16} color={colors.accentText} />
         <AppText variant="heading" style={{ flexShrink: 1 }}>アプリの修正が届きました</AppText>
       </View>
-      <AppText variant="caption">再起動すると新しい版になります。入力中の内容がある場合は、保存してから再起動してください。</AppText>
+      <AppText variant="caption">入力中の内容は、保存してから再起動してください</AppText>
       <Button title="再起動して反映する" icon="refresh" onPress={update.restart} />
     </Card>
   );

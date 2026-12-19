@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Button, Card, Divider, ListRow, Notice, QueryFallback, Screen } from '../../components/ui';
+import { AppText, Button, Card, Disclosure, Divider, ListRow, Notice, QueryFallback, Screen } from '../../components/ui';
 import { StaffOnly } from '../../components/StaffOnly';
 import { alertError, confirmDestructive } from '../../lib/alerts';
 import { fullDate } from '../../lib/format';
@@ -52,19 +52,21 @@ function PasskeysContent() {
   return (
     <Screen>
       <Notice title="試験中（運営スタッフだけ）">
-        端末の Face ID・指紋で、メールの確認コードを使わずにログインできるようにします。動くことを確かめてから、ほかの利用者にも出します。
+        Face ID・指紋でログインできるようにします（確認コードなし）。
       </Notice>
       {supported === false && <Notice>この端末ではパスキーを使えません（iOS 16・Android 9 以降と、端末のパスワード管理が要ります）。</Notice>}
       <Card>
         <Button title="この端末のパスキーを登録する" icon="key-outline" loading={busy} disabled={supported !== true} onPress={add} />
-        <AppText variant="caption">
-          登録すると、ログインの画面に「パスキーでログイン」が出ます。パスキーは iCloud キーチェーン・Google パスワードマネージャーで同期されるので、同じアカウントのほかの端末でも使えます。
-        </AppText>
+        <Disclosure title="くわしく">
+          <AppText variant="caption">
+            登録すると、ログインの画面に「パスキーでログイン」が出ます。パスキーは iCloud キーチェーン・Google パスワードマネージャーで同期されるので、同じアカウントのほかの端末でも使えます。
+          </AppText>
+        </Disclosure>
       </Card>
       {!list.isSuccess ? (
         <QueryFallback queries={[list]} />
       ) : list.data.length === 0 ? (
-        <AppText variant="caption">登録したパスキーはありません。</AppText>
+        <AppText variant="caption">登録なし</AppText>
       ) : (
         <Card style={{ gap: 0, paddingVertical: 4 }}>
           {list.data.map((p, i) => (

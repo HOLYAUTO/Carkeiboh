@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Share, View } from 'react-native';
 import { annualBookkeeping, bookkeepingCsv, defaultBookkeepingYear, loanKindForAcquisition } from '@domain/bookkeeping.ts';
 import { EXPENSE_CATEGORY_LABELS } from '@domain/costs.ts';
-import { AppText, Button, Card, Divider, Field, Num, QueryFallback, Screen, SectionTitle, Segmented } from '../../components/ui';
+import { AppText, Button, Card, Disclosure, Divider, Field, Num, QueryFallback, Screen, SectionTitle, Segmented } from '../../components/ui';
 import { bookkeepingExpenses, updateVehicle, useInvalidate, useVehicleBundle, type VehicleBundle } from '../../lib/data';
 import { parseInteger, yen } from '../../lib/format';
 import { spacing } from '../../theme';
@@ -74,27 +74,31 @@ function Report({ bundle }: { bundle: VehicleBundle }) {
         <AppText variant="caption">
           {`${year}年1月〜12月に記録した ${report.lines.length}件（${vehicle.name}）。支払った合計 ${yen(report.totalYen)}`}
         </AppText>
-        {report.byAccount.length > 0 && <Divider />}
-        {report.byAccount.map((t) => (
-          <View key={t.account} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <AppText>{t.account}</AppText>
-            <Num>{yen(t.businessYen)}</Num>
-          </View>
-        ))}
-        {report.businessConsumptionTaxYen > 0 && (
+        {/* 勘定科目ごとの額は、ふだん閉じる */}
+        {report.byAccount.length > 0 && (
           <>
             <Divider />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <AppText variant="caption">うち消費税</AppText>
-              <Num>{yen(report.businessConsumptionTaxYen)}</Num>
-            </View>
+            <Disclosure title="勘定科目ごと" summary={`${report.byAccount.length}科目`}>
+              {report.byAccount.map((t) => (
+                <View key={t.account} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText>{t.account}</AppText>
+                  <Num>{yen(t.businessYen)}</Num>
+                </View>
+              ))}
+              {report.businessConsumptionTaxYen > 0 && (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText variant="caption">うち消費税</AppText>
+                  <Num>{yen(report.businessConsumptionTaxYen)}</Num>
+                </View>
+              )}
+            </Disclosure>
           </>
         )}
         {report.loanInterestMissingCount > 0 && (
-          <AppText variant="caption">{`ローンの支払いが ${report.loanInterestMissingCount}件、利息が分からないため経費に入れていません（元金は経費になりません）。記録を開いて「うち利息」を入れると、利息を支払利息として経費にします。`}</AppText>
+          <AppText variant="caption">{`利息が分からないローンの支払い ${report.loanInterestMissingCount}件は経費に入れていません（記録に「うち利息」を入れると入ります）`}</AppText>
         )}
         {report.onAccountCount > 0 && (
-          <AppText variant="caption">{`掛けカードで給油した分が ${report.onAccountCount}件・${yen(report.onAccountYen)} あります。年内に支払っていない分も、使った日の年の経費になります。`}</AppText>
+          <AppText variant="caption">{`掛けカードの給油 ${report.onAccountCount}件・${yen(report.onAccountYen)} は、未払いでも使った年の経費です`}</AppText>
         )}
       </Card>
 
@@ -107,7 +111,7 @@ function Report({ bundle }: { bundle: VehicleBundle }) {
           keyboardType="number-pad"
           suffix="%"
           placeholder="例：60"
-          hint={percentValid ? '空欄なら全額を経費にします。仕事と私用の両方で使うなら、走った距離や日数のうち仕事の割合を入れてください。' : '0〜100 の数字で入れてください'}
+          hint={percentValid ? '空欄なら全額を経費にします' : '0〜100 の数字で入れてください'}
         />
         <Button
           title="割合を保存する"
@@ -120,7 +124,7 @@ function Report({ bundle }: { bundle: VehicleBundle }) {
 
       <Button title="明細を表（CSV）で送る" disabled={report.lines.length === 0} onPress={share} />
       <AppText variant="caption" style={{ marginTop: spacing.xs }}>
-        会計ソフト・表計算ソフトに貼り付けたり、税理士に送ったりできます。金額はアプリで計算した目安です。申告の前に、レシート・請求書と合っているか確かめてください。
+        金額は目安です。申告の前にレシート・請求書と確かめてください。
       </AppText>
     </Screen>
   );

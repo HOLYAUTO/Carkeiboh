@@ -51,7 +51,7 @@ export default function StaffInvite() {
               autoComplete="off"
               maxLength={12}
               placeholder="K7M2-Q9XA"
-              hint="招待コードは7日間、1回だけ使えます。使えないときは、コードをくれたスタッフに新しいコードを作ってもらってください。"
+              hint="7日間・1回だけ使えます。使えないときは新しいコードをもらってください。"
             />
             <Button title="登録する" loading={busy} onPress={submit} />
           </>
