@@ -12,13 +12,12 @@ async function fetchTile(tile: string): Promise<FuelStation[]> {
   const b = tileBounds(tile);
   const bbox = `${b.south},${b.west},${b.north},${b.east}`;
   const query = `[out:json][timeout:25];(node["amenity"="fuel"](${bbox});way["amenity"="fuel"](${bbox}););out center tags;`;
-  const res = await fetch(OVERPASS_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'ijilog-fuel-stations/1.0' },
-    body: `data=${encodeURIComponent(query)}`,
+  // POST だと 406 が返るようになった（2026-12-18）。データベースから GET で同じ問い合わせをすると通るため、GET で送る
+  const res = await fetch(`${OVERPASS_URL}?data=${encodeURIComponent(query)}`, {
+    headers: { accept: 'application/json', 'user-agent': 'ijilog-fuel-stations/1.0 (+https://www.holy-inc.jp/)' },
     signal: AbortSignal.timeout(40_000),
   });
-  if (!res.ok) throw new Error(`overpass HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`overpass HTTP ${res.status}: ${(await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)}`);
   const body = await res.json();
   // 混んでいるときは 200 のまま空の結果と remark が返る。0件としてためない
   if (isOverpassFailure(body)) throw new Error(`overpass: ${(body as { remark?: string })?.remark ?? 'no elements'}`);
