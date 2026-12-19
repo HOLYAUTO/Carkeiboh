@@ -6,11 +6,11 @@ const { chromium, devices } = require('playwright');
 const path = require('path');
 const fixtures = require('./fixtures.js');
 
-// 撮る画面。scroll は画面の上からの位置（pt）、click は先に押す文字
+// 撮る画面。scroll は画面の上からの位置（pt）、click は先に押す文字（並びなら順に押す）
 const SHOTS = [
-  { name: 'raw1', path: '/', scroll: 318 },
-  { name: 'raw2', path: '/costs', click: '今年' },
-  { name: 'raw3', path: '/costs', click: '今年', scroll: 1372 },
+  { name: 'raw1', path: '/', scroll: 155 },
+  { name: 'raw2', path: '/costs', click: ['今年', '内訳'] },
+  { name: 'raw3', path: '/costs', click: ['今年', '給油の詳細・燃費の推移'], scroll: 945 },
   { name: 'raw4', path: '/record' },
   { name: 'raw5', path: '/notifications' },
 ];
@@ -52,8 +52,9 @@ async function shoot(browser, base, out, shot) {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base + shot.path, { waitUntil: 'networkidle' });
   await p.waitForTimeout(5000);
-  if (shot.click) {
-    await p.getByText(shot.click, { exact: true }).first().click();
+  // click は1つか、順に押す文字の並び（例：期間を選んでから、畳んだ欄を開く）
+  for (const text of [].concat(shot.click || [])) {
+    await p.getByText(text, { exact: true }).first().click();
     await p.waitForTimeout(1500);
   }
   if (shot.scroll) {
