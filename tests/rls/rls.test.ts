@@ -515,6 +515,34 @@ describe.skipIf(!pool)('RLS', () => {
     });
   });
 
+  it('ガソリンスタンドの取り込み：Overpass の返事を区画ごとに入れ、時間切れの返事は0件としてためない。利用者は呼べない', async () => {
+    const body = {
+      elements: [
+        { type: 'node', id: 1, lat: 35.7012, lon: 139.7512, tags: { name: 'ENEOS テスト' } },
+        { type: 'way', id: 2, center: { lat: 35.7013, lon: 139.7514 }, tags: { brand: '出光' } },
+        { type: 'node', id: 3, lat: 35.9, lon: 139.1 },
+        // 大区画の外（隣の大区画の分）は入れない
+        { type: 'node', id: 4, lat: 36.0, lon: 139.5, tags: { name: '境の上' } },
+      ],
+    };
+    const n = await asAdmin(`select public.fuel_station_store_cell('35_139', $1::jsonb) as n`, [JSON.stringify(body)]);
+    expect(n.rows[0].n).toBe(3);
+    const t = await asAdmin(`select stations from public.fuel_station_tiles where tile = '714_2795'`);
+    expect(t.rows[0].stations.map((s: { name: string }) => s.name)).toEqual(['ENEOS テスト', '出光']);
+    const cell = await asAdmin(`select station_count, imported_at is not null as done from public.fuel_station_import_cells where cell = '35_139'`);
+    expect(cell.rows[0]).toEqual({ station_count: 3, done: true });
+    await expect(
+      asAdmin(`select public.fuel_station_store_cell('35_139', $1::jsonb)`, [JSON.stringify({ elements: [], remark: 'runtime error: Query timed out' })]),
+    ).rejects.toThrow(/timed out/);
+    // 失敗しても、前に入れた区画は残る
+    const kept = await asAdmin(`select count(*)::int as n from public.fuel_station_tiles where tile = '714_2795'`);
+    expect(kept.rows[0].n).toBe(1);
+    await asUser(alice, async (c) => {
+      await expectFail(c, () => c.query(`select public.fuel_station_store_cell('35_139', '{"elements":[]}'::jsonb)`), /permission denied/);
+      await expectFail(c, () => c.query(`select * from public.fuel_station_import_cells`), /permission denied/);
+    });
+  });
+
   it('お祝いの設定（誕生日の月日・通知）は本人だけが読み書きでき、月日の形を DB でも確かめる', async () => {
     await asUser(alice, async (c) => {
       await c.query(`insert into public.celebration_settings (birthday_md, notify) values ('12-08', false)`);
