@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { DEADLINE_LABELS, DEADLINE_RENEW_MONTHS, renewedDueOn, renewLabel, type DeadlineKind } from '@domain/reminders.ts';
-import { AppText, Button, Card, DateField, QueryFallback, Screen } from '../../components/ui';
+import { AppText, Button, Card, DateField, QueryFallback, Screen, statusColors } from '../../components/ui';
+import { statusOfDays } from '../../lib/status';
 import { registerDeadline, removeDeadline, useInvalidate, useVehicleBundle, type DeadlineRow } from '../../lib/data';
 import { fullDate } from '../../lib/format';
 import { diffDays, formatDaysLeft } from '@domain/dates.ts';
@@ -106,7 +107,8 @@ function DeadlineCard({ kind, hint, vehicleId, today, current }: { kind: Deadlin
       {current ? (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <AppText>{fullDate(current.due_on)}</AppText>
-          <AppText style={{ color: days! < 0 ? colors.caution : colors.text }}>{days! < 0 ? `期限切れ・${formatDaysLeft(days!)}` : formatDaysLeft(days!)}</AppText>
+          {/* 31日以上＝緑、30日以内＝黄、期限切れ＝赤 */}
+          <AppText style={{ color: statusColors(colors, statusOfDays(days!)).fg, fontFamily: fonts.semibold }}>{days! < 0 ? `期限切れ・${formatDaysLeft(days!)}` : formatDaysLeft(days!)}</AppText>
         </View>
       ) : (
         <AppText variant="caption">未登録</AppText>

@@ -61,6 +61,34 @@ describe.each(combos)('配色 $base × $accent', (choice) => {
     expect(contrast(rgb(p.onCaution), rgb(p.caution))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('状態の緑・赤の文字は背景・カード・自分の塗りの上で 4.5:1 以上', () => {
+    for (const [fg, soft] of [
+      [p.good, p.goodBackground],
+      [p.danger, p.dangerBackground],
+    ]) {
+      for (const surface of [bg, card, rgb(soft, card), rgb(soft, bg)]) {
+        expect(contrast(rgb(fg), surface)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrast(rgb(p.onDanger), rgb(p.danger))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('状態の3色は互いに見分けられる（赤と黄、黄と緑が同じに見えない）', () => {
+    const hue = (c: string) => {
+      const [r, g, b] = rgb(c).map((x) => x / 255);
+      const max = Math.max(r, g, b);
+      const d = max - Math.min(r, g, b);
+      const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    const [g, y, r] = [hue(p.good), hue(p.caution), hue(p.danger)];
+    expect(r < 15 || r > 345).toBe(true);
+    expect(y).toBeGreaterThan(25);
+    expect(y).toBeLessThan(50);
+    expect(g).toBeGreaterThan(100);
+    expect(g).toBeLessThan(160);
+  });
+
   it('アイコン用の薄い文字色はカードの上で 3:1 以上', () => {
     expect(contrast(rgb(p.textTertiary), card)).toBeGreaterThanOrEqual(3);
   });

@@ -58,8 +58,8 @@ export function RecallMatches({ vehicleId, identity, canEdit }: { vehicleId: str
           return (
             <View key={r.id} style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-                <Badge label={r.kind === 'improvement' ? '改善対策' : 'リコール'} tone="caution" />
-                <Badge label={RECALL_MATCH_LABELS[item.match]} tone={item.match === 'in_range' ? 'caution' : 'neutral'} />
+                <Badge label={r.kind === 'improvement' ? '改善対策' : 'リコール'} tone={r.kind === 'improvement' ? 'caution' : 'danger'} />
+                <Badge label={RECALL_MATCH_LABELS[item.match]} tone={item.match === 'in_range' ? 'danger' : 'neutral'} />
               </View>
               <AppText variant="heading">{r.part ?? r.title ?? '届け出'}</AppText>
               <AppText variant="caption">
@@ -83,7 +83,7 @@ export function RecallMatches({ vehicleId, identity, canEdit }: { vehicleId: str
               <View style={{ flex: 1 }}>
                 <AppText variant="caption">{`${item.recall.part ?? item.recall.title ?? '届け出'}（${item.recall.notifiedOn ? fullDate(item.recall.notifiedOn) : ''}）`}</AppText>
               </View>
-              <Badge label={RECALL_STATUS_LABELS[item.status!]} tone="accent" />
+              <Badge label={RECALL_STATUS_LABELS[item.status!]} tone="good" />
               {canEdit ? <Button title="戻す" variant="plain" onPress={() => mark(item, null)} disabled={busy != null} /> : null}
             </View>
           ))}

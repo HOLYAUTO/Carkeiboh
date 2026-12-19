@@ -3,12 +3,12 @@ import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { diffDays, formatDaysLeft } from '@domain/dates.ts';
-import { SOON_DAYS } from '@domain/reminders.ts';
 import { formatKmPerLiter, fuelEconomySegments } from '@domain/fuel.ts';
 import { toMeterReplacements } from '@shared/db-mapping.ts';
-import { AppText, Card, Num } from './ui';
+import { AppText, Card, Num, statusColors } from './ui';
 import { fuelFills, type VehicleBundle } from '../lib/data';
 import { fullDate } from '../lib/format';
+import { statusOfDays } from '../lib/status';
 import { spacing, useColors } from '../theme';
 
 /**
@@ -25,8 +25,9 @@ export function VehicleFacts({ data, owner }: { data: VehicleBundle; owner: bool
   }, [expenses, meterReplacements]);
 
   const daysLeft = shakenOn ? diffDays(today, shakenOn) : null;
-  const shakenNear = daysLeft != null && daysLeft <= SOON_DAYS;
+  const shakenColor = daysLeft != null ? statusColors(colors, statusOfDays(daysLeft)).fg : undefined;
   const fuelDiff = economy.latest && economy.previous ? economy.latest.kmPerLiter - economy.previous.kmPerLiter : null;
+  const fuelColor = fuelDiff == null || fuelDiff === 0 ? colors.textSecondary : fuelDiff > 0 ? colors.good : colors.caution;
   const shakenPress = owner ? () => router.push('/settings/deadlines') : undefined;
 
   return (
@@ -41,8 +42,8 @@ export function VehicleFacts({ data, owner }: { data: VehicleBundle; owner: bool
         style={({ pressed }) => [{ flex: 1, gap: 2 }, pressed && { opacity: 0.7 }]}
       >
         <AppText variant="label">車検まで</AppText>
-        {/* 判断に使うのは「あと何日か」なので、日数を大きく、日付を小さくする。30日以内・超過は注意の色 */}
-        <Num size={22} style={shakenNear ? { color: colors.caution } : undefined}>
+        {/* 判断に使うのは「あと何日か」なので、日数を大きく、日付を小さくする。31日以上＝緑、30日以内＝黄、超過＝赤 */}
+        <Num size={22} style={shakenColor ? { color: shakenColor } : undefined}>
           {daysLeft != null ? (daysLeft >= 0 ? `あと${daysLeft}日` : `${-daysLeft}日超過`) : '未登録'}
         </Num>
         <AppText variant="caption">{shakenOn ? fullDate(shakenOn) : owner ? '満了日を登録する' : '持ち主が登録すると表示'}</AppText>
@@ -61,14 +62,14 @@ export function VehicleFacts({ data, owner }: { data: VehicleBundle; owner: bool
         <AppText variant="label">今回の燃費</AppText>
         <Num size={22}>{economy.latest ? formatKmPerLiter(economy.latest.kmPerLiter) : '—'}</Num>
         {fuelDiff != null && economy.previous ? (
-          // 前回との差を矢印で（悪くなったときは注意の色）
+          // 前回との差を矢印で（良くなった＝緑、悪くなった＝黄）
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             <Ionicons
               name={fuelDiff < 0 ? 'arrow-down' : fuelDiff > 0 ? 'arrow-up' : 'remove'}
               size={12}
-              color={fuelDiff < 0 ? colors.caution : colors.textSecondary}
+              color={fuelColor}
             />
-            <AppText variant="caption" style={fuelDiff < 0 ? { color: colors.caution } : undefined}>
+            <AppText variant="caption" style={{ color: fuelColor }}>
               {`前回より ${fuelDiff > 0 ? '+' : ''}${fuelDiff.toFixed(1)}km/L`}
             </AppText>
           </View>

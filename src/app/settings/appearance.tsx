@@ -15,15 +15,16 @@ export default function Appearance() {
 
       {/* 今の色で、ホームの主な部品を小さく並べて見せる */}
       <View accessibilityLabel="見本" style={{ gap: spacing.sm }}>
-        <NextActionCard title="オイル交換の時期です" reason="推定であと820km・目安日まであと22日。" cta="オイル交換を記録する" onPress={() => {}} />
+        <NextActionCard tone="caution" title="オイル交換の時期です" reason="推定であと820km・目安日まであと22日。" cta="オイル交換を記録する" onPress={() => {}} />
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <ProgressRing value={0.72} size={52} strokeWidth={5} label="見本の進み具合" />
           <View style={{ flex: 1, gap: spacing.xs }}>
             <AppText style={{ fontFamily: fonts.semibold }}>フィルター交換まで</AppText>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
               <Badge label="推定" tone="neutral" />
-              <Badge label="予定" />
+              <Badge label="問題なし" tone="good" />
               <Badge label="もうすぐ" tone="caution" />
+              <Badge label="期限切れ" tone="danger" />
             </View>
           </View>
         </Card>
@@ -52,9 +53,10 @@ export default function Appearance() {
         </View>
       </Card>
       <AppText variant="caption" style={{ marginHorizontal: spacing.xs }}>
-        注意の表示は、どの色でも
-        <Text style={{ color: colors.caution, fontFamily: fonts.semibold }}>琥珀色</Text>
-        です。
+        状態の色は、どのアクセントでも同じです：
+        <Text style={{ color: colors.good, fontFamily: fonts.semibold }}>緑＝問題なし</Text>・
+        <Text style={{ color: colors.caution, fontFamily: fonts.semibold }}>黄＝もうすぐ</Text>・
+        <Text style={{ color: colors.danger, fontFamily: fonts.semibold }}>赤＝期限切れ</Text>
       </AppText>
     </Screen>
   );

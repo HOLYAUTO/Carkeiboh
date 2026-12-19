@@ -30,11 +30,22 @@ export interface Palette {
   /** 背景に置くアクセント色の文字・アイコン。accent のままだと文字が読みにくい組み合わせがあるため分けている */
   accentText: string;
   accentSoft: string;
-  /** 注意表示の色（アクセントとは別に固定。状態は必ず文字とアイコンでも伝える） */
+  /**
+   * 状態の3色（2026-12-19 決定）：問題なし＝緑（good）、もうすぐ＝黄（caution）、超過・危険＝赤（danger）。
+   * アクセントとは別に固定する（アクセントを緑や赤にしても、状態の色は変わらない）。状態は必ず文字とアイコンでも伝える
+   */
+  good: string;
+  goodBackground: string;
+  /** 注意表示の色（もうすぐ） */
   caution: string;
   /** caution で塗った上に載せる文字 */
   onCaution: string;
   cautionBackground: string;
+  /** 超過・危険の色 */
+  danger: string;
+  /** danger で塗った上に載せる文字 */
+  onDanger: string;
+  dangerBackground: string;
   track: string;
   white: string;
   /** ナンバープレート風の表示（自家用の白地に緑の文字） */
@@ -57,9 +68,14 @@ export const BASES: Record<BaseId, { label: string; description: string; isDark:
       textSecondary: '#a1a1aa',
       textTertiary: '#8a8a93',
       border: '#2a2a30',
+      good: '#3ddc84',
+      goodBackground: 'rgba(61,220,132,0.12)',
       caution: '#ffb020',
       onCaution: '#1a1100',
       cautionBackground: 'rgba(255,176,32,0.12)',
+      danger: '#ff5a5f',
+      onDanger: '#1a0000',
+      dangerBackground: 'rgba(255,90,95,0.14)',
       track: '#2a2a30',
       white: '#ffffff',
       plateBackground: '#f2f2ee',
@@ -78,9 +94,14 @@ export const BASES: Record<BaseId, { label: string; description: string; isDark:
       textSecondary: '#55555e',
       textTertiary: '#6e6e76',
       border: '#d9d9e0',
+      good: '#106b33',
+      goodBackground: 'rgba(22,163,74,0.10)',
       caution: '#a65200',
       onCaution: '#ffffff',
       cautionBackground: 'rgba(240,147,0,0.12)',
+      danger: '#bb1219',
+      onDanger: '#ffffff',
+      dangerBackground: 'rgba(220,38,38,0.09)',
       track: '#e3e3e8',
       white: '#ffffff',
       plateBackground: '#f2f2ee',
