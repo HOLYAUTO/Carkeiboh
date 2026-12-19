@@ -451,28 +451,33 @@ export function Disclosure({
   title,
   summary,
   heading,
+  forceOpen,
   children,
 }: {
   title: string;
   summary?: string;
   /** カードの見出しとして大きく出すとき true */
   heading?: boolean;
+  /** 中の入力に誤りがあるときなど、見せないと困るときは true（閉じられなくする） */
+  forceOpen?: boolean;
   children: ReactNode;
 }) {
   const colors = useColors();
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = opened || !!forceOpen;
   return (
     <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={summary ? `${title}。${summary}` : title}
         accessibilityState={{ expanded: open }}
+        disabled={forceOpen}
         onPress={() => setOpen((v) => !v)}
         style={({ pressed }) => ({ minHeight: MIN_TAP, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, opacity: pressed ? 0.6 : 1 })}
       >
         <AppText variant={heading ? 'heading' : 'label'} style={{ flexShrink: 0 }}>{title}</AppText>
         <AppText variant="caption" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{open ? '' : (summary ?? '')}</AppText>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+        {!forceOpen && <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />}
       </Pressable>
       {open && children}
     </>

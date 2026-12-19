@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Pressable, RefreshControl, View } from 'react-native';
 import { ShopKindBadge } from '../../components/ShopKindBadge';
 import { SponsorSlot } from '../../components/SponsorSlot';
-import { AppText, Badge, Button, Card, EmptyState, QueryFallback, Screen, ScreenHeader, Skeleton } from '../../components/ui';
+import { AppText, Badge, Button, Card, Disclosure, EmptyState, QueryFallback, Screen, ScreenHeader, Skeleton } from '../../components/ui';
 import { useShops, type ShopRow } from '../../lib/data';
 import { formatDistance, sortByDistance } from '../../lib/geo';
 import { useCurrentPosition } from '../../lib/location';
@@ -42,13 +42,13 @@ export default function Shops() {
     <Screen header={header} refreshControl={<RefreshControl refreshing={shops.isRefetching} onRefresh={() => void shops.refetch()} tintColor={colors.textSecondary} />}>
       {/* 掲載料をいただいている店舗（宣伝広告）であることを明示する（広告であることが分かるように） */}
       <AppText variant="caption">
-        「PR・広告」と付いた店舗は、掲載料をいただいて載せている宣伝広告です。距離は現在地からの直線距離です。
+        「PR・広告」は掲載料をいただいた宣伝広告です。距離は直線距離。
       </AppText>
       {(location.state.status === 'denied' || location.state.status === 'unavailable') && (
         <Card>
           <AppText variant="caption">
             {location.state.status === 'denied'
-              ? '現在地の使用が許可されていないため、近い順に並べられません。現在地はこの並べ替えにだけ使い、送信しません。'
+              ? '現在地が使えないため、近い順に並べられません（現在地は並べ替えだけに使い、送信しません）。'
               : '現在地を取得できませんでした。'}
           </AppText>
           <Button title="現在地を使う" variant="secondary" icon="locate-outline" onPress={location.request} />
@@ -64,12 +64,12 @@ export default function Shops() {
 
       <SponsorSlot placement="shops" />
 
+      {/* 整備工場向けの案内は、ふだん畳んでおく */}
       <Card>
-        <AppText variant="label">整備工場の方へ</AppText>
-        <AppText variant="caption">
-          イジログへの掲載（宣伝広告・掲載料あり）を、アプリから申し込めます。審査のあと、掲載料と条件をご連絡します。
-        </AppText>
-        <Button title="掲載を申し込む" variant="secondary" icon="storefront-outline" onPress={() => router.push('/shops/apply')} />
+        <Disclosure title="整備工場の方へ" summary="掲載の申し込み">
+          <AppText variant="caption">掲載は宣伝広告です（掲載料あり）。審査のあと、掲載料と条件をご連絡します。</AppText>
+          <Button title="掲載を申し込む" variant="secondary" icon="storefront-outline" onPress={() => router.push('/shops/apply')} />
+        </Disclosure>
       </Card>
     </Screen>
   );

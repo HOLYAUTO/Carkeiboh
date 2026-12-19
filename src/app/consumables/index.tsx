@@ -13,9 +13,7 @@ export default function Consumables() {
   const missingSpec = vehicle.transmission == null || vehicle.drivetrain == null;
   return (
     <Screen>
-      <AppText variant="caption">
-        交換・点検したら記録してください。記録した日と走行距離から、次の目安を推定してお知らせします。周期は品目ごとに、メーカー指定の値かご自身の値に変えられます。
-      </AppText>
+      <AppText variant="caption">交換・点検したら記録すると、次の目安を出します</AppText>
       <ListCard>
         {state.consumables.map((c, i) => (
           <View key={c.item}>
@@ -26,12 +24,10 @@ export default function Consumables() {
       </ListCard>
       {missingSpec && (
         <Card>
-          <AppText variant="caption">
-            「車両情報と周期」で変速機（AT・MT・CVT）と駆動方式（2WD・4WD）を入れると、ATフルード・ミッションオイル・デフオイルなど、クルマに合う品目も出します。
-          </AppText>
+          <AppText variant="caption">「車両情報と周期」で変速機・駆動方式を入れると、クルマに合う品目（ATフルードなど）も出ます</AppText>
         </Card>
       )}
-      <AppText variant="caption">タイヤの溝とブレーキパッドは「記録する」の「タイヤ」「ブレーキ」から記録します。</AppText>
+      <AppText variant="caption">タイヤの溝・ブレーキパッドは「記録する」から</AppText>
     </Screen>
   );
 }

@@ -34,7 +34,7 @@ export default function Security() {
       <Card>
         <ToggleRow
           title="顔・指紋でロックする"
-          description={`アプリを開いたときと、${Math.round(RELOCK_AFTER_MS / 60000)}分以上ほかのアプリを使ってから戻ったときに、端末の Face ID・Touch ID・指紋・顔認証で本人確認します。うまくいかないときは端末のパスコードで解除できます。`}
+          description={`開いたときと、${Math.round(RELOCK_AFTER_MS / 60000)}分以上離れて戻ったときに、顔・指紋で確認（パスコードでも解除できます）`}
           value={enabled.data === true}
           onChange={busy || (!usable && enabled.data !== true) ? undefined : change}
           disabled={busy || (!usable && enabled.data !== true)}
@@ -43,7 +43,7 @@ export default function Security() {
       {availability === 'not_enrolled' && <Notice>この端末には顔・指紋もパスコードも設定されていません。端末の設定で設定すると使えます。</Notice>}
       {availability === 'no_hardware' && <Notice>この端末では、端末の本人確認を使えません。</Notice>}
       <AppText variant="caption">
-        この設定は端末ごとです。機種を変えたときは、新しい端末でもう一度入れてください。記録はアカウントに保存されているので、ログインすれば新しい端末でもそのまま使えます。
+        端末ごとの設定です。機種を変えたら、新しい端末で入れ直してください（記録はそのまま使えます）。
       </AppText>
     </Screen>
   );

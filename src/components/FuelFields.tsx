@@ -44,7 +44,7 @@ export function FuelFields(p: FuelFieldsProps) {
         placeholder="例：172"
         hint={p.unitPriceValid ? undefined : '数字で入力してください（小数1桁まで）'}
       />
-      <ToggleRow title="満タンにした" description="満タンから次の満タンまでの走行距離と給油量で燃費を計算します。" value={p.fullTank} onChange={p.onFullTank} />
+      <ToggleRow title="満タンにした" description="満タンどうしの間で燃費を計算" value={p.fullTank} onChange={p.onFullTank} />
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Share, useWindowDimensions, View } from 'react-native';
 import { QrCode } from '../components/QrCode';
-import { AppText, Button, Card, Notice, Screen, Segmented } from '../components/ui';
+import { AppText, Button, Card, Screen, Segmented } from '../components/ui';
 import { APP_NAME, APP_OWNER, config } from '../lib/config';
 import { spacing } from '../theme';
 
@@ -29,9 +29,7 @@ export default function ShareApp() {
 
   return (
     <Screen>
-      <AppText variant="caption">
-        お客さまのスマートフォンのカメラでQRコードを読み取ってもらうと、{APP_NAME}のダウンロードページが開きます。
-      </AppText>
+      <AppText variant="caption">お客さまのカメラで読み取ると、ダウンロードページが開きます</AppText>
       <Segmented
         options={[
           { value: 'ios', label: STORES.ios.label },
@@ -50,7 +48,7 @@ export default function ShareApp() {
         </AppText>
       </Card>
       <Button title="リンクを送る（LINE・メールなど）" icon="share-outline" variant="secondary" onPress={shareLink} />
-      <Notice>読み取れないときは、画面を明るくするか、「リンクを送る」で LINE やメールからリンクを送ってください。</Notice>
+      <AppText variant="caption">読み取れないときは画面を明るくするか、リンクを送ってください</AppText>
     </Screen>
   );
 }

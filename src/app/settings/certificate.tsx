@@ -5,7 +5,7 @@ import { maskCertificate, taxPrefecture, type VehicleCertificate } from '@domain
 import { automobileTaxFor, automobileTaxUnsupportedReason, fiscalYearOf, vehicleTaxSpecLabel, weightTaxFor, weightTaxUnsupportedReason } from '@domain/vehicle-tax.ts';
 import { vehicleTaxSpec } from '@shared/db-mapping.ts';
 import { yen } from '../../lib/format';
-import { AppText, Button, Card, Divider, Field, Notice, Num, QueryFallback, Screen, SectionTitle, Segmented } from '../../components/ui';
+import { AppText, Button, Card, Disclosure, Divider, Field, Notice, Num, QueryFallback, Screen, SectionTitle, Segmented } from '../../components/ui';
 import {
   ALL_FIELDS,
   CERTIFICATE_SECTIONS,
@@ -120,8 +120,8 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
       {!editing && (
         <AppText variant="caption">
           {hasAny
-            ? '所有者・使用者の氏名・住所と車台番号は伏せて表示しています。自動車税・重量税の自動計算にも使います。'
-            : '車検証の内容を入れると、自動車税・車検の重量税を自動で計算します。写真で読み取るか、「内容を直す」から入れてください。'}
+            ? '氏名・住所・車台番号は伏せて表示しています（税の自動計算にも使います）'
+            : '入れると、自動車税・車検の重量税を自動で計算します'}
         </AppText>
       )}
 
@@ -132,11 +132,15 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
           <Divider />
           {carTax && <TaxRow label={`${fiscalYear}年度の${taxSpec.vehicleClass === 'kei' ? '軽自動車税' : '自動車税'}`} value={yen(carTax.amountYen)} />}
           {weightTax && <TaxRow label={`次の車検の重量税（${weightTax.years}年分）`} value={yen(weightTax.amountYen)} />}
-          {[carTax?.note, weightTax?.note].filter(Boolean).map((n) => (
-            <AppText key={n} variant="caption">
-              {n}
-            </AppText>
-          ))}
+          {[carTax?.note, weightTax?.note].some(Boolean) && (
+            <Disclosure title="くわしく">
+              {[carTax?.note, weightTax?.note].filter(Boolean).map((n) => (
+                <AppText key={n} variant="caption">
+                  {n}
+                </AppText>
+              ))}
+            </Disclosure>
+          )}
         </Card>
       )}
 
@@ -147,27 +151,42 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
           </AppText>
         ))}
 
-      {CERTIFICATE_SECTIONS.map((section) => (
-        <View key={section.title} style={{ gap: spacing.sm }}>
-          <SectionTitle
-            action={
-              !editing && section.personal && hasAny ? { label: showPersonal ? '伏せる' : '表示する', onPress: () => setShowPersonal((v) => !v) } : undefined
-            }
-          >
-            {section.title}
-          </SectionTitle>
-          <Card>
-            {section.fields.map((f) =>
-              editing ? (
-                <FieldInput key={f.key} field={f} text={texts[f.key]} onChange={(v) => setText(f.key, v)} invalid={values[f.key] === undefined} />
-              ) : (
+      {CERTIFICATE_SECTIONS.map((section) =>
+        // 見るだけのときは、個人情報でない欄を畳む（個人情報の欄は、伏せた形で開いたまま）
+        !editing && !section.personal ? (
+          <Card key={section.title}>
+            <Disclosure
+              heading
+              title={section.title}
+              summary={`${section.fields.filter((f) => shown[f.key] != null && shown[f.key] !== '').length}/${section.fields.length}項目`}
+            >
+              {section.fields.map((f) => (
                 <ViewRow key={f.key} label={f.label} value={displayValue(f, shown[f.key])} />
-              ),
-            )}
-            {!editing && section.personal && prefecture && <AppText variant="caption">{`自動車税の都道府県：${prefecture}`}</AppText>}
+              ))}
+            </Disclosure>
           </Card>
-        </View>
-      ))}
+        ) : (
+          <View key={section.title} style={{ gap: spacing.sm }}>
+            <SectionTitle
+              action={
+                !editing && section.personal && hasAny ? { label: showPersonal ? '伏せる' : '表示する', onPress: () => setShowPersonal((v) => !v) } : undefined
+              }
+            >
+              {section.title}
+            </SectionTitle>
+            <Card>
+              {section.fields.map((f) =>
+                editing ? (
+                  <FieldInput key={f.key} field={f} text={texts[f.key]} onChange={(v) => setText(f.key, v)} invalid={values[f.key] === undefined} />
+                ) : (
+                  <ViewRow key={f.key} label={f.label} value={displayValue(f, shown[f.key])} />
+                ),
+              )}
+              {!editing && section.personal && prefecture && <AppText variant="caption">{`自動車税の都道府県：${prefecture}`}</AppText>}
+            </Card>
+          </View>
+        ),
+      )}
 
       {editing ? (
         <>

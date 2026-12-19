@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { CONSUMABLE_NOTES, DEFAULT_CONSUMABLE_INTERVALS, isConsumableItem, type ConsumableAction, type ConsumableState, type IntervalSource } from '@domain/consumables.ts';
 import { distanceUnitLabel, fromKm, toKm, type DistanceUnit } from '@domain/units.ts';
-import { AppText, Button, Card, DateField, Divider, ErrorView, Field, QueryFallback, Screen, SectionTitle, Segmented, ToggleRow } from '../../components/ui';
+import { AppText, Button, Card, DateField, Disclosure, Divider, ErrorView, Field, QueryFallback, Screen, SectionTitle, Segmented, ToggleRow } from '../../components/ui';
 import {
   deleteConsumableRecord,
   saveConsumableRecord,
@@ -46,11 +46,15 @@ function ConsumableDetailBody({ state, vehicle, records }: { state: ConsumableSt
       <Card>
         <AppText variant="heading">{state.label}</AppText>
         <AppText>{consumableStatus(state, unit)}</AppText>
-        {state.forecast?.dueOdoKm != null && (
-          <AppText variant="caption">予定距離 {km(state.forecast.dueOdoKm, unit)}（推定の現在値 {km(state.forecast.estimatedOdoKm, unit)}）</AppText>
-        )}
-        <AppText variant="caption">{intervalText(state.interval, state.source, unit)}。推定は記録と走行ペースからの見込みで、実際の状態を測ったものではありません。</AppText>
-        {CONSUMABLE_NOTES[state.item] && <AppText variant="caption">{CONSUMABLE_NOTES[state.item]}</AppText>}
+        <AppText variant="caption">{intervalText(state.interval, state.source, unit)}</AppText>
+        {/* 予定距離・推定の注意・品目ごとの補足は、ふだん閉じておく */}
+        <Disclosure title="くわしく">
+          {state.forecast?.dueOdoKm != null && (
+            <AppText variant="caption">予定距離 {km(state.forecast.dueOdoKm, unit)}（推定の現在値 {km(state.forecast.estimatedOdoKm, unit)}）</AppText>
+          )}
+          <AppText variant="caption">推定は記録と走行ペースからの見込みで、実際の状態を測ったものではありません。</AppText>
+          {CONSUMABLE_NOTES[state.item] && <AppText variant="caption">{CONSUMABLE_NOTES[state.item]}</AppText>}
+        </Disclosure>
       </Card>
       <RecordCard state={state} vehicle={vehicle} unit={unit} />
       <SettingCard state={state} vehicle={vehicle} unit={unit} />
@@ -114,7 +118,7 @@ function RecordCard({ state, vehicle, unit }: { state: ConsumableState; vehicle:
             <AppText variant="caption">
               {vehicle.tire_pressure_front_kpa != null || vehicle.tire_pressure_rear_kpa != null
                 ? `指定空気圧：前 ${vehicle.tire_pressure_front_kpa ?? '—'}kPa・後 ${vehicle.tire_pressure_rear_kpa ?? '—'}kPa`
-                : '指定空気圧は運転席のドアの開口部のラベルに書かれています。「車両情報と周期」に入れておくと、ここに出します。'}
+                : '指定空気圧は運転席のドアの開口部のラベルにあります'}
             </AppText>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
@@ -174,18 +178,18 @@ function SettingCard({ state, vehicle, unit }: { state: ConsumableState; vehicle
 
   return (
     <>
-      <SectionTitle>周期・お知らせ・予約</SectionTitle>
+      {/* 周期・お知らせ・予約の設定は、ふだん閉じておく */}
       <Card>
-        <Segmented options={SOURCE_OPTIONS} value={source} onChange={setSource} />
-        <AppText variant="caption">
-          メーカー指定の周期は、取扱説明書・メンテナンスノートか整備工場で確かめてください。既定の目安は{intervalText(defaults, null, unit)}で、車種ごとの指定ではありません。
-        </AppText>
-        <Field label="距離（任意）" value={intervalKm} onChangeText={setIntervalKm} keyboardType="number-pad" suffix={distanceUnitLabel(unit)} />
-        <Field label="期間（任意）" value={months} onChangeText={setMonths} keyboardType="number-pad" suffix="か月" hint="距離と期間の早い方を次の目安にします。" />
-        <ToggleRow title="この品目のお知らせ" value={notify} onChange={setNotify} />
-        <DateField label="整備工場に予約した日（任意）" value={reservedOn} onChange={setReservedOn} optional />
-        <AppText variant="caption">予約した日までは、この品目のお知らせを止めます。その日以降に記録すると、予約は消えます。</AppText>
-        <Button title="保存する" variant="secondary" disabled={!valid} loading={busy} onPress={save} />
+        <Disclosure heading title="周期・お知らせ・予約" summary={`${INTERVAL_SOURCE_LABELS[state.source ?? 'user']}・お知らせ${state.notify ? 'オン' : 'オフ'}`}>
+          <Segmented options={SOURCE_OPTIONS} value={source} onChange={setSource} />
+          <AppText variant="caption">{`既定は${intervalText(defaults, null, unit)}（車種ごとの指定ではありません）。メーカー指定は取扱説明書で確かめてください。`}</AppText>
+          <Field label="距離（任意）" value={intervalKm} onChangeText={setIntervalKm} keyboardType="number-pad" suffix={distanceUnitLabel(unit)} />
+          <Field label="期間（任意）" value={months} onChangeText={setMonths} keyboardType="number-pad" suffix="か月" hint="距離と期間の早い方を次の目安にします。" />
+          <ToggleRow title="この品目のお知らせ" value={notify} onChange={setNotify} />
+          <DateField label="整備工場に予約した日（任意）" value={reservedOn} onChange={setReservedOn} optional />
+          <AppText variant="caption">予約した日まではお知らせを止めます</AppText>
+          <Button title="保存する" variant="secondary" disabled={!valid} loading={busy} onPress={save} />
+        </Disclosure>
       </Card>
     </>
   );
@@ -206,26 +210,27 @@ function History({ records, unit }: { records: ConsumableRecordRow[]; unit: Dist
     });
   return (
     <>
-      <SectionTitle>これまでの記録</SectionTitle>
       <Card>
-        {records.map((r, i) => (
-          <View key={r.id} style={{ gap: spacing.xs }}>
-            {i > 0 && <Divider />}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flex: 1 }}>
-                <AppText>
-                  {fullDate(r.performed_on)}・{r.action === 'replaced' ? '交換' : '点検'}
-                  {r.odo_km != null ? `・${km(r.odo_km, unit)}` : ''}
-                </AppText>
-                {(r.measured_front_kpa != null || r.measured_rear_kpa != null) && (
-                  <AppText variant="caption">測った値：前 {r.measured_front_kpa ?? '—'}kPa・後 {r.measured_rear_kpa ?? '—'}kPa</AppText>
-                )}
-                {r.note && <AppText variant="caption">{r.note}</AppText>}
+        <Disclosure heading title="これまでの記録" summary={`${records.length}件・最新 ${fullDate(records[0].performed_on)}`}>
+          {records.map((r, i) => (
+            <View key={r.id} style={{ gap: spacing.xs }}>
+              {i > 0 && <Divider />}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flex: 1 }}>
+                  <AppText>
+                    {fullDate(r.performed_on)}・{r.action === 'replaced' ? '交換' : '点検'}
+                    {r.odo_km != null ? `・${km(r.odo_km, unit)}` : ''}
+                  </AppText>
+                  {(r.measured_front_kpa != null || r.measured_rear_kpa != null) && (
+                    <AppText variant="caption">測った値：前 {r.measured_front_kpa ?? '—'}kPa・後 {r.measured_rear_kpa ?? '—'}kPa</AppText>
+                  )}
+                  {r.note && <AppText variant="caption">{r.note}</AppText>}
+                </View>
+                <Button title="削除" variant="plain" onPress={() => remove(r)} />
               </View>
-              <Button title="削除" variant="plain" onPress={() => remove(r)} />
             </View>
-          </View>
-        ))}
+          ))}
+        </Disclosure>
       </Card>
     </>
   );

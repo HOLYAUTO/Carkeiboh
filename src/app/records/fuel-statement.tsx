@@ -4,7 +4,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FUEL_TYPE_LABELS, type FuelPriceBasis } from '@domain/fuel.ts';
 import { matchesExistingFill, rowTotalYen, type Statement, type StatementRow } from '@shared/fuel-statement.ts';
-import { AppText, Badge, Button, Card, Divider, Notice, Num, QueryFallback, Screen } from '../../components/ui';
+import { AppText, Badge, Button, Card, Disclosure, Divider, Notice, Num, QueryFallback, Screen } from '../../components/ui';
 import { fuelFills, PAID_NOW, saveExpense, useInvalidate, useVehicleBundle, type VehicleBundle } from '../../lib/data';
 import { fullDate, yen } from '../../lib/format';
 import { pickPhotos } from '../../lib/photo';
@@ -128,7 +128,6 @@ function FuelStatement({ bundle }: { bundle: VehicleBundle }) {
 
   return (
     <Screen>
-      <AppText>掛けカードの月の明細から、給油をまとめて登録します。</AppText>
       <Button title={lines.length > 0 ? '明細をもう1枚読み取る' : '明細を読み取る'} variant={lines.length > 0 ? 'secondary' : 'primary'} loading={reading} onPress={choose} />
       {notice && <Notice title="読み取った内容を確認してください">{notice}</Notice>}
       {lines.length > 0 && (
@@ -165,14 +164,17 @@ function FuelStatement({ bundle }: { bundle: VehicleBundle }) {
             <Num size={18}>{yen(selectedTotal)}</Num>
           </View>
           {statementTotal != null && Math.abs(statementTotal - allTotal) > lines.length && (
-            <AppText variant="caption">{`明細の合計（${yen(statementTotal)}）と、読み取った行の合計（${yen(allTotal)}）が違います。読み落とした行がないか確かめてください。`}</AppText>
+            <AppText variant="caption">{`明細の合計（${yen(statementTotal)}）と読み取った行の合計（${yen(allTotal)}）が違います。読み落としがないか確かめてください`}</AppText>
           )}
         </Card>
       )}
       {lines.length > 0 && <Button title={`${selected.length}件を登録する`} disabled={selected.length === 0} loading={busy} onPress={save} />}
-      <AppText variant="caption">
-        掛けカードの給油として記録します（支払い：かけ）。明細からは走行距離と満タンかどうかが分からないため、燃費の計算には使いません。燃費も出したいときは、給油ごとに記録してください。
-      </AppText>
+      <AppText variant="caption">支払い「かけ」で記録。燃費の計算には使いません</AppText>
+      <Card style={{ paddingVertical: 4 }}>
+        <Disclosure title="くわしく">
+          <AppText variant="caption">明細からは走行距離と満タンかどうかが分からないため、燃費の計算には使いません。燃費も出したいときは、給油ごとに記録してください。</AppText>
+        </Disclosure>
+      </Card>
     </Screen>
   );
 }

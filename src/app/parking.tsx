@@ -4,7 +4,7 @@ import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, View } from 'react-native';
 import { recognizeTextOnDevice } from '../../modules/ijilog-ocr';
-import { AppText, Button, Card, Field, Screen, SectionTitle } from '../components/ui';
+import { AppText, Button, Card, Disclosure, Field, Screen, SectionTitle } from '../components/ui';
 import { withCode } from '../lib/error-codes';
 import { jstDateTime } from '../lib/format';
 import { openUrl } from '../lib/maps';
@@ -137,7 +137,7 @@ export default function Parking() {
         </Card>
       ) : (
         <Card>
-          <AppText variant="caption">停めたときに「ここに停めた」を押すと、場所と立体駐車場の階・柱の番号を覚えておき、あとで地図で戻れます。</AppText>
+          <AppText variant="caption">停めた場所と階・柱を覚えて、あとで地図で戻れます</AppText>
         </Card>
       )}
 
@@ -159,9 +159,12 @@ export default function Parking() {
       <Button title="階・柱の番号だけ保存" variant="secondary" onPress={() => save(false)} disabled={busy} />
       {memo && <Button title="消す" variant="plain" onPress={clear} />}
 
-      <AppText variant="caption">
-        位置・階・柱の番号は、この端末の中だけに保存し、イジログのサーバーには送りません。看板の写真は文字を読むためだけに使い、保存しません。新しく保存すると、前のメモは上書きされます。
-      </AppText>
+      <AppText variant="caption">この端末の中だけに保存します</AppText>
+      <Disclosure title="くわしく">
+        <AppText variant="caption">
+          位置・階・柱の番号は、この端末の中だけに保存し、イジログのサーバーには送りません。看板の写真は文字を読むためだけに使い、保存しません。新しく保存すると、前のメモは上書きされます。
+        </AppText>
+      </Disclosure>
     </Screen>
   );
 }

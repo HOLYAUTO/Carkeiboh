@@ -12,7 +12,7 @@ import {
   type UsePurpose,
 } from '@shared/db-mapping.ts';
 import { distanceUnitLabel, fromKm, toKm, type DistanceUnit } from '@domain/units.ts';
-import { AppText, Button, Card, ChoiceChips, DateField, Field, QueryFallback, Screen, SectionTitle, Segmented } from '../../components/ui';
+import { AppText, Button, Card, ChoiceChips, DateField, Disclosure, Field, QueryFallback, Screen, SectionTitle, Segmented } from '../../components/ui';
 import { INTERVAL_SOURCE_LABELS } from '../../lib/consumable-format';
 import { DISTANCE_UNIT_OPTIONS } from '../../components/VehicleForm';
 import { updateVehicle, useInvalidate, useVehicleBundle, vehicleUnit, type VehicleRow } from '../../lib/data';
@@ -132,16 +132,18 @@ function VehicleSettingsForm({ vehicle }: { vehicle: VehicleRow }) {
   const capacityN = oilCapacity.trim() ? parseDecimal(oilCapacity, 1) : null;
   const purchaseN = parseInteger(purchasePrice);
   const saleN = parseInteger(salePrice);
-  const profileValid =
-    inRange(frontN, 100, 900) && inRange(rearN, 100, 900) &&
-    (oilCapacity.trim() === '' || (capacityN != null && capacityN > 0 && capacityN <= 50)) &&
-    inRange(purchaseN, 0, 999999999) && inRange(saleN, 0, 999999999);
+  // 閉じた欄に誤りがあると保存できない理由が見えないので、欄ごとに確かめ、誤りのある欄は開いたままにする
+  const pressureOk = inRange(frontN, 100, 900) && inRange(rearN, 100, 900);
+  const capacityOk = oilCapacity.trim() === '' || (capacityN != null && capacityN > 0 && capacityN <= 50);
+  const moneyOk = inRange(purchaseN, 0, 999999999) && inRange(saleN, 0, 999999999);
+  const filterOk = inRange(filterKmN, 500, 100000) && inRange(filterMonthsN, 1, 60) && (filterKmN != null || filterMonthsN != null);
+  const profileValid = pressureOk && capacityOk && moneyOk;
   const valid =
     profileValid &&
     name.trim().length > 0 &&
     annualKm != null && inRange(annualKm, 0, 200000) &&
     inRange(oilKmN, 500, 50000) && (oilKmN != null || oilMonths != null) &&
-    inRange(filterKmN, 500, 100000) && inRange(filterMonthsN, 1, 60) && (filterKmN != null || filterMonthsN != null);
+    filterOk;
 
   const save = async () => {
     setBusy(true);
@@ -192,9 +194,7 @@ function VehicleSettingsForm({ vehicle }: { vehicle: VehicleRow }) {
       <SectionTitle>メーターの単位</SectionTitle>
       <Card>
         <Segmented options={DISTANCE_UNIT_OPTIONS} value={unit} onChange={changeUnit} />
-        <AppText variant="caption">
-          走行距離の入力と表示、お知らせの距離をこの単位にします。これまでの記録は同じ距離のまま換算して表示します（1mile = 1.609344km）。燃費は km/L で表示します。
-        </AppText>
+        <AppText variant="caption">これまでの記録は換算して表示します（燃費は km/L のまま）</AppText>
       </Card>
 
       <SectionTitle>オイルの周期</SectionTitle>
@@ -210,57 +210,61 @@ function VehicleSettingsForm({ vehicle }: { vehicle: VehicleRow }) {
         <ChoiceChips options={SOURCE_OPTIONS} value={oilSource} onChange={(v) => setOilSource(toggle(oilSource, v))} />
       </Card>
 
-      <SectionTitle>オイルの適合</SectionTitle>
+      {/* ここから下の任意の欄は、ふだん閉じる（入力した値は画面が持つので、閉じても消えない） */}
       <Card>
-        <AppText variant="caption">
-          取扱説明書・メンテナンスノートか整備工場で確かめた値を入れてください。アプリが車種から推測することはありません。分からなければ空欄のままにしてください。
-        </AppText>
-        <Field label="規格（任意）" value={oilSpec} onChangeText={setOilSpec} maxLength={60} placeholder="例：API SP / ILSAC GF-6A、ACEA C3、メーカー規格" />
-        <Field label="粘度（SAE、任意）" value={oilViscosity} onChangeText={setOilViscosity} maxLength={20} placeholder="例：0W-20" />
-        <Field label="交換量（任意）" value={oilCapacity} onChangeText={setOilCapacity} keyboardType="decimal-pad" suffix="L" hint="フィルターも交換するときの量か、しないときの量かも確かめてください。" />
+        <Disclosure heading title="オイルの適合" forceOpen={!capacityOk} summary={[oilViscosity.trim(), oilCapacity.trim() && `${oilCapacity.trim()}L`].filter(Boolean).join('・') || '未入力'}>
+          <AppText variant="caption">取扱説明書か整備工場で確かめた値を（アプリは推測しません）</AppText>
+          <Field label="規格（任意）" value={oilSpec} onChangeText={setOilSpec} maxLength={60} placeholder="例：API SP / ILSAC GF-6A、ACEA C3、メーカー規格" />
+          <Field label="粘度（SAE、任意）" value={oilViscosity} onChangeText={setOilViscosity} maxLength={20} placeholder="例：0W-20" />
+          <Field label="交換量（任意）" value={oilCapacity} onChangeText={setOilCapacity} keyboardType="decimal-pad" suffix="L" hint="フィルターも交換するときの量か、しないときの量かも確かめてください。" />
+        </Disclosure>
       </Card>
 
-      <SectionTitle>オイルフィルターの周期</SectionTitle>
       <Card>
-        <Field label="距離" value={filterKm} onChangeText={setFilterKm} keyboardType="number-pad" suffix={unitLabel} hint={`既定は ${km(DEFAULT_FILTER_INTERVAL.km!, unit)} です。`} />
-        <Field label="期間（任意）" value={filterMonths} onChangeText={setFilterMonths} keyboardType="number-pad" suffix="か月" />
-        <AppText variant="label">この周期は</AppText>
-        <ChoiceChips options={SOURCE_OPTIONS} value={filterSource} onChange={(v) => setFilterSource(toggle(filterSource, v))} />
+        <Disclosure heading title="オイルフィルターの周期" forceOpen={!filterOk} summary={filterKm.trim() ? `${filterKm.trim()}${unitLabel}` : undefined}>
+          <Field label="距離" value={filterKm} onChangeText={setFilterKm} keyboardType="number-pad" suffix={unitLabel} hint={`既定は ${km(DEFAULT_FILTER_INTERVAL.km!, unit)} です。`} />
+          <Field label="期間（任意）" value={filterMonths} onChangeText={setFilterMonths} keyboardType="number-pad" suffix="か月" />
+          <AppText variant="label">この周期は</AppText>
+          <ChoiceChips options={SOURCE_OPTIONS} value={filterSource} onChange={(v) => setFilterSource(toggle(filterSource, v))} />
+        </Disclosure>
       </Card>
 
-      <SectionTitle>使い方と契約</SectionTitle>
       <Card>
-        <AppText variant="label">使用用途（任意）</AppText>
-        <ChoiceChips options={USE_PURPOSE_OPTIONS} value={usePurpose} onChange={(v) => setUsePurpose(toggle(usePurpose, v))} />
-        <AppText variant="caption">ふだんの使い方です。車検証の用途・自家用/事業用とは別に持ちます。</AppText>
-        <AppText variant="label">取得・契約の形（任意）</AppText>
-        <ChoiceChips options={ACQUISITION_OPTIONS} value={acquisition} onChange={(v) => setAcquisition(toggle(acquisition, v))} />
-        <Field label="減価償却の状態（任意）" value={depreciation} onChangeText={setDepreciation} maxLength={100} placeholder="例：2028年まで償却中" />
+        <Disclosure heading title="使い方と契約">
+          <AppText variant="label">使用用途（任意）</AppText>
+          <ChoiceChips options={USE_PURPOSE_OPTIONS} value={usePurpose} onChange={(v) => setUsePurpose(toggle(usePurpose, v))} />
+          <AppText variant="caption">ふだんの使い方（車検証の用途とは別）</AppText>
+          <AppText variant="label">取得・契約の形（任意）</AppText>
+          <ChoiceChips options={ACQUISITION_OPTIONS} value={acquisition} onChange={(v) => setAcquisition(toggle(acquisition, v))} />
+          <Field label="減価償却の状態（任意）" value={depreciation} onChangeText={setDepreciation} maxLength={100} placeholder="例：2028年まで償却中" />
+        </Disclosure>
       </Card>
 
-      <SectionTitle>購入と売却</SectionTitle>
       <Card>
-        <DateField label="購入した日（任意）" value={purchasedOn} onChange={setPurchasedOn} optional />
-        <Field label="購入額（任意）" value={purchasePrice} onChangeText={setPurchasePrice} keyboardType="number-pad" suffix="円" hint="諸費用込みの支払総額など。維持費の画面のトータルコストに使います。" />
-        <DateField label="売却した日（任意）" value={soldOn} onChange={setSoldOn} optional />
-        <Field label="売却額（任意）" value={salePrice} onChangeText={setSalePrice} keyboardType="number-pad" suffix="円" />
+        <Disclosure heading title="購入と売却" forceOpen={!moneyOk} summary={purchasePrice.trim() ? `購入 ${purchasePrice.trim()}円` : '未入力'}>
+          <DateField label="購入した日（任意）" value={purchasedOn} onChange={setPurchasedOn} optional />
+          <Field label="購入額（任意）" value={purchasePrice} onChangeText={setPurchasePrice} keyboardType="number-pad" suffix="円" hint="諸費用込みの支払総額など。トータルコストに使います。" />
+          <DateField label="売却した日（任意）" value={soldOn} onChange={setSoldOn} optional />
+          <Field label="売却額（任意）" value={salePrice} onChangeText={setSalePrice} keyboardType="number-pad" suffix="円" />
+        </Disclosure>
       </Card>
 
-      <SectionTitle>クルマの仕様</SectionTitle>
       <Card>
-        <AppText variant="label">変速機（任意）</AppText>
-        <ChoiceChips options={TRANSMISSION_OPTIONS} value={transmission} onChange={(v) => setTransmission(toggle(transmission, v))} />
-        <AppText variant="label">駆動方式（任意）</AppText>
-        <ChoiceChips options={DRIVETRAIN_OPTIONS} value={drivetrain} onChange={(v) => setDrivetrain(toggle(drivetrain, v))} />
-        <AppText variant="caption">消耗品の一覧に、クルマに合う品目（ATフルード・ミッションオイル・デフオイルなど）を出すのに使います。</AppText>
-        <Button title="ラベルを撮って読み取る" variant="secondary" icon="camera-outline" loading={readingLabel} onPress={readLabel} />
-        <Field label="指定空気圧・前輪（任意）" value={pressureFront} onChangeText={setPressureFront} keyboardType="number-pad" suffix="kPa" />
-        <Field label="指定空気圧・後輪（任意）" value={pressureRear} onChangeText={setPressureRear} keyboardType="number-pad" suffix="kPa" hint="運転席のドアの開口部のラベルの値です。点検で測った値は「消耗品・空気圧」に分けて記録します。" />
+        <Disclosure heading title="クルマの仕様" forceOpen={!pressureOk} summary={[pressureFront.trim() && `前 ${pressureFront.trim()}kPa`, pressureRear.trim() && `後 ${pressureRear.trim()}kPa`].filter(Boolean).join('・') || undefined}>
+          <AppText variant="label">変速機（任意）</AppText>
+          <ChoiceChips options={TRANSMISSION_OPTIONS} value={transmission} onChange={(v) => setTransmission(toggle(transmission, v))} />
+          <AppText variant="label">駆動方式（任意）</AppText>
+          <ChoiceChips options={DRIVETRAIN_OPTIONS} value={drivetrain} onChange={(v) => setDrivetrain(toggle(drivetrain, v))} />
+          <AppText variant="caption">消耗品の一覧に、クルマに合う品目を出すのに使います</AppText>
+          <Button title="ラベルを撮って読み取る" variant="secondary" icon="camera-outline" loading={readingLabel} onPress={readLabel} />
+          <Field label="指定空気圧・前輪（任意）" value={pressureFront} onChangeText={setPressureFront} keyboardType="number-pad" suffix="kPa" />
+          <Field label="指定空気圧・後輪（任意）" value={pressureRear} onChangeText={setPressureRear} keyboardType="number-pad" suffix="kPa" hint="運転席のドアの開口部のラベルの値です。測った値は「消耗品・空気圧」に記録します。" />
+        </Disclosure>
       </Card>
 
       <SectionTitle>車検証</SectionTitle>
       <Card>
-        <AppText variant="caption">車検証の内容（種別・用途・排気量・重さなど）を入れると、自動車税と車検の重量税を自動で計算します。写真で読み取れます。</AppText>
+        <AppText variant="caption">入れると自動車税・重量税を自動で計算します（写真で読み取れます）</AppText>
         <Button title="車検証の内容を見る・入れる" variant="secondary" onPress={() => router.push('/settings/certificate')} />
       </Card>
 

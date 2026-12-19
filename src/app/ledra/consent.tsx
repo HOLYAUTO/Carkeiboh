@@ -64,7 +64,7 @@ export default function Consent() {
   return (
     <Screen>
       <AppText>
-        整備工場で記録したオイル交換を、イジログに自動で取り込みます。内容を確認して、同意する場合のみ連携してください。
+        整備工場の記録を、イジログに自動で取り込みます。下の内容を確かめ、同意する場合のみ連携してください。
       </AppText>
       <Card>
         <Item label="提供元">{`${shopName}\n（車両履歴サービス「Ledra」を利用する整備工場）`}</Item>

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Share, View } from 'react-native';
-import { AppText, Badge, Button, Card, ChoiceChips, Divider, Field, ListCard, ListRow, Loading, QueryFallback, Screen, SectionTitle, ToggleRow } from '../../components/ui';
+import { AppText, Badge, Button, Card, ChoiceChips, Disclosure, Divider, Field, ListCard, ListRow, Loading, QueryFallback, Screen, SectionTitle, ToggleRow } from '../../components/ui';
 import { alertError, confirmDestructive } from '../../lib/alerts';
 import { useAuth } from '../../lib/auth';
 import {
@@ -100,14 +100,15 @@ function OwnerView({ vehicle }: { vehicle: VehicleRow }) {
 
   return (
     <Screen>
+      {/* 共有される範囲は、個人情報にかかわるので畳まずに出す */}
       <AppText variant="caption">
-        {`「${vehicle.name}」を家族のアカウントと共有します。共有した人は、このクルマの記録・維持費・期限・写真を見られます（「記録もできる」にすると、給油・オイル交換などを記録できます）。車検証の名義・住所、決まった支出、確定申告のまとめ、整備工場との連携は共有しません。`}
+        {`家族は「${vehicle.name}」の記録・維持費・期限・写真を見られます（「記録もできる」なら記録も可）。車検証の名義・住所、決まった支出、確定申告のまとめ、整備工場との連携は共有しません。`}
       </AppText>
 
       <SectionTitle>{`共有している人（${members.data.length}/${VEHICLE_MEMBER_LIMIT}人）`}</SectionTitle>
       {members.data.length === 0 ? (
         <Card>
-          <AppText variant="caption">まだだれとも共有していません。下で招待コードを作り、家族に渡してください。</AppText>
+          <AppText variant="caption">まだ共有していません</AppText>
         </Card>
       ) : (
         <ListCard>
@@ -136,7 +137,7 @@ function OwnerView({ vehicle }: { vehicle: VehicleRow }) {
           </>
         )}
         {full ? (
-          <AppText variant="caption">{`共有できるのは${VEHICLE_MEMBER_LIMIT}人までです。新しく招くときは、だれかを外してください。`}</AppText>
+          <AppText variant="caption">{`${VEHICLE_MEMBER_LIMIT}人までです。招くには、だれかを外してください。`}</AppText>
         ) : (
           <>
             <AppText variant="label">できること</AppText>
@@ -149,38 +150,43 @@ function OwnerView({ vehicle }: { vehicle: VehicleRow }) {
 
       {invites.data.length > 0 && (
         <>
-          <SectionTitle>最近の招待コード（7日）</SectionTitle>
-          <ListCard>
-            {invites.data.map((inv, i) => {
-              const status = inviteStatus(inv);
-              return (
-                <View key={inv.id}>
-                  {i > 0 && <Divider />}
-                  <ListRow
-                    title={`${inv.label ?? '呼び名なし'}・${MEMBER_ROLE_LABELS[inv.role]}`}
-                    detail={`${jstDateTime(inv.created_at)} に作成`}
-                    right={<Badge label={INVITE_STATUS_LABELS[status]} tone={status === 'active' ? 'accent' : 'neutral'} />}
-                    onPress={
-                      status === 'active'
-                        ? () =>
-                            confirmDestructive({
-                              title: 'この招待コードを取り消しますか',
-                              message: '取り消すと、このコードでは参加できなくなります。',
-                              confirmText: '取り消す',
-                              errorTitle: '取り消せませんでした',
-                              setBusy,
-                              action: async () => {
-                                await revokeVehicleInvite(inv.id);
-                                await invalidate();
-                              },
-                            })
-                        : undefined
-                    }
-                  />
-                </View>
-              );
-            })}
-          </ListCard>
+          {/* 招待コードの履歴は畳み、閉じた行には使えるコードの数を出す */}
+          <Card style={{ gap: 0, paddingVertical: 4 }}>
+            <Disclosure
+              title="最近の招待コード（7日）"
+              summary={`使えるもの ${invites.data.filter((inv) => inviteStatus(inv) === 'active').length}件`}
+            >
+              {invites.data.map((inv, i) => {
+                const status = inviteStatus(inv);
+                return (
+                  <View key={inv.id}>
+                    {i > 0 && <Divider />}
+                    <ListRow
+                      title={`${inv.label ?? '呼び名なし'}・${MEMBER_ROLE_LABELS[inv.role]}`}
+                      detail={`${jstDateTime(inv.created_at)} に作成`}
+                      right={<Badge label={INVITE_STATUS_LABELS[status]} tone={status === 'active' ? 'accent' : 'neutral'} />}
+                      onPress={
+                        status === 'active'
+                          ? () =>
+                              confirmDestructive({
+                                title: 'この招待コードを取り消しますか',
+                                message: '取り消すと、このコードでは参加できなくなります。',
+                                confirmText: '取り消す',
+                                errorTitle: '取り消せませんでした',
+                                setBusy,
+                                action: async () => {
+                                  await revokeVehicleInvite(inv.id);
+                                  await invalidate();
+                                },
+                              })
+                          : undefined
+                      }
+                    />
+                  </View>
+                );
+              })}
+            </Disclosure>
+          </Card>
         </>
       )}
     </Screen>

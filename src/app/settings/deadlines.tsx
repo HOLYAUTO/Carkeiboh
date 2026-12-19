@@ -9,11 +9,11 @@ import { fonts, MIN_TAP, radius, spacing, useColors } from '../../theme';
 import { alertError } from '../../lib/alerts';
 
 const KINDS: { kind: DeadlineKind; hint: string }[] = [
-  { kind: 'shaken', hint: '車検を受けたら、新しい満了日を登録してください。前の満了日の通知と警告が止まります。' },
-  { kind: 'inspection_legal', hint: '法定点検（12か月点検・24か月点検）の予定日。点検を受けたら次の予定日を登録してください。' },
-  { kind: 'inspection_voluntary', hint: '任意の点検の予定日。車検の警告とは別に管理します。' },
-  { kind: 'insurance', hint: '更新したら新しい満期日を登録してください。旧契約の通知が止まります。' },
-  { kind: 'compulsory_insurance', hint: '自賠責保険（強制保険）の満期。車検のときに更新することが多いです。更新したら新しい満期日を登録してください。' },
+  { kind: 'shaken', hint: '受けたら新しい満了日に更新' },
+  { kind: 'inspection_legal', hint: '12か月・24か月点検。受けたら次の予定日に更新' },
+  { kind: 'inspection_voluntary', hint: '任意の点検の予定日' },
+  { kind: 'insurance', hint: '更新したら新しい満期日に' },
+  { kind: 'compulsory_insurance', hint: '車検のときに更新することが多い。更新したら新しい満期日に' },
 ];
 
 export default function Deadlines() {
@@ -113,7 +113,7 @@ function DeadlineCard({ kind, hint, vehicleId, today, current }: { kind: Deadlin
       )}
       <AppText variant="caption">{hint}</AppText>
 
-      <AppText variant="caption">{current ? 'ワンタッチで更新（今の期限から数えます）' : 'ワンタッチで登録（今日から数えます）'}</AppText>
+      <AppText variant="caption">{current ? 'ワンタッチで更新（今の期限から）' : 'ワンタッチで登録（今日から）'}</AppText>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         {DEADLINE_RENEW_MONTHS[kind].map((months) => (
           <RenewButton

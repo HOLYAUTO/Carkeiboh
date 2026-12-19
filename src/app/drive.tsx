@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking } from 'react-native';
-import { AppText, Button, Card, Screen } from '../components/ui';
+import { AppText, Button, Card, Disclosure, Screen } from '../components/ui';
 import { formatClock, formatDuration, nextBreakAt, type DriveSession } from '../lib/drive-break';
 import { loadDriveSession, startDriving, stopDriving, takeBreak } from '../lib/drive-break-device';
 import { withCode } from '../lib/error-codes';
@@ -70,9 +70,7 @@ export default function Drive() {
         </Card>
       ) : (
         <Card>
-          <AppText variant="caption">
-            運転の前に「運転を始める」を押すと、2時間ごとに「休憩しませんか」と通知します。長い運転では、2時間に1回は休憩をとるのが目安です。
-          </AppText>
+          <AppText variant="caption">運転の前に押すと、2時間ごとに休憩を通知します</AppText>
         </Card>
       )}
 
@@ -85,9 +83,13 @@ export default function Drive() {
         <Button title="運転を始める" icon="car-outline" onPress={start} loading={busy} disabled={busy} />
       )}
 
-      <AppText variant="caption">
-        運転中は画面を操作しないでください。ボタンは停まっているときに押してください。位置情報は使わず、運転の記録はこの端末の中だけに置きます。8時間たっても終えていなければ、自動で終えます。
-      </AppText>
+      {/* 運転中に操作しない注意は安全に関わるので開いたまま。ほかの補足は畳む */}
+      <AppText variant="caption">運転中は画面を操作しないでください（停まっているときに押す）</AppText>
+      <Disclosure title="くわしく">
+        <AppText variant="caption">
+          長い運転では、2時間に1回は休憩をとるのが目安です。位置情報は使わず、運転の記録はこの端末の中だけに置きます。8時間たっても終えていなければ、自動で終えます。
+        </AppText>
+      </Disclosure>
     </Screen>
   );
 }

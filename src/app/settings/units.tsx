@@ -51,7 +51,7 @@ export default function UnitSettings() {
   return (
     <Screen>
       <AppText variant="caption">
-        走行距離の入力・表示と、お知らせの距離の単位です。記録はそのままで、表示だけを換算します（1mile = 1.609344km）。燃費は km/L で表示します。
+        距離の入力・表示・お知らせの単位です（記録はそのまま、表示だけ換算。燃費は km/L）。
       </AppText>
 
       {owned.length > 1 && (
@@ -92,7 +92,7 @@ export default function UnitSettings() {
           </View>
         ))}
         {owned.length === 0 && <AppText variant="caption">登録したクルマがありません。</AppText>}
-        <AppText variant="caption">新しく登録するクルマは、いま表示しているクルマと同じ単位で始まります（登録の画面でも選べます）。</AppText>
+        <AppText variant="caption">新しいクルマは、いまのクルマと同じ単位で始まります。</AppText>
       </Card>
 
       {shared.length > 0 && (

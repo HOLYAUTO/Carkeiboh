@@ -10,7 +10,7 @@ import type { CertificateDraft } from '@shared/certificate-draft.ts';
 import { chooseCertificatePhotoSource, readCertificatePhoto } from '../lib/certificate-photo';
 import { createVehicle, saveVehicleCertificate } from '../lib/data';
 import { km, number, parseInteger } from '../lib/format';
-import { AppText, Button, Card, ChoiceChips, DateField, Field, Notice, Segmented } from './ui';
+import { AppText, Button, Card, ChoiceChips, DateField, Disclosure, Field, Notice, Segmented } from './ui';
 import { alertError, errorMessage } from '../lib/alerts';
 import { describeError } from '../lib/error-codes';
 
@@ -155,7 +155,7 @@ export function VehicleForm({
       {allowCertificatePhoto && (
         <Card>
           <AppText variant="label">車検証の写真から入れる（任意）</AppText>
-          <AppText variant="caption">ナンバー・車検満了日を入れ、排気量・重さなどは自動車税・重量税の計算に使います。写真を使わなくても登録できます。</AppText>
+          <AppText variant="caption">ナンバー・満了日などを入れます（写真なしでも登録できます）</AppText>
           <Button title={certificate ? '車検証を読み取り直す' : '車検証を写真で読み取る'} variant="secondary" loading={reading} onPress={() => chooseCertificatePhotoSource(readCertificate)} />
           {certNotice && <Notice title="読み取った内容を確認してください">{certNotice}</Notice>}
         </Card>
@@ -176,18 +176,18 @@ export function VehicleForm({
       </Card>
       <Card>
         <AppText variant="label">1年間に走る距離の目安</AppText>
-        <AppText variant="caption">
-          エンジンオイル交換の次回の時期を予想するのに使います。走行距離の記録が2件以上たまると、実際のペースで予想します。
-        </AppText>
+        <AppText variant="caption">オイル交換の時期の予想に使います</AppText>
         <ChoiceChips
           options={ANNUAL_PRESETS[unit].values.map((v) => ({ value: v, label: `${number(v)}${distanceUnitLabel(unit)}` }))}
           value={annual}
           onChange={setAnnual}
         />
-        <AppText variant="caption">
-          エンジンオイル交換の周期は{km(DEFAULT_OIL_INTERVAL.km!, unit)}・{DEFAULT_OIL_INTERVAL.months}か月、オイルフィルターは
-          {km(DEFAULT_FILTER_INTERVAL.km!, unit)}・{DEFAULT_FILTER_INTERVAL.months}か月で始めます。設定の「車両情報と周期」で変えられます。
-        </AppText>
+        <Disclosure title="くわしく">
+          <AppText variant="caption">
+            走行距離の記録が2件以上たまると、実際のペースで予想します。エンジンオイル交換の周期は{km(DEFAULT_OIL_INTERVAL.km!, unit)}・{DEFAULT_OIL_INTERVAL.months}か月、オイルフィルターは
+            {km(DEFAULT_FILTER_INTERVAL.km!, unit)}・{DEFAULT_FILTER_INTERVAL.months}か月で始めます。設定の「車両情報と周期」で変えられます。
+          </AppText>
+        </Disclosure>
       </Card>
       <Card>
         <DateField label="車検満了日（任意）" value={shaken} onChange={setShaken} optional />
@@ -198,7 +198,7 @@ export function VehicleForm({
           value={usePurpose}
           onChange={(v) => setUsePurpose(usePurpose === v ? null : v)}
         />
-        <AppText variant="caption">車検証や契約の形・変速機などは、あとから「車両情報と周期」「車検証」で入れられます。</AppText>
+        <AppText variant="caption">ほかの項目は、あとから設定で入れられます</AppText>
       </Card>
       <Button title={submitTitle} disabled={!valid} loading={busy} onPress={submit} />
     </>

@@ -9,7 +9,7 @@ import { fullDate } from '../lib/format';
 import { openUrl } from '../lib/maps';
 import { findMakerRecallLink } from '../lib/recall-links';
 import { spacing } from '../theme';
-import { AppText, Badge, Button, Divider } from './ui';
+import { AppText, Badge, Button, Disclosure, Divider } from './ui';
 
 /**
  * 登録したクルマに当てはまりそうなリコール・改善対策の届け出（docs/recall-design.md の段階 2）。
@@ -22,9 +22,7 @@ export function RecallMatches({ vehicleId, identity, canEdit }: { vehicleId: str
 
   if (!identity || (!identity.modelCode && !identity.chassisNumber)) {
     return (
-      <AppText variant="caption">
-        車検証の「型式」か「車台番号」を登録すると、このクルマに関係しそうなリコール・改善対策の届け出を自動で探して知らせます。
-      </AppText>
+      <AppText variant="caption">車検証の型式か車台番号を登録すると、当てはまる届け出を自動で探します</AppText>
     );
   }
   if (recalls.isError) return <AppText variant="caption">{describeError(recalls.error, 'IJ-RCL-002')}</AppText>;
@@ -51,9 +49,7 @@ export function RecallMatches({ vehicleId, identity, canEdit }: { vehicleId: str
     <View style={{ gap: spacing.sm }}>
       {open.length === 0 ? (
         <AppText variant="caption">
-          {resolved.length > 0
-            ? '確かめていない届け出はありません。'
-            : '今のところ、このクルマの型式・車台番号に当てはまる届け出は見つかっていません。新しい届け出は毎日自動で確かめ、当てはまれば通知でお知らせします。'}
+          {resolved.length > 0 ? '確かめていない届け出はありません' : '当てはまる届け出なし（毎日自動で確かめ、あれば通知します）'}
         </AppText>
       ) : (
         open.map((item) => {
@@ -79,17 +75,22 @@ export function RecallMatches({ vehicleId, identity, canEdit }: { vehicleId: str
           );
         })
       )}
-      {resolved.map((item) => (
-        <View key={item.recall.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <View style={{ flex: 1 }}>
-            <AppText variant="caption">{`${item.recall.part ?? item.recall.title ?? '届け出'}（${item.recall.notifiedOn ? fullDate(item.recall.notifiedOn) : ''}）`}</AppText>
-          </View>
-          <Badge label={RECALL_STATUS_LABELS[item.status!]} tone="accent" />
-          {canEdit ? <Button title="戻す" variant="plain" onPress={() => mark(item, null)} disabled={busy != null} /> : null}
-        </View>
-      ))}
+      {/* 確かめ終わった届け出は畳む（確かめていない届け出は、上で開いたまま出す） */}
+      {resolved.length > 0 && (
+        <Disclosure title="確かめた届け出" summary={`${resolved.length}件`}>
+          {resolved.map((item) => (
+            <View key={item.recall.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="caption">{`${item.recall.part ?? item.recall.title ?? '届け出'}（${item.recall.notifiedOn ? fullDate(item.recall.notifiedOn) : ''}）`}</AppText>
+              </View>
+              <Badge label={RECALL_STATUS_LABELS[item.status!]} tone="accent" />
+              {canEdit ? <Button title="戻す" variant="plain" onPress={() => mark(item, null)} disabled={busy != null} /> : null}
+            </View>
+          ))}
+        </Disclosure>
+      )}
       <AppText variant="caption">
-        型式・車台番号で照らし合わせた目安です。車台番号の範囲に入っていても、対象ではないことがあります。{RECALL_SOURCE_NOTE}
+        型式・車台番号で照らした目安です（範囲内でも対象外のことがあります）。{RECALL_SOURCE_NOTE}
       </AppText>
     </View>
   );

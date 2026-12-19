@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText, Badge, Button, Card, ChoiceChips, Field, QueryFallback, Screen, SectionTitle } from '../../components/ui';
+import { AppText, Badge, Button, Card, ChoiceChips, Disclosure, Field, QueryFallback, Screen, SectionTitle } from '../../components/ui';
 import { alertError, confirmDestructive } from '../../lib/alerts';
 import { APP_OWNER, DEVELOPER } from '../../lib/config';
 import { jstDate } from '../../lib/format';
@@ -28,23 +28,23 @@ export default function ApplyShop() {
     <Screen>
       <Card>
         <AppText variant="heading">イジログに掲載しませんか</AppText>
-        <AppText>
-          掲載した整備工場は、「整備工場」タブに「PR・広告」として近い順で表示され、利用者がルート検索・電話・Webサイトからお店に来られるようになります。
-        </AppText>
+        <AppText>「整備工場」タブに「PR・広告」として近い順で表示され、ルート検索・電話・Webサイトから来店につながります。</AppText>
+        {/* 料金の条件は畳まずに出す（申し込む前に分かるように） */}
         <AppText variant="caption">
-          イジログへの掲載は宣伝広告として扱い、{APP_OWNER}が掲載料（広告料）をいただきます。掲載料は、掲載の期間ごとの前払いです。掲載には審査があり、金額と条件は審査のあとにご担当者さまへご連絡します。申し込んだだけでは料金はかかりません。
+          宣伝広告として、{APP_OWNER}が掲載料（期間ごとの前払い）をいただきます。金額と条件は審査のあとにご連絡します。申し込みだけでは料金はかかりません。
         </AppText>
       </Card>
 
       {pending ? <PendingCard app={pending} /> : <ApplyForm />}
 
       {past.length > 0 && (
-        <>
-          <SectionTitle>これまでの申し込み</SectionTitle>
-          {past.map((a) => (
-            <ApplicationSummary key={a.id} app={a} />
-          ))}
-        </>
+        <Card>
+          <Disclosure title="これまでの申し込み" summary={`${past.length}件`}>
+            {past.map((a) => (
+              <ApplicationSummary key={a.id} app={a} />
+            ))}
+          </Disclosure>
+        </Card>
       )}
     </Screen>
   );
@@ -88,7 +88,7 @@ function PendingCard({ app }: { app: ShopApplicationRow }) {
     <>
       <ApplicationSummary app={app} />
       <AppText variant="caption">
-        審査の結果は、この画面と、ご担当者さま（{app.contact_name}さま）のお電話{app.contact_email ? '・メール' : ''}にお知らせします。内容を直すときは、取り下げてから申し込み直してください。
+        結果はこの画面と、{app.contact_name}さまのお電話{app.contact_email ? '・メール' : ''}にお知らせします。直すときは、取り下げてから申し込み直してください。
       </AppText>
       <Button title="申し込みを取り下げる" variant="plain" disabled={busy} onPress={withdraw} />
     </>
@@ -162,7 +162,7 @@ function ApplyForm() {
           <AppText variant="label">対応できる作業（任意・いくつでも）</AppText>
           <ChoiceChips options={SHOP_SERVICE_OPTIONS.map((s) => ({ value: s, label: s }))} value={services} onChange={toggleService} />
         </View>
-        <AppText variant="caption">地図に出す店舗の位置は、審査のときに運営が住所から調べて入れます。</AppText>
+        <AppText variant="caption">地図の位置は、運営が住所から入れます。</AppText>
       </Card>
 
       <SectionTitle>ご担当者さま（掲載はしません）</SectionTitle>
@@ -181,7 +181,7 @@ function ApplyForm() {
       </Card>
 
       <AppText variant="caption">
-        申し込むと、入力した内容を{APP_OWNER}と{DEVELOPER}（開発・管理の委託先）が、掲載の審査とご連絡に使います。掲載は宣伝広告（掲載料あり）として扱います。審査の結果、掲載をお断りすることがあります。
+        入力した内容は、{APP_OWNER}と{DEVELOPER}（委託先）が審査とご連絡に使います。審査の結果、お断りすることがあります。
       </AppText>
       <Button title="掲載を申し込む" loading={busy} onPress={submit} />
     </>
