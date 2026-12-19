@@ -47,6 +47,12 @@ export function tileBounds(key: string): { south: number; west: number; north: n
   return { south: r(a * TILE_DEGREES), west: r(b * TILE_DEGREES), north: r((a + 1) * TILE_DEGREES), east: r((b + 1) * TILE_DEGREES) };
 }
 
+/** 区画が入る1度ごとの大区画（例：'714_2795' → '35_139'）。データベースはこの単位でスタンドを取り込む */
+export function cellOfTile(key: string): string {
+  const [a, b] = key.split('_').map(Number);
+  return `${Math.floor(a / 20)}_${Math.floor(b / 20)}`;
+}
+
 /** 地点のまわり radiusM の四角に重なる区画（区画の境の近くなら隣の区画も）。重複なし */
 export function tilesAround(p: Position, radiusM: number): string[] {
   const dLat = radiusM / 111_000;

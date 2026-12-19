@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cellOfTile,
   distanceMeters,
   shouldNotifyVisit,
   isTileKey,
@@ -108,5 +109,14 @@ describe('Overpass の返事が使えるか・ためた区画の鮮度', () => {
     expect(isTileCacheFresh(0, 0, day, 30)).toBe(false);
     expect(isTileCacheFresh(3, 0, 29 * day, 30)).toBe(true);
     expect(isTileCacheFresh(3, 0, 30 * day, 30)).toBe(false);
+  });
+});
+
+describe('cellOfTile（データベースが取り込む1度ごとの大区画）', () => {
+  it('0.05度の区画を、20×20 ずつの大区画にまとめる', () => {
+    expect(cellOfTile('714_2795')).toBe('35_139');
+    expect(cellOfTile(tileOf(osaka))).toBe('34_135');
+    expect(cellOfTile('719_2799')).toBe('35_139');
+    expect(cellOfTile('720_2800')).toBe('36_140');
   });
 });

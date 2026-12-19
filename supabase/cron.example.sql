@@ -95,3 +95,13 @@ select cron.schedule(
   );
   $$
 );
+
+-- ガソリンスタンドの一覧の取り込み：3分ごと（migrations/20261219000001・20261219000002）。
+-- 届いた Overpass の返事を区画ごとに入れ、まだの（または30日たった）1度ごとの大区画を1件ずつ問い合わせる
+-- （同時に何件も送ると Overpass に「混んでいる」で断られる）。日本のまわりの704区画を、はじめは1〜2日かけて取り込み、
+-- その後は30日ごとに取り直す
+select cron.schedule(
+  'fuel-station-import-3min',
+  '*/3 * * * *',
+  $$ select public.fuel_station_import_tick(1); $$
+);
