@@ -9,6 +9,7 @@ import { toMeterReplacements } from '@shared/db-mapping.ts';
 import { RecallMatches } from '../../components/RecallMatches';
 import { AppText, Badge, Button, Card, Disclosure, Divider, Num, QueryFallback, Screen, SectionTitle, ToggleRow } from '../../components/ui';
 import { alertError } from '../../lib/alerts';
+import type { Status } from '../../lib/status';
 import { fuelFills, useVehicleBundle, useVehicleCertificate, useVehicleRole, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, yen } from '../../lib/format';
 import { maintenanceHistory, maintenanceHistoryHtml } from '../../lib/maintenance-history';
@@ -17,10 +18,11 @@ import { MLIT_RECALL_SEARCH, findMakerRecallLink, orderedMakerRecallLinks } from
 import { sharePdf } from '../../lib/share-pdf';
 import { spacing, useColors } from '../../theme';
 
-const LEVEL_TONE: Record<HealthLevel, 'accent' | 'caution' | 'neutral'> = {
-  attention: 'caution',
+/** 確かめて＝赤、もうすぐ＝黄、問題なし＝緑 */
+const LEVEL_TONE: Record<HealthLevel, 'neutral' | Status> = {
+  attention: 'danger',
   soon: 'caution',
-  ok: 'accent',
+  ok: 'good',
   unknown: 'neutral',
 };
 
@@ -94,9 +96,9 @@ function Report({ data }: { data: VehicleBundle }) {
         <AppText variant="heading">愛車の健康診断</AppText>
         <AppText>{report.summary}</AppText>
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-          <Badge label={`確かめて ${report.counts.attention}`} tone={report.counts.attention > 0 ? 'caution' : 'neutral'} />
+          <Badge label={`確かめて ${report.counts.attention}`} tone={report.counts.attention > 0 ? 'danger' : 'neutral'} />
           <Badge label={`もうすぐ ${report.counts.soon}`} tone={report.counts.soon > 0 ? 'caution' : 'neutral'} />
-          <Badge label={`問題なし ${report.counts.ok}`} tone="accent" />
+          <Badge label={`問題なし ${report.counts.ok}`} tone={report.counts.ok > 0 ? 'good' : 'neutral'} />
           <Badge label={`記録なし ${report.counts.unknown}`} tone="neutral" />
         </View>
         <AppText variant="caption">記録から計算した目安です。気になるときは整備工場で点検を。</AppText>

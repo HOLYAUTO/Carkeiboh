@@ -291,7 +291,10 @@ function FuelTrend({ trend }: { trend: Trend }) {
   const colors = useColors();
   const worse = trend.trend === 'worse';
   const icon = worse ? 'trending-down' : trend.trend === 'better' ? 'trending-up' : 'remove';
-  const color = worse ? colors.caution : colors.textSecondary;
+  const better = trend.trend === 'better';
+  // 良くなった＝緑、悪くなった＝黄、ほぼ同じ＝色なし
+  const color = worse ? colors.caution : better ? colors.good : colors.textSecondary;
+  const background = worse ? colors.cautionBackground : better ? colors.goodBackground : colors.surfaceVariant;
   const stable = trend.trend === 'stable';
   const text = stable ? 'ほぼ同じ' : `${trend.changePercent > 0 ? '+' : ''}${trend.changePercent}%`;
   return (
@@ -299,7 +302,7 @@ function FuelTrend({ trend }: { trend: Trend }) {
       <View
         accessible
         accessibilityLabel={`前回の燃費は、その前の平均と比べて${stable ? 'ほぼ同じ' : `${Math.abs(trend.changePercent)}%${worse ? '悪い' : 'よい'}`}`}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: worse ? colors.cautionBackground : colors.surfaceVariant, borderRadius: 10, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: background, borderRadius: 10, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}
       >
         <Ionicons name={icon} size={20} color={color} />
         <AppText variant="label" style={{ color }}>前回 vs それまでの平均</AppText>

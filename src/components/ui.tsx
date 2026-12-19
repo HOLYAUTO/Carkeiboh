@@ -20,7 +20,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cardShadow, fonts, MIN_TAP, radius, spacing, themedStyles, useColors, useTheme } from '../theme';
+import { cardShadow, fonts, MIN_TAP, radius, spacing, themedStyles, useColors, useTheme, type Palette } from '../theme';
+import type { Status } from '../lib/status';
 import { dateToIso, fullDate, isoToDate } from '../lib/format';
 import { codeOf, type ErrorCode } from '../lib/error-codes';
 
@@ -217,10 +218,21 @@ export function Notice({ children, title }: { children: ReactNode; title?: strin
 }
 
 /** 状態の小さなピル。色だけでなく必ず文字で状態を書く */
-export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'caution' | 'neutral' }) {
+/** 状態（緑・黄・赤）の文字の色と、薄い塗りの色 */
+export function statusColors(colors: Palette, status: Status): { fg: string; bg: string } {
+  if (status === 'good') return { fg: colors.good, bg: colors.goodBackground };
+  if (status === 'danger') return { fg: colors.danger, bg: colors.dangerBackground };
+  return { fg: colors.caution, bg: colors.cautionBackground };
+}
+
+export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'neutral' | Status }) {
   const colors = useColors();
-  const fg = tone === 'accent' ? colors.accentText : tone === 'caution' ? colors.caution : colors.textSecondary;
-  const bg = tone === 'accent' ? colors.accentSoft : tone === 'caution' ? colors.cautionBackground : colors.surfaceVariant;
+  const { fg, bg } =
+    tone === 'accent'
+      ? { fg: colors.accentText, bg: colors.accentSoft }
+      : tone === 'neutral'
+        ? { fg: colors.textSecondary, bg: colors.surfaceVariant }
+        : statusColors(colors, tone);
   return (
     <View style={{ backgroundColor: bg, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: 'flex-start' }}>
       <Text style={{ color: fg, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 }}>{label}</Text>
@@ -733,15 +745,15 @@ export function ProgressRing({
   value: number;
   size?: number;
   strokeWidth?: number;
-  tone?: 'accent' | 'caution';
+  tone?: 'accent' | Status;
   label: string;
 }) {
   const colors = useColors();
   const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
   const r = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * r;
-  const color = tone === 'caution' ? colors.caution : colors.accent;
-  const textColor = tone === 'caution' ? colors.caution : colors.accentText;
+  const color = tone === 'accent' ? colors.accent : statusColors(colors, tone).fg;
+  const textColor = tone === 'accent' ? colors.accentText : color;
   return (
     <View
       accessibilityRole="progressbar"
@@ -771,7 +783,7 @@ export function ProgressRing({
 
 /**
  * 「次にすること」。いま一番やるべきことを1つだけ、理由とボタン付きで出す。
- * 左端の色の帯で目立たせる（赤＝通常、琥珀色＝期限切れなどの注意）。
+ * 左端の色の帯で目立たせる（アクセント＝通常、黄＝もうすぐ・時期です、赤＝期限切れ）。
  */
 export function NextActionCard({
   title,
@@ -784,14 +796,14 @@ export function NextActionCard({
   reason: string;
   cta: string;
   onPress: () => void;
-  tone?: 'accent' | 'caution';
+  tone?: 'accent' | 'caution' | 'danger';
 }) {
   const colors = useColors();
   const styles = useStyles();
-  const caution = tone === 'caution';
-  const color = caution ? colors.caution : colors.accentText;
-  const fill = caution ? colors.caution : colors.accent;
-  const onFill = caution ? colors.onCaution : colors.onAccent;
+  const caution = tone !== 'accent';
+  const color = tone === 'danger' ? colors.danger : caution ? colors.caution : colors.accentText;
+  const fill = tone === 'danger' ? colors.danger : caution ? colors.caution : colors.accent;
+  const onFill = tone === 'danger' ? colors.onDanger : caution ? colors.onCaution : colors.onAccent;
   return (
     <View style={[styles.card, { gap: spacing.sm, borderLeftWidth: 3, borderLeftColor: fill }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
@@ -801,7 +813,7 @@ export function NextActionCard({
         </Text>
       </View>
       <AppText variant="heading">{title}</AppText>
-      <AppText style={{ fontSize: 13, lineHeight: 20, color: caution ? colors.caution : colors.textSecondary }}>{reason}</AppText>
+      <AppText style={{ fontSize: 13, lineHeight: 20, color: caution ? color : colors.textSecondary }}>{reason}</AppText>
       <Pressable
         accessibilityRole="button"
         onPress={onPress}

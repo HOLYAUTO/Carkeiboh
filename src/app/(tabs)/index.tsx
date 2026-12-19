@@ -22,6 +22,7 @@ import {
   SectionTitle,
   ShortcutTiles,
   Skeleton,
+  statusColors,
   Tachometer,
 } from '../../components/ui';
 import { FuelStationPrompt } from '../../components/FuelStationPrompt';
@@ -33,6 +34,7 @@ import { VehiclePhoto } from '../../components/VehiclePhoto';
 import { NotificationsButton } from '../../components/NotificationsButton';
 import { VehicleFacts } from '../../components/VehicleFacts';
 import { useAuth } from '../../lib/auth';
+import { statusOfForecast, type Status } from '../../lib/status';
 import { useVehicleBundle, vehicleUnit, type VehicleBundle } from '../../lib/data';
 import { fullDate, km, longDate, monthDay, weekday, yen } from '../../lib/format';
 import { cardShadow, fonts, radius, spacing, themedStyles, useColors } from '../../theme';
@@ -66,7 +68,7 @@ function NextAction({ data }: { data: VehicleBundle }) {
   if (overdueShaken) {
     return (
       <NextActionCard
-        tone="caution"
+        tone="danger"
         title="車検の更新を登録する"
         reason={`満了日 ${fullDate(overdueShaken.dueOn)}（${-overdueShaken.remainingDays}日超過）`}
         cta="満了日を登録する"
@@ -79,7 +81,7 @@ function NextAction({ data }: { data: VehicleBundle }) {
   if (overdueCompulsory) {
     return (
       <NextActionCard
-        tone="caution"
+        tone="danger"
         title="自賠責保険の更新を登録する"
         reason={`満期 ${fullDate(overdueCompulsory.dueOn)}（${-overdueCompulsory.remainingDays}日超過）。切れたままでは公道を走れません`}
         cta="満期日を登録する"
@@ -107,7 +109,7 @@ function NextAction({ data }: { data: VehicleBundle }) {
     ].filter(Boolean);
     return (
       <NextActionCard
-        tone={overdue ? 'caution' : 'accent'}
+        tone={overdue ? 'danger' : 'caution'}
         title={overdue ? 'オイル交換の目安を過ぎています' : 'オイル交換の時期です'}
         reason={parts.join('・')}
         cta="オイル交換を記録する"
@@ -207,7 +209,8 @@ function OilCard({ forecast, unit }: { forecast: ServiceForecast; unit: Distance
   const colors = useColors();
   const styles = useStyles();
   const remaining = forecast.remainingKm;
-  const near = nearDue(forecast);
+  const status = statusOfForecast(forecast, nearDue(forecast));
+  const { fg } = statusColors(colors, status);
   return (
     <Card>
       <View style={styles.titleRow}>
@@ -220,7 +223,7 @@ function OilCard({ forecast, unit }: { forecast: ServiceForecast; unit: Distance
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, maxWidth: '100%' }}>
               <Num
                 size={48}
-                style={{ color: near ? colors.caution : colors.text, lineHeight: 56 }}
+                style={{ color: fg, lineHeight: 56 }}
                 accessibilityLabel={
                   remaining > 0
                     ? `推定であと${fromKm(remaining, unit)}${unit === 'mile' ? 'マイル' : 'キロ'}`
@@ -231,7 +234,7 @@ function OilCard({ forecast, unit }: { forecast: ServiceForecast; unit: Distance
               </Num>
               <Num size={18} style={{ color: colors.textSecondary, flexShrink: 0 }}>{distanceUnitLabel(unit)}</Num>
             </View>
-            <AppText variant="caption" style={near ? { color: colors.caution } : undefined}>
+            <AppText variant="caption" style={{ color: fg }}>
               {remaining > 0 ? '次の交換まで' : '目安を超過'}
             </AppText>
           </>
@@ -248,7 +251,7 @@ function OilCard({ forecast, unit }: { forecast: ServiceForecast; unit: Distance
             label="目安日"
             value={forecast.dueDate ? monthDay(forecast.dueDate) : '—'}
             sub={forecast.remainingDays != null ? formatDaysLeft(forecast.remainingDays) : undefined}
-            caution={near}
+            status={status}
           />
           <Stat
             icon="speedometer-outline"
@@ -268,24 +271,26 @@ function Stat({
   label,
   value,
   sub,
-  caution,
+  status,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
   sub?: string;
-  caution?: boolean;
+  /** 緑・黄・赤で状態を見せる。なければ色を付けない */
+  status?: Status;
 }) {
   const colors = useColors();
   const styles = useStyles();
+  const tint = status ? statusColors(colors, status) : null;
   return (
-    <View style={[styles.stat, caution && { backgroundColor: colors.cautionBackground }]}>
+    <View style={[styles.stat, tint && { backgroundColor: tint.bg }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Ionicons name={icon} size={12} color={caution ? colors.caution : colors.textSecondary} />
-        <Text style={[styles.statLabel, caution && { color: colors.caution }]}>{label}</Text>
+        <Ionicons name={icon} size={12} color={tint ? tint.fg : colors.textSecondary} />
+        <Text style={[styles.statLabel, tint && { color: tint.fg }]}>{label}</Text>
       </View>
-      <Num size={18} style={caution ? { color: colors.caution } : undefined}>{value}</Num>
-      {sub && <Text style={[styles.statSub, caution && { color: colors.caution }]}>{sub}</Text>}
+      <Num size={18} style={tint ? { color: tint.fg } : undefined}>{value}</Num>
+      {sub && <Text style={[styles.statSub, tint && { color: tint.fg }]}>{sub}</Text>}
     </View>
   );
 }
@@ -294,45 +299,44 @@ function FilterRow({ forecast, unit }: { forecast: ServiceForecast; unit: Distan
   const colors = useColors();
   const styles = useStyles();
   const remaining = forecast.remainingKm;
-  const near = nearDue(forecast);
+  const status = statusOfForecast(forecast, nearDue(forecast));
+  const { fg } = statusColors(colors, status);
   return (
     <View style={styles.row}>
-      <ProgressRing value={forecast.progress} size={44} strokeWidth={4} tone={near ? 'caution' : 'accent'} label="フィルター交換からの進み具合" />
+      <ProgressRing value={forecast.progress} size={44} strokeWidth={4} tone={status} label="フィルター交換からの進み具合" />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={styles.titleRow}>
           <AppText variant="label" style={{ flexShrink: 1 }}>フィルター交換まで</AppText>
           <Badge label="推定" tone="neutral" />
         </View>
-        <Num size={16} style={near ? { color: colors.caution } : undefined}>
+        <Num size={16} style={{ color: fg }}>
           {remaining != null ? (remaining > 0 ? `あと ${km(remaining, unit)}` : `${km(-remaining, unit)} 超過`) : '—'}
         </Num>
       </View>
       {forecast.dueDate && forecast.remainingDays != null && (
         <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
           <AppText variant="caption">目安日 {monthDay(forecast.dueDate)}</AppText>
-          <AppText variant="caption" style={near ? { color: colors.caution } : undefined}>{formatDaysLeft(forecast.remainingDays)}</AppText>
+          <AppText variant="caption" style={{ color: fg }}>{formatDaysLeft(forecast.remainingDays)}</AppText>
         </View>
       )}
     </View>
   );
 }
 
-const LEVEL_BADGE = {
-  overdue: { label: '期限切れ', tone: 'caution' },
-  soon: { label: 'もうすぐ', tone: 'caution' },
-  normal: { label: '予定', tone: 'neutral' },
-} as const;
+/** 期限切れ＝赤、もうすぐ＝黄、それより先＝緑 */
+const LEVEL_STATUS: Record<UpcomingItem['level'], Status> = { overdue: 'danger', soon: 'caution', normal: 'good' };
+const LEVEL_LABEL: Record<UpcomingItem['level'], string> = { overdue: '期限切れ', soon: 'もうすぐ', normal: '予定' };
 
 /** 推定の目安（オイル・フィルター・消耗品）は「期限切れ」ではなく「目安超過」と書く */
-function levelBadge(item: UpcomingItem) {
-  if (item.level === 'overdue' && item.estimated) return { label: '目安超過', tone: 'caution' as const };
-  return LEVEL_BADGE[item.level];
+function levelLabel(item: UpcomingItem): string {
+  return item.level === 'overdue' && item.estimated ? '目安超過' : LEVEL_LABEL[item.level];
 }
 
 function UpcomingRow({ item }: { item: UpcomingItem }) {
   const colors = useColors();
   const styles = useStyles();
-  const badge = levelBadge(item);
+  const status = LEVEL_STATUS[item.level];
+  const tint = statusColors(colors, status);
   const caution = item.level !== 'normal';
   const onPress = () =>
     item.kind === 'oil' || item.kind === 'filter'
@@ -345,14 +349,14 @@ function UpcomingRow({ item }: { item: UpcomingItem }) {
       accessibilityRole="button"
       accessibilityLabel={`${item.label} ${fullDate(item.dueOn)} ${formatDaysLeft(item.remainingDays)}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, caution && { backgroundColor: colors.cautionBackground }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.row, caution && { backgroundColor: tint.bg }, pressed && { opacity: 0.7 }]}
     >
       {/* 判断に使う「あと何日」を左に大きく置き、日付は小さく添える */}
       <View style={styles.dateBlock}>
-        <Text style={styles.dateWeekday}>{item.remainingDays >= 0 ? 'あと' : '超過'}</Text>
+        <Text style={[styles.dateWeekday, { color: tint.fg }]}>{item.remainingDays >= 0 ? 'あと' : '超過'}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-          <Num size={22} style={{ color: caution ? colors.caution : colors.text }}>{Math.abs(item.remainingDays)}</Num>
-          <Text style={[styles.dateWeekday, caution && { color: colors.caution }]}>日</Text>
+          <Num size={22} style={{ color: tint.fg }}>{Math.abs(item.remainingDays)}</Num>
+          <Text style={[styles.dateWeekday, { color: tint.fg }]}>日</Text>
         </View>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
@@ -362,7 +366,7 @@ function UpcomingRow({ item }: { item: UpcomingItem }) {
           {item.estimated ? '・推定' : ''}
         </Text>
       </View>
-      {caution && <Badge label={badge.label} tone={badge.tone} />}
+      {caution && <Badge label={levelLabel(item)} tone={status} />}
       <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
     </Pressable>
   );
