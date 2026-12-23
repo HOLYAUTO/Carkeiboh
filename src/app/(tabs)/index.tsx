@@ -27,6 +27,7 @@ import {
 } from '../../components/ui';
 import { FuelStationPrompt } from '../../components/FuelStationPrompt';
 import { RecurringPrompt } from '../../components/RecurringPrompt';
+import { CertificatePrompt } from '../../components/CertificatePrompt';
 import { HomeNotices } from '../../components/HomeNotices';
 import { CelebrationCard } from '../../components/CelebrationCard';
 import { SponsorSlot } from '../../components/SponsorSlot';
@@ -152,6 +153,7 @@ function HomeContent({ data, refreshing, onRefresh }: { data: VehicleBundle; ref
       <FuelStationPrompt data={data} />
       <RecurringPrompt data={data} />
       <HomeNotices />
+      <CertificatePrompt data={data} />
       <CelebrationCard data={data} />
       <VehiclePhoto vehicle={vehicle} />
       <VehicleFacts data={data} owner={owner} />
