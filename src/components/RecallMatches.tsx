@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { RECALL_MATCH_LABELS, RECALL_SOURCE_NOTE, type VehicleIdentity } from '@domain/recalls.ts';
@@ -21,8 +22,12 @@ export function RecallMatches({ vehicleId, identity, canEdit }: { vehicleId: str
   const [busy, setBusy] = useState<string | null>(null);
 
   if (!identity || (!identity.modelCode && !identity.chassisNumber)) {
+    // 照らし合わせには車検証の型式か車台番号が要る。入れていないクルマが多いので、入れる画面へすぐ行けるようにする
     return (
-      <AppText variant="caption">車検証の型式か車台番号を登録すると、当てはまる届け出を自動で探します</AppText>
+      <View style={{ gap: spacing.sm }}>
+        <AppText variant="caption">車検証の型式か車台番号を登録すると、当てはまる届け出を自動で探します</AppText>
+        {canEdit && <Button title="車検証を入れる" variant="secondary" icon="document-text-outline" onPress={() => router.push('/settings/certificate')} />}
+      </View>
     );
   }
   if (recalls.isError) return <AppText variant="caption">{describeError(recalls.error, 'IJ-RCL-002')}</AppText>;
