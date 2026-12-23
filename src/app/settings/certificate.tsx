@@ -51,6 +51,8 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
   const shown = showPersonal ? saved : maskCertificate(saved);
   const prefecture = taxPrefecture(saved);
   const hasAny = ALL_FIELDS.some((f) => saved[f.key] != null);
+  // まだ何も入れていない車検証で、空のまま保存しない（空の記録が残ると「入れた」ように見えるため）
+  const nothingToSave = !hasAny && ALL_FIELDS.every((f) => values[f.key] == null);
   // 入れた内容から計算した税額（計算後の数字だけを見せる）
   const taxSpec = { ...vehicleTaxSpec(bundle.vehicle), prefecture };
   const fiscalYear = fiscalYearOf(bundle.today);
@@ -92,7 +94,7 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
   const choosePhoto = () => chooseCertificatePhotoSource(readPhoto);
 
   const save = async () => {
-    if (invalid.length > 0) return;
+    if (invalid.length > 0 || nothingToSave) return;
     setBusy(true);
     try {
       const shaken = bundle.deadlines.find((d) => d.kind === 'shaken');
@@ -191,7 +193,8 @@ function Certificate({ bundle, saved }: { bundle: VehicleBundle; saved: VehicleC
       {editing ? (
         <>
           {invalid.length > 0 && <AppText variant="caption">{`入力を確かめてください：${invalid.map((f) => f.label).join('、')}`}</AppText>}
-          <Button title="保存する" disabled={invalid.length > 0} loading={busy} onPress={save} />
+          {nothingToSave && <AppText variant="caption">1項目以上入れると保存できます。写真で読み取ることもできます。</AppText>}
+          <Button title="保存する" disabled={invalid.length > 0 || nothingToSave} loading={busy} onPress={save} />
           <Button title="やめる" variant="secondary" disabled={busy} onPress={cancel} />
           <AppText variant="caption">満了日を入れると、車検の期限（通知）も更新します。</AppText>
         </>
