@@ -8,15 +8,17 @@ import { setShopNewsOptIn, useAnnouncements } from '../lib/announcements';
 import { useAppUpdate } from '../lib/app-updates';
 import { jstDate } from '../lib/format';
 import { registerForPush } from '../lib/push';
+import { PushPrompt } from './PushPrompt';
 import { fonts, MIN_TAP, spacing, useColors } from '../theme';
 import { AppText, Button, Card, Divider } from './ui';
 import { alertError } from '../lib/alerts';
 
-/** ホームの上に出すお知らせ：修正の反映待ち／新しいお知らせ／たにぐち自動車の最新情報の案内 */
+/** ホームの上に出すお知らせ：修正の反映待ち／通知の許可／新しいお知らせ／たにぐち自動車の最新情報の案内 */
 export function HomeNotices() {
   return (
     <>
       <AppUpdateCard />
+      <PushPrompt />
       <UnreadAnnouncements />
       <ShopNewsInvite />
     </>
@@ -115,7 +117,7 @@ function ShopNewsInvite() {
         <AppText variant="heading" style={{ flexShrink: 1 }}>たにぐち自動車の最新情報を受け取りますか</AppText>
       </View>
       <AppText variant="caption">
-        新しいサービス・キャンペーン・営業日のお知らせなどを、ホームと通知でお届けします。通知タブからいつでも止められます。
+        新しいサービス・キャンペーン・営業日のお知らせなどを、ホームと通知でお届けします。「設定 → 通知」からいつでも止められます。
       </AppText>
       <Button title="受け取る" loading={busy} onPress={() => choose(true)} />
       <Button title="受け取らない" variant="plain" disabled={busy} onPress={() => choose(false)} />

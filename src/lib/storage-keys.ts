@@ -15,6 +15,8 @@ export const STORAGE_KEYS = {
   fuelVisitEnterPrefix: 'ijilog.fuelVisit.enter.',
   /** 後ろにクルマの ID を付ける。ホームの「車検証を入れませんか」を閉じた（'1'） */
   certificatePromptDismissedPrefix: 'ijilog.certificatePromptDismissed.',
+  /** ホームの「通知がオフになっています」で「あとで」を押した時刻（ミリ秒） */
+  pushPromptSnoozedAt: 'ijilog.pushPromptSnoozedAt',
   /** 駐車位置のメモ（端末の中だけ。サーバーに送らない） */
   parkingMemo: 'ijilog.parkingMemo',
   /** 休憩の案内：今の運転（始めた時刻・予約した通知。端末の中だけ） */
