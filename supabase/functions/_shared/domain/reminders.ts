@@ -99,6 +99,14 @@ const DEADLINE_STAGES: Record<DeadlineKind, StageRule[]> = {
   insurance: INSURANCE_STAGES,
   compulsory_insurance: INSURANCE_STAGES,
 };
+/**
+ * 【要確認】満了日を過ぎても更新が登録されていない期限は、満了日のこの日数後に1回だけ知らせる
+ * （車検を受けたのに新しい満了日を入れ忘れると、次の車検の通知が届かなくなるため）
+ */
+export const DEADLINE_OVERDUE_NOTIFY_DAYS = 7;
+/** 【要確認】満了日からこの日数より前の期限は、古い記録として満了後の通知を送らない */
+export const DEADLINE_OVERDUE_NOTIFY_MAX_DAYS = 60;
+
 /** 推定の残りがこの距離を切ったら通知 */
 export const SERVICE_REMAINING_KM_ALERT = 500;
 /** 【要確認】自動車税は「5月の納付時期」。通知日は仮に5月1日とする */
@@ -224,12 +232,25 @@ function deadlineNotification(
   // 新しいアプリで足した種類の期限が、古いサーバーやアプリに届いても止まらないよう、知らない種類は飛ばす
   const rules = DEADLINE_STAGES[deadline.kind];
   if (!rules) return null;
+  const label = DEADLINE_LABELS[deadline.kind];
+  const days = diffDays(today, deadline.dueOn);
+  if (days < 0) {
+    // 満了後：更新を登録するよう1回だけ知らせる（登録すると期限が superseded になり、ここには来ない）
+    const late = -days;
+    if (late < DEADLINE_OVERDUE_NOTIFY_DAYS || late > DEADLINE_OVERDUE_NOTIFY_MAX_DAYS) return null;
+    const key = `${deadline.kind}:${deadline.id}:a${DEADLINE_OVERDUE_NOTIFY_DAYS}`;
+    if (sentKeys.has(key)) return null;
+    return {
+      kind: deadlineKind(deadline.kind),
+      keys: [key],
+      title: `${label}日を過ぎています`,
+      body: `${label}日（${formatMonthDay(deadline.dueOn)}）から${late}日たちました。更新したら、新しい日付を登録してください。`,
+    };
+  }
   const stage = currentStage(buildStages(deadline.dueOn, rules), deadline.dueOn, today, false);
   if (!stage) return null;
   const key = `${deadline.kind}:${deadline.id}:${stage.id}`;
   if (sentKeys.has(key)) return null;
-  const label = DEADLINE_LABELS[deadline.kind];
-  const days = diffDays(today, deadline.dueOn);
   return {
     kind: deadlineKind(deadline.kind),
     keys: [key],
