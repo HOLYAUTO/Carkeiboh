@@ -111,8 +111,25 @@ describe('期限の通知', () => {
     expect(keysOn('2027-02-15', base)).toEqual(['shaken:s1:m1']);
     expect(keysOn('2027-03-08', base)).toEqual(['shaken:s1:d7']);
     expect(keysOn('2027-03-15', base)).toEqual(['shaken:s1:d0']);
-    // 満了後の通知はしない（ホームの警告で知らせ続ける）
+    // 満了の翌日から6日後までは送らない（ホームの警告で知らせ続ける）
     expect(keysOn('2027-03-16', base)).toEqual([]);
+    expect(keysOn('2027-03-21', base)).toEqual([]);
+  });
+
+  it('満了後7日たっても更新されていなければ、1回だけ知らせる', () => {
+    const base = { deadlines: [shaken] };
+    expect(keysOn('2027-03-22', base)).toEqual(['shaken:s1:a7']);
+    expect(keysOn('2027-03-23', base, new Set(['shaken:s1:a7']))).toEqual([]);
+    // 送りそびれたら後の日でも1回送る。60日を過ぎた古い期限には送らない
+    expect(keysOn('2027-05-14', base)).toEqual(['shaken:s1:a7']);
+    expect(keysOn('2027-05-15', base)).toEqual([]);
+    const n = pendingNotifications(input({ deadlines: [shaken], today: '2027-03-25' }));
+    expect(n[0].title).toBe('N-BOX：車検満了日を過ぎています');
+    expect(n[0].body).toBe('車検満了日（03/15）から10日たちました。更新したら、新しい日付を登録してください。');
+  });
+
+  it('満了後の通知は、通知をオフにした項目には送らない', () => {
+    expect(keysOn('2027-03-22', { deadlines: [shaken], settings: { ...DEFAULT_REMINDER_SETTINGS, shaken: false } })).toEqual([]);
   });
 
   it('保険：2か月前・1か月前・14日前・7日前・前日', () => {
