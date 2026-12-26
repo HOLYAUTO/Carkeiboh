@@ -8,6 +8,7 @@ import {
   parseRecallDocument,
   parseRecallListPage,
   parseRecallPressPage,
+  parseSmallVolumeDocument,
   recallNotifications,
   splitChassisNumber,
   type RecallLike,
@@ -154,5 +155,57 @@ describe('リコール情報：見出しと中身が別の列に並ぶ届出一�
     const isuzu = parseRecallDocument(fixture('005879.txt'));
     expect(isuzu.modelCodes.length).toBeGreaterThan(50);
     expect(isuzu.vinRanges.length).toBeGreaterThan(20);
+  });
+});
+
+describe('少数台数のまとめ（月ごとの PDF）', () => {
+  it('報道発表のページ：「一覧」の字が無くても、添付の PDF を届出の PDF とみなす', () => {
+    const page = parseRecallPressPage(fixture('press_005930.html'));
+    expect(page.title).toBe('少数台数のリコール届出の公表について（令和８年１１月分）');
+    expect(page.notifiedOn).toBe('2026-12-21');
+    expect(page.pdfUrl).toBe('https://www.mlit.go.jp/report/press/content/002051144.pdf');
+  });
+
+  it('令和8年11月分：届け出を1件ずつ読み、型式で照らし合わせられる形にする', () => {
+    const entries = parseSmallVolumeDocument(fixture('small_005930.txt'), '2026-12-21');
+    expect(entries).toHaveLength(8);
+    expect(entries[0]).toMatchObject({
+      index: 1,
+      maker: '株式会社タダノ',
+      notifiedOn: '2026-11-06',
+      noticeNumber: '5906',
+      carName: 'タダノ',
+      commonName: 'GR-160N-5',
+      modelCodes: ['YDS-T018'],
+      units: 23,
+      part: 'ホイール・クレーンのアクスルシャフトのセンターヨーク',
+    });
+    // 輸入車の届出番号・乗用車の型式
+    expect(entries[3]).toMatchObject({ maker: '東風本田汽車有限公司', noticeNumber: '外-4261', commonName: 'INSIGHT', modelCodes: ['ZAA-RM7'] });
+    // 型式が「不明」「―」のものは型式なし（推測で埋めない）
+    expect(entries[1].modelCodes).toEqual([]);
+    expect(entries[2]).toMatchObject({ modelCodes: [], commonName: null });
+    // 最後の届け出に、PDF の終わりの参考の表・問い合わせ先が混じらない
+    expect(entries[7].defect).not.toMatch(/参考|問い合わせ先/);
+    expect(entries[7].modelCodes).toEqual(['3LA-P845G06H']);
+  });
+
+  it('令和元年12月分（古い形：「届出者：」・半角の数字）：12月の届け出は前の年にする', () => {
+    const entries = parseSmallVolumeDocument(fixture('small_003595.txt'), '2020-01-09');
+    expect(entries).toHaveLength(6);
+    expect(entries[1]).toMatchObject({
+      maker: 'トヨタ自動車株式会社',
+      notifiedOn: '2019-12-11',
+      noticeNumber: '4626',
+      carName: 'レクサス',
+      modelCodes: ['DBA-AYZ10'],
+      units: 28,
+      part: '運転者席用ニーエアバッグ',
+    });
+    expect(entries[2].noticeNumber).toBe('外-2967');
+  });
+
+  it('報道発表の日が分からなければ、届出日は空にする', () => {
+    expect(parseSmallVolumeDocument(fixture('small_005930.txt'), null)[0].notifiedOn).toBeNull();
   });
 });
