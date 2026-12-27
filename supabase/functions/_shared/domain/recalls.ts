@@ -116,7 +116,8 @@ export function parseRecallPressPage(html: string): RecallPressPage {
   const body = stripTags(html);
   const notifiedOn = parseJapaneseDate(body);
   const pdfs = [...html.matchAll(/href="([^"]+\.pdf)"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => ({ href: m[1], text: stripTags(m[2]) }));
-  const list = pdfs.find((p) => p.text.includes('一覧')) ?? null;
+  // 少数台数のまとめ（月ごと）は、PDF の名前に「一覧」が無い（「少数台数リコール届出（令和８年１１月分）」）
+  const list = pdfs.find((p) => p.text.includes('一覧')) ?? (isSmallVolumeTitle(title) ? (pdfs.find((p) => p.text.includes('少数台数')) ?? pdfs[0] ?? null) : null);
   const href = list?.href ?? null;
   return {
     title: title ? title.slice(0, 200) : null,
@@ -233,6 +234,87 @@ export function parseRecallDocument(rawText: string): RecallDocument {
   const modelCodes = [...new Set([...table.matchAll(MODEL)].map((m) => m[1]).filter((c) => !/^(TEL|FAX)-/.test(c)))];
 
   return { noticeNumber, maker, part, defect, remedy, modelCodes, vinRanges };
+}
+
+// ---- 少数台数のまとめ（月ごとの PDF） ----
+
+/** 「少数台数のリコール届出の公表について（令和８年１１月分）」のような、対象100台未満の届け出を1か月分まとめた報道発表か */
+export function isSmallVolumeTitle(title: string | null | undefined): boolean {
+  return !!title && title.includes('少数台数');
+}
+
+export interface SmallVolumeEntry {
+  /** まとめの中の順番（1から） */
+  index: number;
+  maker: string | null;
+  notifiedOn: IsoDate | null;
+  noticeNumber: string | null;
+  carName: string | null;
+  commonName: string | null;
+  modelCodes: string[];
+  units: number | null;
+  part: string | null;
+  defect: string | null;
+}
+
+/** 欄の値。「―」「不明」は無いものとする */
+function fieldValue(v: string | undefined): string | null {
+  const t = v?.replace(/\s+/g, ' ').trim();
+  if (!t || /^[―－\-ー]+$/.test(t) || t === '不明') return null;
+  return t.slice(0, 80);
+}
+
+/**
+ * 少数台数のまとめの PDF の文から、届け出を1件ずつ取り出す。
+ * 各届け出は「１．（届出者：）会社名 届出日 届出番号 車名、型式、通称名 対象台数 製作期間 11月6日 5906 車名：… 型式：… 通称名：… 23台 令和6年7月9日～… 不具合の部位等 …」の形。
+ * 車台番号の範囲は書かれていない（製作期間だけ）ので、照らし合わせは型式だけになる。
+ * 届出日は月日だけなので、年は報道発表の日から決める（報道発表の月より後の月なら前の年）
+ */
+export function parseSmallVolumeDocument(rawText: string, pressDate: IsoDate | null): SmallVolumeEntry[] {
+  const text = toAscii(rawText)
+    .replace(/\s+/g, ' ')
+    // ページごとに入る題を取り除く
+    .replace(/少数台数の(?:リコール|改善対策)届出の公表について\s*[（(][^）)]*[）)]/g, ' ')
+    // 終わりの「【参考】」（月ごとの件数の表）・問い合わせ先は届け出ではない
+    .replace(/\s*(?:【参考】|[（(]問い?合わ?せ先[）)]).*$/, '');
+  const heads = [...text.matchAll(/(?:^|\s)(\d{1,2})\s*[．.]\s*(?:届出者\s*[:：]\s*)?(\S.{0,80}?)\s*届\s*出\s*日\s*届\s*出\s*番\s*号/g)];
+  const pressYear = pressDate ? Number(pressDate.slice(0, 4)) : null;
+  const pressMonth = pressDate ? Number(pressDate.slice(5, 7)) : null;
+  return heads.map((h, i) => {
+    const start = (h.index ?? 0) + h[0].length;
+    const end = i + 1 < heads.length ? heads[i + 1].index ?? text.length : text.length;
+    const seg = text.slice(start, end);
+    // 見出しの行（車名、型式、通称名 対象台数 製作期間／輸入期間）の後ろが中身
+    const bodyAt = /(?:製|輸)\s*(?:作|入)\s*期\s*間/.exec(seg);
+    const body = bodyAt ? seg.slice(bodyAt.index + bodyAt[0].length) : seg;
+    const dm = /^\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(外\s*-?\s*)?(\d{3,6})/.exec(body);
+    let notifiedOn: IsoDate | null = null;
+    if (dm && pressYear != null && pressMonth != null) {
+      const month = Number(dm[1]);
+      const day = Number(dm[2]);
+      const year = month > pressMonth ? pressYear - 1 : pressYear;
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) notifiedOn = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+    const carName = fieldValue(/車\s*名\s*[:：]\s*(.+?)\s*型\s*式\s*[:：]/.exec(body)?.[1]);
+    const modelText = /型\s*式\s*[:：]\s*(.+?)\s*通\s*称\s*名\s*[:：]/.exec(body)?.[1] ?? '';
+    const common = /通\s*称\s*名\s*[:：]\s*(.+?)\s+(\d[\d,]*)\s*台?\s*(?:令和|平成|昭和)/.exec(body);
+    const defectAt = /不具合の部位等/.exec(body);
+    const defect = defectAt ? clip(body.slice(defectAt.index + defectAt[0].length), 600) : null;
+    // 部位：最初の「において」「で、」の前（長すぎるときは出さない）
+    const head = defect ? /^(.{2,60}?)(?:において|で、|では、)/.exec(defect)?.[1]?.trim() ?? null : null;
+    return {
+      index: Number(h[1]) || i + 1,
+      maker: clip(h[2], 60),
+      notifiedOn,
+      noticeNumber: dm ? `${dm[3] ? '外-' : ''}${dm[4]}` : null,
+      carName,
+      commonName: fieldValue(common?.[1]),
+      modelCodes: [...new Set([...modelText.matchAll(MODEL)].map((m) => m[1]))],
+      units: common ? Number(common[2].replace(/,/g, '')) : null,
+      part: head,
+      defect,
+    };
+  });
 }
 
 // ---- 照らし合わせ ----

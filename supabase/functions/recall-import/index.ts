@@ -1,9 +1,18 @@
 // リコール情報の取り込み（1時間ごと、pg_cron から呼ぶ。docs/recall-design.md の段階 2）。
 // 1. 国交省の届出の一覧（今年の分と、古い年の分を1回に1ページずつ順に）から、まだ知らない報道発表を見つけて recalls に入れる
 // 2. 読んでいない報道発表を新しい順に少しずつ読み、届出一覧表（PDF）から型式・車台番号の範囲を取り出す
+// 少数台数のまとめ（月ごとの PDF）は、届け出ごとに分けて行を作り、まとめの行は split にする
 // サイトに負荷をかけないよう、1回に読む数を絞り、読むたびに少し待つ。読み取れなかったものは failed にして運営が確かめる
 import { extractText, getDocumentProxy } from 'npm:unpdf@0.12.1';
-import { parseRecallDocument, parseRecallListPage, parseRecallPressPage, MLIT_ORIGIN, type RecallListEntry } from '../_shared/domain/recalls.ts';
+import {
+  isSmallVolumeTitle,
+  parseRecallDocument,
+  parseRecallListPage,
+  parseRecallPressPage,
+  parseSmallVolumeDocument,
+  MLIT_ORIGIN,
+  type RecallListEntry,
+} from '../_shared/domain/recalls.ts';
 import { handle, HttpError, json, readJson, requireCronSecret, requirePost } from '../_shared/http.ts';
 import { adminClient } from '../_shared/supabase.ts';
 import { BUNDLED_CMAPS } from './cmaps.ts';
@@ -131,7 +140,7 @@ Deno.serve(
     // 2. 読む（新しい報道発表から）
     const { data: pending, error } = await admin
       .from('recalls')
-      .select('id, source_url')
+      .select('id, kind, source_url')
       .eq('status', 'pending')
       .order('id', { ascending: false })
       .limit(limit);
@@ -148,6 +157,40 @@ Deno.serve(
         if (!press.pdfUrl) {
           update.status = 'failed';
           update.parse_error = 'no_list_pdf';
+        } else if (isSmallVolumeTitle(press.title)) {
+          // 少数台数のまとめ：届け出ごとに行を作る（ID は報道発表の ID＋連番）。照らし合わせは型式だけ（車台番号の範囲が書かれていない）
+          const pdfText = await fetchPdfText(press.pdfUrl);
+          const entries = parseSmallVolumeDocument(pdfText, press.notifiedOn);
+          await sleep(WAIT_MS);
+          if (entries.length === 0) {
+            update.status = 'failed';
+            update.parse_error = pdfText.trim() === '' ? 'no_text' : 'no_entries';
+          } else {
+            const what = row.kind === 'improvement' ? '改善対策' : 'リコール';
+            const children = entries.map((e) => ({
+              id: `${row.id}_s${e.index}`,
+              kind: row.kind,
+              status: 'parsed',
+              source_url: row.source_url,
+              pdf_url: press.pdfUrl,
+              title: `少数台数の${what}届出（${[e.carName, e.commonName].filter(Boolean).join(' ') || e.maker || ''}）`.slice(0, 200),
+              notified_on: e.notifiedOn ?? press.notifiedOn,
+              notice_number: e.noticeNumber,
+              maker: e.maker,
+              part: e.part,
+              defect: e.defect,
+              remedy: null,
+              model_codes: e.modelCodes.slice(0, 50),
+              vin_ranges: [],
+              frames: [],
+              parse_error: e.modelCodes.length === 0 ? 'no_models' : null,
+              parsed_at: new Date().toISOString(),
+            }));
+            const { error: childErr } = await admin.from('recalls').upsert(children, { onConflict: 'id' });
+            if (childErr) throw childErr;
+            update.status = 'split';
+            update.parse_error = null;
+          }
         } else {
           const pdfText = await fetchPdfText(press.pdfUrl);
           const doc = parseRecallDocument(pdfText);
@@ -174,7 +217,7 @@ Deno.serve(
       }
       const { error: upErr } = await admin.from('recalls').update(update).eq('id', row.id);
       if (upErr) throw upErr;
-      if (update.status === 'parsed') summary.parsed++;
+      if (update.status === 'parsed' || update.status === 'split') summary.parsed++;
       else summary.failed++;
     }
 
