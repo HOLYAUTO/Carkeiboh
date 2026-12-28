@@ -277,10 +277,10 @@ export function parseSmallVolumeDocument(rawText: string, pressDate: IsoDate | n
     .replace(/少数台数の(?:リコール|改善対策)届出の公表について\s*[（(][^）)]*[）)]/g, ' ')
     // 終わりの「【参考】」（月ごとの件数の表）・問い合わせ先は届け出ではない
     .replace(/\s*(?:【参考】|[（(]問い?合わ?せ先[）)]).*$/, '');
-  const heads = [...text.matchAll(/(?:^|\s)(\d{1,2})\s*[．.]\s*(?:届出者\s*[:：]\s*)?(\S.{0,80}?)\s*届\s*出\s*日\s*届\s*出\s*番\s*号/g)];
+  const heads = [...text.matchAll(/(?:^|\s)(\d{1,2})\s*[．.]\s*(?:届出者\s*[:：]\s*)?([^\s．。][^．。]{0,80}?)\s*届\s*出\s*日\s*届\s*出\s*番\s*号/g)];
   const pressYear = pressDate ? Number(pressDate.slice(0, 4)) : null;
   const pressMonth = pressDate ? Number(pressDate.slice(5, 7)) : null;
-  return heads.map((h, i) => {
+  const entries = heads.map((h, i) => {
     const start = (h.index ?? 0) + h[0].length;
     const end = i + 1 < heads.length ? heads[i + 1].index ?? text.length : text.length;
     const seg = text.slice(start, end);
@@ -314,6 +314,15 @@ export function parseSmallVolumeDocument(rawText: string, pressDate: IsoDate | n
       part: head,
       defect,
     };
+  });
+  // 訂正の PDF は同じ届け出を「新」「旧」の2回載せる。同じ番号・同じ届出番号は最初（新）だけ残す（ID の重なりも防ぐ）
+  const seenIndex = new Set<number>();
+  const seenNotice = new Set<string>();
+  return entries.filter((e) => {
+    if (seenIndex.has(e.index) || (e.noticeNumber && seenNotice.has(e.noticeNumber))) return false;
+    seenIndex.add(e.index);
+    if (e.noticeNumber) seenNotice.add(e.noticeNumber);
+    return true;
   });
 }
 

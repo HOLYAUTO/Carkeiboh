@@ -205,6 +205,20 @@ describe('少数台数のまとめ（月ごとの PDF）', () => {
     expect(entries[2].noticeNumber).toBe('外-2967');
   });
 
+  it('訂正の PDF（同じ届け出が「新」「旧」で2回）は1件にする', () => {
+    const entries = parseSmallVolumeDocument(fixture('small_004847.txt'), '2023-07-14');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ index: 6, maker: 'Ferrari Japan 株式会社', noticeNumber: '外-3624', modelCodes: ['7LA-171K'] });
+  });
+
+  it('前の届け出の本文に「2」などの数字があっても、見出しを取り違えない（令和4年12月分）', () => {
+    const entries = parseSmallVolumeDocument(fixture('small_004686.txt'), '2023-01-25');
+    expect(entries.map((e) => e.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(entries[7]).toMatchObject({ maker: 'メルセデス・ベンツ日本株式会社', noticeNumber: '外-3540' });
+    // 令和5年1月の報道発表に載る12月の届け出は、前の年（2022年）
+    expect(entries[0].notifiedOn?.slice(0, 7)).toBe('2022-12');
+  });
+
   it('報道発表の日が分からなければ、届出日は空にする', () => {
     expect(parseSmallVolumeDocument(fixture('small_005930.txt'), null)[0].notifiedOn).toBeNull();
   });

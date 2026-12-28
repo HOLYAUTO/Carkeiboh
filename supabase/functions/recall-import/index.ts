@@ -213,7 +213,9 @@ Deno.serve(
         // CMap を取れなかっただけなら、読み取りの失敗にせず、次の回に読み直す
         if (e instanceof CMapUnavailable) continue;
         update.status = 'failed';
-        update.parse_error = String(e instanceof Error ? e.message : e).slice(0, 300);
+        // Supabase のエラーは Error ではない（{ message, code }）ので、中身が分かるように書き出す
+        const message = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+        update.parse_error = message.slice(0, 300);
       }
       const { error: upErr } = await admin.from('recalls').update(update).eq('id', row.id);
       if (upErr) throw upErr;
