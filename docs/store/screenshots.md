@@ -19,13 +19,17 @@ App Store・Google Play に載せるスクリーンショットと、その撮�
 - iPad 版は出していない（`app.json` の `supportsTablet: false`）ので、iPad の画像は要らない
 - 文字の少ない形（画面の一部だけを大きく見せる形）も試したが、画面ごと見せる今の形に決めた（2026-12-18）
 
+**Google Play のフィーチャーグラフィック**（2026-12-30 に作成）：`play-feature-graphic.png`（1024×500、透過なしの PNG）。
+ロゴ（`assets/icon.png`）、「クルマの家計簿」、App Store のサブタイトルと同じひとこと、上の 1 枚目のホームの画面を並べたもの。
+スクリーンショットを撮り直すと、一緒に作り直される（`feature_graphic.py`）
+
 **2026-12-12 に分かったこと**：App Store Connect の 1.0.1 のスクリーンショットに、Ledra の業務アプリの画面（「Ledra Motors（デモ）」「NFCタグ在庫不足」「会計」）が入っていて、TestFlight の「プレビュー」にもそれが出ていた。
 スクリーンショットはビルドや `eas metadata:push` では送られず、画面で手で上げるもの。上げる前に、イジログの画面かを必ず見る。
 
 ## 2. 上げ方
 
 - App Store：App Store Connect → イジログ → 配信 → 提出するバージョン →「プレビューとスクリーンショット」の 6.9 インチに、1〜5 の順で上げる（前の画像は消す）
-- Google Play：Play Console →「ストアでの表示」→「メインのストアの掲載情報」の「スマートフォンのスクリーンショット」に、同じ 5 枚を上げる
+- Google Play：Play Console →「ストアでの表示」→「メインのストアの掲載情報」の「スマートフォンのスクリーンショット」に、同じ 5 枚を上げる。「フィーチャー グラフィック」に `play-feature-graphic.png` を上げる
 
 ## 3. 撮り直し方
 
@@ -45,6 +49,7 @@ App Store・Google Play に載せるスクリーンショットと、その撮�
 3. ブラウザ（Chromium）で iPhone の画面の大きさ（430×878pt）に開いて撮る（`capture.js`）。
    Supabase の接続先は架空の `demo.supabase.co` にしてあり、問い合わせはすべて `capture.js` が受けて `fixtures.js` のデモデータを返す。**本番の Supabase には何も送らない**
 4. 上の時計の表示・見出し・背景を付けて書き出す（`compose.py`）
+5. 1 枚目から Google Play のフィーチャーグラフィックを作る（`feature_graphic.py`）
 
 気をつけること：
 

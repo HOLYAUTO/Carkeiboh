@@ -41,3 +41,6 @@ node "$HERE/capture.js" "http://localhost:$PORT" "$WORK/raw"
 
 echo "見出しを付ける"
 python3 "$HERE/compose.py" "$WORK/raw" "$OUT" "$WORK/app/node_modules/@expo-google-fonts/m-plus-2"
+
+echo "Google Play のフィーチャーグラフィックを作る"
+python3 "$HERE/feature_graphic.py" "$ROOT" "$OUT" "$WORK/app/node_modules/@expo-google-fonts/m-plus-2"
