@@ -1,5 +1,6 @@
 """ストアのスクリーンショット用（docs/store/screenshots.md）。
 capture.js で撮った画面に、上の時計の表示・見出し・背景を足して、App Store の 6.9 インチ（1290×2796）の画像にする。
+Google Play は長い辺が短い辺の2倍までなので、画面を少し縮めた 1290×2560 の画像（play-ijilog-*.png）も作る。
 使い方：python3 compose.py <撮った画面のフォルダ> <書き出し先のフォルダ> <M PLUS 2 のフォントのフォルダ>
 """
 import os
@@ -12,7 +13,12 @@ BOLD = os.path.join(FONTS, '700Bold/MPLUS2_700Bold.ttf')
 SEMIBOLD = os.path.join(FONTS, '600SemiBold/MPLUS2_600SemiBold.ttf')
 MEDIUM = os.path.join(FONTS, '500Medium/MPLUS2_500Medium.ttf')
 
-W, H = 1290, 2796
+W = 1290
+# 書き出す形：（ファイル名の頭, 高さ, 見出しの位置, 補足の位置, 画面の上端, 画面の縮め方）
+LAYOUTS = [
+    ('ijilog', 2796, 300, 520, 625, 1.0),
+    ('play-ijilog', 2560, 255, 455, 530, 0.9),
+]
 BG = (14, 14, 17)
 STATUS_BG = (10, 10, 12)
 # 見出しと補足。書いてあることがアプリでできること（ストアの説明文）と合っているか、変えるときは確かめる
@@ -47,30 +53,34 @@ def status_bar(w, h):
 
 
 os.makedirs(OUT, exist_ok=True)
-for i, (title, sub) in enumerate(CAPTIONS, 1):
-    bg = Image.new('RGB', (W, H), BG)
-    glow = Image.new('L', (W, H), 0)
-    ImageDraw.Draw(glow).ellipse((-400, -700, W + 400, 1100), fill=120)
-    bg.paste(Image.new('RGB', (W, H), (150, 10, 20)), (0, 0), glow.filter(ImageFilter.GaussianBlur(220)))
-    d = ImageDraw.Draw(bg)
-    d.multiline_text((W // 2, 300), title, font=ImageFont.truetype(BOLD, 108), fill='white', anchor='mm', align='center', spacing=26)
-    d.text((W // 2, 520), sub, font=ImageFont.truetype(MEDIUM, 50), fill=(200, 200, 205), anchor='mm')
+for prefix, H, title_y, sub_y, top, scale in LAYOUTS:
+    for i, (title, sub) in enumerate(CAPTIONS, 1):
+        bg = Image.new('RGB', (W, H), BG)
+        glow = Image.new('L', (W, H), 0)
+        ImageDraw.Draw(glow).ellipse((-400, -700, W + 400, 1100), fill=120)
+        bg.paste(Image.new('RGB', (W, H), (150, 10, 20)), (0, 0), glow.filter(ImageFilter.GaussianBlur(220)))
+        d = ImageDraw.Draw(bg)
+        d.multiline_text((W // 2, title_y), title, font=ImageFont.truetype(BOLD, 108), fill='white', anchor='mm', align='center', spacing=26)
+        d.text((W // 2, sub_y), sub, font=ImageFont.truetype(MEDIUM, 50), fill=(200, 200, 205), anchor='mm')
 
-    raw = Image.open(os.path.join(RAW, f'raw{i}.png')).convert('RGB')
-    sbh = round(162 * raw.width / 1290)
-    screen = Image.new('RGB', (raw.width, sbh + raw.height))
-    screen.paste(status_bar(1290, 162).resize((raw.width, sbh), Image.LANCZOS), (0, 0))
-    screen.paste(raw, (0, sbh))
-    sw, sh = screen.size
-    x, y = (W - sw) // 2, 625
+        raw = Image.open(os.path.join(RAW, f'raw{i}.png')).convert('RGB')
+        sbh = round(162 * raw.width / 1290)
+        screen = Image.new('RGB', (raw.width, sbh + raw.height))
+        screen.paste(status_bar(1290, 162).resize((raw.width, sbh), Image.LANCZOS), (0, 0))
+        screen.paste(raw, (0, sbh))
+        if scale != 1.0:  # 縮めるだけ（広げるとにじむ）
+            screen = screen.resize((round(screen.width * scale), round(screen.height * scale)), Image.LANCZOS)
+        sw, sh = screen.size
+        r = round(70 * scale)
+        x, y = (W - sw) // 2, top
 
-    shadow = Image.new('L', (W, H), 0)
-    ImageDraw.Draw(shadow).rounded_rectangle((x, y + 20, x + sw, y + sh + 20), radius=70, fill=170)
-    bg.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(40)))
-    mask = Image.new('L', (sw, sh), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, sw - 1, sh - 1), radius=70, fill=255)
-    bg.paste(screen, (x, y), mask)
-    ImageDraw.Draw(bg).rounded_rectangle((x - 2, y - 2, x + sw + 1, y + sh + 1), radius=72, outline=(70, 70, 78), width=5)
-    path = os.path.join(OUT, f'ijilog-{i}.png')
-    bg.save(path)
-    print(f'書き出し：{path}')
+        shadow = Image.new('L', (W, H), 0)
+        ImageDraw.Draw(shadow).rounded_rectangle((x, y + 20, x + sw, y + sh + 20), radius=r, fill=170)
+        bg.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(40)))
+        mask = Image.new('L', (sw, sh), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, sw - 1, sh - 1), radius=r, fill=255)
+        bg.paste(screen, (x, y), mask)
+        ImageDraw.Draw(bg).rounded_rectangle((x - 2, y - 2, x + sw + 1, y + sh + 1), radius=r + 2, outline=(70, 70, 78), width=5)
+        path = os.path.join(OUT, f'{prefix}-{i}.png')
+        bg.save(path)
+        print(f'書き出し：{path}')
