@@ -22,6 +22,7 @@ const HEIGHT = 878;
 const NOW = '2026-12-12T10:30:00+09:00';
 
 const UID = '11111111-1111-4111-8111-111111111111';
+const VID = '22222222-2222-4222-8222-222222222222'; // fixtures.js のデモのクルマ
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const exp = Math.floor(Date.parse(NOW) / 1000) + 86400 * 365;
 const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, role: 'authenticated', aud: 'authenticated', exp, email: 'demo@example.com' })}.demo`;
@@ -32,12 +33,13 @@ async function shoot(browser, base, out, shot) {
   const ctx = await browser.newContext({ ...devices['iPhone 15 Pro Max'], viewport: { width: 430, height: HEIGHT }, deviceScaleFactor: SCALE, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
   // 日付をデモデータの「今日」に固定する
   await ctx.addInitScript(`{const T=${Date.parse(NOW)};const D=Date;const off=T-D.now();class FD extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+off)}static now(){return D.now()+off}};globalThis.Date=FD;}`);
-  // ログイン済み・給油の記録のしかたは選んだあと、にしておく
-  await ctx.addInitScript(([s]) => {
+  // ログイン済み・給油の記録のしかたは選んだあと・車検証の勧め（#138）は閉じたあと、にしておく
+  await ctx.addInitScript(([s, vid]) => {
     localStorage.setItem('sb-demo-auth-token', s);
     localStorage.setItem('ijilog.fuelDetectMode', 'off');
     localStorage.setItem('ijilog.fuelPromptDismissed', '1');
-  }, [JSON.stringify(session)]);
+    localStorage.setItem('ijilog.certificatePromptDismissed.' + vid, '1');
+  }, [JSON.stringify(session), VID]);
   await ctx.route(/demo\.supabase\.co/, async (route) => {
     const r = route.request();
     const u = new URL(r.url());
