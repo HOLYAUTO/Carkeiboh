@@ -13,7 +13,11 @@ WORK="$(mktemp -d)"
 PORT=8091
 SERVER_PID=""
 cleanup() {
-  [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null || true
+  # npx の下で動く serve 本体も止める（npx だけ止めると、消した作業用の場所を出し続けて次の回が 404 になる）
+  if [ -n "$SERVER_PID" ]; then
+    kill "$SERVER_PID" 2>/dev/null || true
+    pkill -f "serve -s -l $PORT $WORK/web" 2>/dev/null || true
+  fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -34,6 +38,10 @@ EXPO_PUBLIC_SUPABASE_URL=https://demo.supabase.co EXPO_PUBLIC_SUPABASE_PUBLISHAB
   npx expo export -p web --output-dir "$WORK/web"
 
 echo "撮る"
+if curl -sf "http://localhost:$PORT/" >/dev/null; then
+  echo "ポート $PORT がすでに使われています。前の回の serve が残っていないか確かめてください" >&2
+  exit 1
+fi
 npx -y serve -s -l "$PORT" "$WORK/web" >/dev/null 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 1 30); do curl -sf "http://localhost:$PORT/" >/dev/null && break; sleep 1; done
