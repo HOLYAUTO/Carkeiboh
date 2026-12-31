@@ -5,6 +5,7 @@ App Store・Google Play に載せるスクリーンショットと、その撮�
 ## 1. 今のスクリーンショット（2026-12-12 に形を決定、2026-12-19 に最新の画面で撮り直し）
 
 `docs/store/screenshots/` の 5 枚。App Store の 6.9 インチ（1290×2796）の大きさ。この順に上げる。
+Google Play 用は、同じ中身で画面を少し縮めた `play-ijilog-1〜5.png`（1290×2560）。Google Play は長い辺が短い辺の2倍までで、1290×2796 は「画像のサイズが無効」になる（2026-12-31 に分かった）。
 
 | # | ファイル | 見出し | 映している画面 |
 | --- | --- | --- | --- |
@@ -29,7 +30,7 @@ App Store・Google Play に載せるスクリーンショットと、その撮�
 ## 2. 上げ方
 
 - App Store：App Store Connect → イジログ → 配信 → 提出するバージョン →「プレビューとスクリーンショット」の 6.9 インチに、1〜5 の順で上げる（前の画像は消す）
-- Google Play：Play Console →「ストアでの表示」→「メインのストアの掲載情報」の「スマートフォンのスクリーンショット」に、同じ 5 枚を上げる。「フィーチャー グラフィック」に `play-feature-graphic.png` を上げる
+- Google Play：Play Console →「ストアでの表示」→「メインのストアの掲載情報」の「スマートフォンのスクリーンショット」に、`play-ijilog-1〜5.png` を 1〜5 の順に上げる（App Store 用の `ijilog-*.png` は大きさが合わず上げられない）。「フィーチャー グラフィック」に `play-feature-graphic.png` を上げる
 
 ## 3. 撮り直し方
 
@@ -48,7 +49,7 @@ App Store・Google Play に載せるスクリーンショットと、その撮�
 2. Web で動かない部品（課金の `expo-iap`、通知の一部）は、何もしない代わりのものに差し替える（`metro.config.js`・`web-shims/`。作業用のコピーにだけ置く）
 3. ブラウザ（Chromium）で iPhone の画面の大きさ（430×878pt）に開いて撮る（`capture.js`）。
    Supabase の接続先は架空の `demo.supabase.co` にしてあり、問い合わせはすべて `capture.js` が受けて `fixtures.js` のデモデータを返す。**本番の Supabase には何も送らない**
-4. 上の時計の表示・見出し・背景を付けて書き出す（`compose.py`）
+4. 上の時計の表示・見出し・背景を付けて書き出す（`compose.py`。App Store 用と Google Play 用の2つの大きさ）
 5. 1 枚目から Google Play のフィーチャーグラフィックを作る（`feature_graphic.py`）
 
 気をつけること：
