@@ -1,6 +1,6 @@
 """ストアのスクリーンショット用（docs/store/screenshots.md）。
 capture.js で撮った画面に、上の時計の表示・見出し・背景を足して、App Store の 6.9 インチ（1290×2796）の画像にする。
-Google Play は長い辺が短い辺の2倍までなので、画面を少し縮めた 1290×2560 の画像（play-ijilog-*.png）も作る。
+Google Play のスマートフォンのスクリーンショットは 9:16 でないと「サイズが無効」になるので、画面を縮めた 1242×2208 の画像（play-ijilog-*.png）も作る。
 使い方：python3 compose.py <撮った画面のフォルダ> <書き出し先のフォルダ> <M PLUS 2 のフォントのフォルダ>
 """
 import os
@@ -13,11 +13,10 @@ BOLD = os.path.join(FONTS, '700Bold/MPLUS2_700Bold.ttf')
 SEMIBOLD = os.path.join(FONTS, '600SemiBold/MPLUS2_600SemiBold.ttf')
 MEDIUM = os.path.join(FONTS, '500Medium/MPLUS2_500Medium.ttf')
 
-W = 1290
-# 書き出す形：（ファイル名の頭, 高さ, 見出しの位置, 補足の位置, 画面の上端, 画面の縮め方）
+# 書き出す形：（ファイル名の頭, 幅, 高さ, 見出しの位置, 補足の位置, 画面の上端, 画面の縮め方）
 LAYOUTS = [
-    ('ijilog', 2796, 300, 520, 625, 1.0),
-    ('play-ijilog', 2560, 255, 455, 530, 0.9),
+    ('ijilog', 1290, 2796, 300, 520, 625, 1.0),  # App Store の 6.9 インチ
+    ('play-ijilog', 1242, 2208, 235, 425, 500, 0.76),  # Google Play（9:16）
 ]
 BG = (14, 14, 17)
 STATUS_BG = (10, 10, 12)
@@ -53,7 +52,7 @@ def status_bar(w, h):
 
 
 os.makedirs(OUT, exist_ok=True)
-for prefix, H, title_y, sub_y, top, scale in LAYOUTS:
+for prefix, W, H, title_y, sub_y, top, scale in LAYOUTS:
     for i, (title, sub) in enumerate(CAPTIONS, 1):
         bg = Image.new('RGB', (W, H), BG)
         glow = Image.new('L', (W, H), 0)
