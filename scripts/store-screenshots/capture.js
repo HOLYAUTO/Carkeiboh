@@ -18,6 +18,13 @@ const SHOTS = [
 const SCALE = 2.3;
 // 上の時計の表示（54pt）を足して 932pt になる高さ
 const HEIGHT = 878;
+// 撮る画面の大きさ（pt）と倍率。prefix は撮った画面のファイル名の頭
+// iPhone Duo は、外側の画面（1398×2034）と内側の画面（2007×2853）をそのままの大きさで撮る（上の時計の表示の分を引いた高さ）
+const DEVICES = [
+  { prefix: 'raw', width: 430, height: HEIGHT, scale: SCALE },
+  { prefix: 'duo-outer-raw', width: 466, height: 620, scale: 3 },
+  { prefix: 'duo-inner-raw', width: 669, height: 867, scale: 3 },
+];
 // デモデータの「今日」
 const NOW = '2026-12-12T10:30:00+09:00';
 
@@ -29,8 +36,8 @@ const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, role: 'authe
 const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'demo@example.com', app_metadata: { provider: 'email' }, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const session = { access_token: jwt, token_type: 'bearer', expires_in: 86400 * 365, expires_at: exp, refresh_token: 'demo', user };
 
-async function shoot(browser, base, out, shot) {
-  const ctx = await browser.newContext({ ...devices['iPhone 15 Pro Max'], viewport: { width: 430, height: HEIGHT }, deviceScaleFactor: SCALE, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+async function shoot(browser, base, out, shot, dev) {
+  const ctx = await browser.newContext({ ...devices['iPhone 15 Pro Max'], viewport: { width: dev.width, height: dev.height }, deviceScaleFactor: dev.scale, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
   // 日付をデモデータの「今日」に固定する
   await ctx.addInitScript(`{const T=${Date.parse(NOW)};const D=Date;const off=T-D.now();class FD extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+off)}static now(){return D.now()+off}};globalThis.Date=FD;}`);
   // ログイン済み・給油の記録のしかたは選んだあと・車検証の勧め（#138）は閉じたあと、にしておく
@@ -78,17 +85,17 @@ async function shoot(browser, base, out, shot) {
     }
   });
   await p.waitForTimeout(300);
-  await p.screenshot({ path: path.join(out, `${shot.name}.png`) });
+  await p.screenshot({ path: path.join(out, `${shot.name.replace('raw', dev.prefix)}.png`) });
   await ctx.close();
   if (errors.length) throw new Error(`${shot.path}: ${errors.join(' / ')}`);
-  console.log(`撮影：${shot.name}（${shot.path}）`);
+  console.log(`撮影：${shot.name.replace('raw', dev.prefix)}（${shot.path}）`);
 }
 
 (async () => {
   const [base, out] = process.argv.slice(2);
   const browser = await chromium.launch();
   try {
-    for (const shot of SHOTS) await shoot(browser, base.replace(/\/$/, ''), out, shot);
+    for (const dev of DEVICES) for (const shot of SHOTS) await shoot(browser, base.replace(/\/$/, ''), out, shot, dev);
   } finally {
     await browser.close();
   }

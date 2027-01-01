@@ -89,3 +89,19 @@ for prefix, W, H, title_y, sub_y, top, scale, fs in LAYOUTS:
         path = os.path.join(OUT, f'{prefix}-{i}.png')
         bg.save(path)
         print(f'書き出し：{path}')
+
+# iPhone Duo の、見出しを付けない画面そのままの形（外側＝閉じたとき、内側＝開いたとき）。その大きさで撮った画面に、上の時計の表示だけを足す
+SCREENS = [
+    ('ijilog-duo-outer-screen', 'duo-outer-raw', 1398, 2034),
+    ('ijilog-duo-inner-screen', 'duo-inner-raw', 2007, 2853),
+]
+for prefix, raw_prefix, W, H in SCREENS:
+    for i in range(1, len(CAPTIONS) + 1):
+        raw = Image.open(os.path.join(RAW, f'{raw_prefix}{i}.png')).convert('RGB')
+        sbh = H - raw.height
+        img = Image.new('RGB', (W, H), BG)
+        img.paste(status_bar(1290, 162).resize((W, sbh), Image.LANCZOS), (0, 0))
+        img.paste(raw, (0, sbh))
+        path = os.path.join(OUT, f'{prefix}-{i}.png')
+        img.save(path)
+        print(f'書き出し：{path}')
