@@ -31,6 +31,10 @@ export const ERROR_CODES = {
   'IJ-LOC-001': '現在地を取得できませんでした',
   // 入力・ほかのアプリ
   'IJ-VOICE-001': '音声を聞き取れませんでした',
+  // Apple Watch
+  'IJ-WATCH-001': 'Apple Watch から届いた記録を読めませんでした',
+  'IJ-WATCH-002': 'Apple Watch で選んだクルマが見つかりませんでした',
+  'IJ-WATCH-003': 'Apple Watch の記録を保存できませんでした',
   'IJ-APP-001': '地図アプリ・ブラウザを開けませんでした',
   'IJ-APP-002': '電話をかけられませんでした',
   'IJ-QR-001': 'QRコードを読み取れませんでした',

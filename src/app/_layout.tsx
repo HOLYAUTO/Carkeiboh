@@ -15,6 +15,7 @@ import { AuthProvider, useAuth } from '../lib/auth';
 import { useBillingListener } from '../lib/billing';
 import { usePlan, useVehicle } from '../lib/data';
 import { useQuickActions } from '../lib/quick-actions';
+import { useWatchSync } from '../lib/watch/sync';
 import { useVehicleFromLink, useWidgetSync } from '../lib/widget/sync';
 // スタンドの出入りの見張り（TaskManager.defineTask）は起動の最初に定義する
 import '../lib/fuel-geofence';
@@ -83,6 +84,8 @@ function RootNavigator() {
   useQuickActions();
   // ホーム画面・ロック画面のウィジェット（iPhone）
   useWidgetSync();
+  // Apple Watch で入れた記録の保存と、Apple Watch に渡すクルマの一覧
+  useWatchSync();
   useVehicleFromLink();
 
   useEffect(() => {

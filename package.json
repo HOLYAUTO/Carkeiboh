@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@bacons/apple-targets": "^5.0.0",
     "@expo-google-fonts/m-plus-2": "^0.4.4",
     "@expo-google-fonts/saira": "^0.4.2",
     "@expo/ui": "~58.1.1",
