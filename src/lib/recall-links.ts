@@ -2,8 +2,9 @@
  * リコール・改善対策を調べるページへの案内（開発構想 7章、docs/recall-design.md の段階 1）。
  * アプリからは何も送らない。車台番号は利用者がメーカーのサイトに自分で入れる。
  *
- * URL は 2026-12-10 時点で、この開発環境から開いて確かめられていない（仮の値）。
- * 公開の前に各ページを開いて確かめる（社内資料/要確認一覧.md 143）。URL が変わったら、ここを直す。
+ * URL は 2027-01-01 に開いて確かめた（ホンダ・マツダ・スズキ・いすゞは、前の URL が 403・404 だったので、各社のトップページのリンク先に直した）。
+ * スバルはこの開発環境からのアクセスを断られ（403）、確かめられていない。マツダは www2 のページで、中身は確かめていない。
+ * URL が変わったら、ここを直す（社内資料/要確認一覧.md 143）。
  */
 
 export type RecallLink = {
@@ -28,13 +29,13 @@ export const MAKER_RECALL_LINKS: readonly MakerRecallLink[] = [
   { label: 'トヨタ', url: 'https://toyota.jp/recall/', aliases: ['トヨタ', 'TOYOTA'] },
   { label: 'レクサス', url: 'https://lexus.jp/recall/', aliases: ['レクサス', 'LEXUS'] },
   { label: '日産', url: 'https://www.nissan.co.jp/RECALL/search.html', aliases: ['日産', 'ニッサン', 'NISSAN'] },
-  { label: 'ホンダ', url: 'https://www.honda.co.jp/recall/auto/', aliases: ['ホンダ', '本田', 'HONDA'] },
-  { label: 'マツダ', url: 'https://www.mazda.co.jp/carlife/recall/', aliases: ['マツダ', 'MAZDA'] },
+  { label: 'ホンダ', url: 'https://www.honda.co.jp/recall/', aliases: ['ホンダ', '本田', 'HONDA'] },
+  { label: 'マツダ', url: 'https://www2.mazda.co.jp/service/recall/', aliases: ['マツダ', 'MAZDA'] },
   { label: 'スバル', url: 'https://www.subaru.co.jp/recall/', aliases: ['スバル', 'SUBARU'] },
-  { label: 'スズキ', url: 'https://www.suzuki.co.jp/car/information/recall/', aliases: ['スズキ', 'SUZUKI'] },
+  { label: 'スズキ', url: 'https://www.suzuki.co.jp/recall/', aliases: ['スズキ', 'SUZUKI'] },
   { label: 'ダイハツ', url: 'https://www.daihatsu.co.jp/info/recall/', aliases: ['ダイハツ', 'DAIHATSU'] },
   { label: '三菱', url: 'https://www.mitsubishi-motors.co.jp/support/recall/', aliases: ['三菱', 'ミツビシ', 'MITSUBISHI'] },
-  { label: 'いすゞ', url: 'https://www.isuzu.co.jp/support/recall/', aliases: ['いすゞ', 'イスズ', 'ISUZU'] },
+  { label: 'いすゞ', url: 'https://www.isuzu.co.jp/recall/input', aliases: ['いすゞ', 'イスズ', 'ISUZU'] },
 ];
 
 /** 全角英数を半角に、英字を大文字にそろえる */
