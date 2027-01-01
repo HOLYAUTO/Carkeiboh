@@ -163,8 +163,6 @@ export function VehicleForm({
       <Card>
         <Field label="車名" value={name} onChangeText={setName} placeholder="例：N-BOX" maxLength={50} />
         <Field label="ナンバー（任意）" value={plate} onChangeText={setPlate} placeholder="例：品川 500 あ 12-34" maxLength={30} />
-        <AppText variant="label">メーターの単位</AppText>
-        <Segmented options={DISTANCE_UNIT_OPTIONS} value={unit} onChange={changeUnit} />
         <Field
           label="現在の走行距離（ODO）"
           value={odo}
@@ -175,29 +173,31 @@ export function VehicleForm({
         />
       </Card>
       <Card>
-        <AppText variant="label">1年間に走る距離の目安</AppText>
-        <AppText variant="caption">オイル交換の時期の予想に使います</AppText>
-        <ChoiceChips
-          options={ANNUAL_PRESETS[unit].values.map((v) => ({ value: v, label: `${number(v)}${distanceUnitLabel(unit)}` }))}
-          value={annual}
-          onChange={setAnnual}
-        />
-        <Disclosure title="くわしく">
-          <AppText variant="caption">
-            走行距離の記録が2件以上たまると、実際のペースで予想します。エンジンオイル交換の周期は{km(DEFAULT_OIL_INTERVAL.km!, unit)}・{DEFAULT_OIL_INTERVAL.months}か月、オイルフィルターは
-            {km(DEFAULT_FILTER_INTERVAL.km!, unit)}・{DEFAULT_FILTER_INTERVAL.months}か月で始めます。設定の「車両情報と周期」で変えられます。
-          </AppText>
-        </Disclosure>
-      </Card>
-      <Card>
         <DateField label="車検満了日（任意）" value={shaken} onChange={setShaken} optional />
         <DateField label="自動車保険の満期日（任意）" value={insurance} onChange={setInsurance} optional />
-        <AppText variant="label">使い方（任意）</AppText>
-        <ChoiceChips
-          options={USE_PURPOSES.map((v) => ({ value: v, label: USE_PURPOSE_LABELS[v] }))}
-          value={usePurpose}
-          onChange={(v) => setUsePurpose(usePurpose === v ? null : v)}
-        />
+      </Card>
+      {/* 最初の値のままで困らない項目は畳む（初回の画面を短くするため。社内資料/使い続けてもらう工夫の案_20270101.md 案 3） */}
+      <Card>
+        <Disclosure title="ほかの項目（任意）" summary={`${distanceUnitLabel(unit)}・年${number(annual ?? ANNUAL_PRESETS[unit].initial)}${distanceUnitLabel(unit)}`}>
+          <AppText variant="label">メーターの単位</AppText>
+          <Segmented options={DISTANCE_UNIT_OPTIONS} value={unit} onChange={changeUnit} />
+          <AppText variant="label">1年間に走る距離の目安</AppText>
+          <AppText variant="caption">
+            オイル交換の時期の予想に使います。走行距離の記録が2件以上たまると、実際のペースで予想します。エンジンオイル交換の周期は{km(DEFAULT_OIL_INTERVAL.km!, unit)}・{DEFAULT_OIL_INTERVAL.months}か月、オイルフィルターは
+            {km(DEFAULT_FILTER_INTERVAL.km!, unit)}・{DEFAULT_FILTER_INTERVAL.months}か月で始めます。設定の「車両情報と周期」で変えられます。
+          </AppText>
+          <ChoiceChips
+            options={ANNUAL_PRESETS[unit].values.map((v) => ({ value: v, label: `${number(v)}${distanceUnitLabel(unit)}` }))}
+            value={annual}
+            onChange={setAnnual}
+          />
+          <AppText variant="label">使い方</AppText>
+          <ChoiceChips
+            options={USE_PURPOSES.map((v) => ({ value: v, label: USE_PURPOSE_LABELS[v] }))}
+            value={usePurpose}
+            onChange={(v) => setUsePurpose(usePurpose === v ? null : v)}
+          />
+        </Disclosure>
         <AppText variant="caption">ほかの項目は、あとから設定で入れられます</AppText>
       </Card>
       <Button title={submitTitle} disabled={!valid} loading={busy} onPress={submit} />
