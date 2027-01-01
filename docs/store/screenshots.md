@@ -28,9 +28,8 @@ Google Play 用は、同じ中身で画面を縮めた `play-ijilog-1〜5.png`�
 | App Store | iPhone 6.9 インチ | `ijilog-1〜5.png` | 1290×2796 |
 | App Store | iPhone 6.1・6.3 インチ | `ijilog-63-1〜5.png` | 1206×2622 |
 | App Store | iPad 13 インチ（求められたときだけ。アプリは iPhone だけの対応で `supportsTablet: false`） | `ijilog-ipad-1〜5.png` | 2064×2752 |
-| App Store | iPhone Duo の外側の画面＝閉じたとき（2027 年 4 月から、iOS 27.1 SDK 以降のビルドで必須。それまでは任意） | `ijilog-duo-outer-1〜5.png` | 1398×2034 |
-| App Store | iPhone Duo の内側の画面＝開いたとき（同上） | `ijilog-duo-inner-1〜5.png` | 2007×2853 |
-| App Store | iPhone Duo（見出しなしの、画面そのままの形。上の2つの代わりに使える） | 外側 `ijilog-duo-outer-screen-1〜5.png`、内側 `ijilog-duo-inner-screen-1〜5.png` | 上と同じ |
+| App Store | iPhone Duo の外側の画面＝閉じたとき（2027 年 4 月から、iOS 27.1 SDK 以降のビルドで必須。それまでは任意。見出しを付けず、その大きさで撮った画面そのまま） | `ijilog-duo-outer-screen-1〜5.png` | 1398×2034 |
+| App Store | iPhone Duo の内側の画面＝開いたとき（同上） | `ijilog-duo-inner-screen-1〜5.png` | 2007×2853 |
 | Google Play | スマートフォン | `play-ijilog-1〜5.png` | 1242×2208（9:16） |
 | Google Play | 7 インチ・10 インチのタブレット（任意） | `play-tablet-ijilog-1〜5.png` | 1440×2560（9:16） |
 
