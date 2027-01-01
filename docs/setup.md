@@ -33,7 +33,7 @@
 1. `npx eas-cli@latest init` でプロジェクトを作り、`app.json` の `extra.eas.projectId` に入る ID を確認する
 2. アプリID は `app.ijilog`（iOS のバンドルID・Android のパッケージ名。公開後は変更できない）
 3. 環境変数（EAS の Environment variables）に `.env.example` の `EXPO_PUBLIC_*` を設定する
-4. プッシュ通知の資格情報：iOS は APNs キー、Android は FCM v1 のサービスアカウントキーを EAS に登録する
+4. プッシュ通知の資格情報：iOS は APNs キー、Android は FCM v1 のサービスアカウントキーを EAS に登録する。Android は加えて、Firebase の `google-services.json` をリポジトリに置き、`app.json` の `android.googleServicesFile` に書く（無いと Android の端末が通知の宛先を作れない。2027-01-01 時点で未設定、社内資料/要確認一覧.md 187）
 5. 開発ビルド：`npx eas-cli@latest build --profile development`
    - 音声入力（`expo-speech-recognition`）・位置情報・端末での写真の読み取り（`modules/ijilog-ocr`）はネイティブモジュールを使うため、Expo Go では動かない（音声入力は「使えません」と案内し、写真はサーバーでの読み取りだけになる）。開発ビルドで確かめる
    - Android の端末での読み取りは、Google Play 開発者サービスが日本語の文字認識モデルを取得してから使える（インストール直後に取得を始める。取得前はサーバーでの読み取りに回る）
