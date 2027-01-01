@@ -1,6 +1,6 @@
 """ストアのスクリーンショット用（docs/store/screenshots.md）。
-capture.js で撮った画面に、上の時計の表示・見出し・背景を足して、App Store の 6.9 インチ（1290×2796）と 6.3 インチ（1206×2622、ijilog-63-*.png）の画像にする。
-Google Play のスマートフォンのスクリーンショットは 9:16 でないと「サイズが無効」になるので、画面を縮めた 1242×2208 の画像（play-ijilog-*.png）も作る。
+capture.js で撮った画面に、上の時計の表示・見出し・背景を足して、App Store の 6.9 インチ（1290×2796）・6.3 インチ（1206×2622、ijilog-63-*.png）・iPad 13 インチ（2064×2752、ijilog-ipad-*.png）の画像にする。
+Google Play のスマートフォンのスクリーンショットは 9:16 でないと「サイズが無効」になるので、画面を縮めた 1242×2208 の画像（play-ijilog-*.png）と、タブレット用の 1440×2560（play-tablet-ijilog-*.png）も作る。
 使い方：python3 compose.py <撮った画面のフォルダ> <書き出し先のフォルダ> <M PLUS 2 のフォントのフォルダ>
 """
 import os
@@ -13,11 +13,14 @@ BOLD = os.path.join(FONTS, '700Bold/MPLUS2_700Bold.ttf')
 SEMIBOLD = os.path.join(FONTS, '600SemiBold/MPLUS2_600SemiBold.ttf')
 MEDIUM = os.path.join(FONTS, '500Medium/MPLUS2_500Medium.ttf')
 
-# 書き出す形：（ファイル名の頭, 幅, 高さ, 見出しの位置, 補足の位置, 画面の上端, 画面の縮め方）
+# 書き出す形：（ファイル名の頭, 幅, 高さ, 見出しの位置, 補足の位置, 画面の上端, 画面の縮め方, 文字の大きさの倍率）
+# 画面は縮めるだけ（1.0 より大きくすると、にじむ）
 LAYOUTS = [
-    ('ijilog', 1290, 2796, 300, 520, 625, 1.0),  # App Store の 6.9 インチ
-    ('ijilog-63', 1206, 2622, 270, 478, 560, 0.93),  # App Store の 6.3 インチ（iPhone 6.1・6.3 インチの欄）
-    ('play-ijilog', 1242, 2208, 235, 425, 500, 0.76),  # Google Play（9:16）
+    ('ijilog', 1290, 2796, 300, 520, 625, 1.0, 1.0),  # App Store の 6.9 インチ
+    ('ijilog-63', 1206, 2622, 270, 478, 560, 0.93, 1.0),  # App Store の 6.3 インチ（iPhone 6.1・6.3 インチの欄）
+    ('ijilog-ipad', 2064, 2752, 330, 590, 680, 0.9, 1.25),  # App Store の iPad 13 インチ
+    ('play-ijilog', 1242, 2208, 235, 425, 500, 0.76, 1.0),  # Google Play のスマートフォン（9:16）
+    ('play-tablet-ijilog', 1440, 2560, 280, 500, 590, 0.88, 1.1),  # Google Play のタブレット 7・10 インチ（9:16）
 ]
 BG = (14, 14, 17)
 STATUS_BG = (10, 10, 12)
@@ -53,15 +56,15 @@ def status_bar(w, h):
 
 
 os.makedirs(OUT, exist_ok=True)
-for prefix, W, H, title_y, sub_y, top, scale in LAYOUTS:
+for prefix, W, H, title_y, sub_y, top, scale, fs in LAYOUTS:
     for i, (title, sub) in enumerate(CAPTIONS, 1):
         bg = Image.new('RGB', (W, H), BG)
         glow = Image.new('L', (W, H), 0)
         ImageDraw.Draw(glow).ellipse((-400, -700, W + 400, 1100), fill=120)
         bg.paste(Image.new('RGB', (W, H), (150, 10, 20)), (0, 0), glow.filter(ImageFilter.GaussianBlur(220)))
         d = ImageDraw.Draw(bg)
-        d.multiline_text((W // 2, title_y), title, font=ImageFont.truetype(BOLD, 108), fill='white', anchor='mm', align='center', spacing=26)
-        d.text((W // 2, sub_y), sub, font=ImageFont.truetype(MEDIUM, 50), fill=(200, 200, 205), anchor='mm')
+        d.multiline_text((W // 2, title_y), title, font=ImageFont.truetype(BOLD, round(108 * fs)), fill='white', anchor='mm', align='center', spacing=round(26 * fs))
+        d.text((W // 2, sub_y), sub, font=ImageFont.truetype(MEDIUM, round(50 * fs)), fill=(200, 200, 205), anchor='mm')
 
         raw = Image.open(os.path.join(RAW, f'raw{i}.png')).convert('RGB')
         sbh = round(162 * raw.width / 1290)

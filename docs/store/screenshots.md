@@ -21,6 +21,16 @@ Google Play 用は、同じ中身で画面を縮めた `play-ijilog-1〜5.png`�
 - iPad 版は出していない（`app.json` の `supportsTablet: false`）ので、iPad の画像は要らない
 - 文字の少ない形（画面の一部だけを大きく見せる形）も試したが、画面ごと見せる今の形に決めた（2026-12-18）
 
+**欄ごとに上げる画像**（中身はどれも同じ 5 枚。大きさだけ違う。どれも `compose.py` で一緒に作る）
+
+| ストア | 欄 | 画像 | 大きさ |
+| --- | --- | --- | --- |
+| App Store | iPhone 6.9 インチ | `ijilog-1〜5.png` | 1290×2796 |
+| App Store | iPhone 6.1・6.3 インチ | `ijilog-63-1〜5.png` | 1206×2622 |
+| App Store | iPad 13 インチ（求められたときだけ。アプリは iPhone だけの対応で `supportsTablet: false`） | `ijilog-ipad-1〜5.png` | 2064×2752 |
+| Google Play | スマートフォン | `play-ijilog-1〜5.png` | 1242×2208（9:16） |
+| Google Play | 7 インチ・10 インチのタブレット（任意） | `play-tablet-ijilog-1〜5.png` | 1440×2560（9:16） |
+
 **Google Play のフィーチャーグラフィック**（2026-12-30 に作成）：`play-feature-graphic.png`（1024×500、透過なしの PNG）。
 ロゴ（`assets/icon.png`）、「クルマの家計簿」、App Store のサブタイトルと同じひとこと、上の 1 枚目のホームの画面を並べたもの。
 スクリーンショットを撮り直すと、一緒に作り直される（`feature_graphic.py`）
