@@ -10,6 +10,7 @@
     "description": "株式会社たにぐち自動車のクルマの家計簿アプリ。オイル交換の目安と維持費がひと目で分かります。",
     "ios": {
       "bundleIdentifier": "app.ijilog",
+      "appleTeamId": "T43978PBAA",
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "associatedDomains": ["webcredentials:www.holy-inc.jp"],
@@ -239,7 +240,8 @@
             }
           ]
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true

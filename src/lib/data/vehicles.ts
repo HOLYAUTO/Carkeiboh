@@ -127,7 +127,44 @@ export async function restoreSuspendedVehicles(): Promise<number> {
 }
 
 /** 車両ごとの記録。車両の行そのものは含めず、表示のたびに最新の車両と組み合わせる */
-type VehicleRecords = Omit<VehicleBundle, 'vehicle' | 'state'>;
+export type VehicleRecords = Omit<VehicleBundle, 'vehicle' | 'state'>;
+
+/** 車両と記録を組み合わせ、予測などの状態を作る */
+export function toVehicleBundle(vehicle: VehicleRow, records: VehicleRecords): VehicleBundle {
+  return { ...records, vehicle, state: buildVehicleState(toVehicleData(vehicle, records), records.today) };
+}
+
+/** 1台の記録をまとめて読む（表示しているクルマ以外も。Apple Watch から届いた記録の保存などに使う） */
+export async function fetchVehicleRecords(vehicleId: string): Promise<VehicleRecords> {
+  const [oil, expenses, wear, readings, points, meters, deadlines, links, logs, consumables, consumableSettings] = await Promise.all([
+    supabase.from('oil_changes').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
+    supabase.from('expenses').select('*').eq('vehicle_id', vehicleId).order('spent_on', { ascending: false }),
+    supabase.from('wear_checks').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
+    supabase.from('odometer_readings').select('*').eq('vehicle_id', vehicleId).order('read_on', { ascending: false }),
+    supabase.from('odometer_points').select('vehicle_id, date, odo_km, source').eq('vehicle_id', vehicleId),
+    supabase.from('meter_replacements').select('*').eq('vehicle_id', vehicleId).order('replaced_on'),
+    supabase.from('deadlines').select('*').eq('vehicle_id', vehicleId).eq('status', 'active'),
+    supabase.from('ledra_links').select('*').eq('vehicle_id', vehicleId).order('created_at', { ascending: false }).limit(1),
+    supabase.from('notification_log').select('id, title, body, sent_at').eq('vehicle_id', vehicleId).order('sent_at', { ascending: false }).limit(20),
+    supabase.from('consumable_records').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
+    supabase.from('consumable_settings').select('*').eq('vehicle_id', vehicleId),
+  ]);
+  const linkRows = unwrap(links) as LedraLinkRow[];
+  return {
+    oilChanges: unwrap(oil) as OilChangeRow[],
+    points: unwrap(points) as OdometerPointRow[],
+    meterReplacements: unwrap(meters) as MeterReplacementRow[],
+    deadlines: unwrap(deadlines) as DeadlineRow[],
+    expenses: unwrap(expenses) as ExpenseRow[],
+    wearChecks: unwrap(wear) as WearCheckRow[],
+    consumableRecords: unwrap(consumables) as ConsumableRecordRow[],
+    consumableSettings: unwrap(consumableSettings) as ConsumableSettingRow[],
+    readings: unwrap(readings) as OdometerReadingRow[],
+    ledraLink: linkRows[0] ?? null,
+    notifications: unwrap(logs) as NotificationLogRow[],
+    today: todayJst(),
+  };
+}
 
 export function useVehicleBundle() {
   const vehicle = useVehicle();
@@ -137,15 +174,8 @@ export function useVehicleBundle() {
   // 車両と記録を同時に読み直したとき（写真の追加・車両の設定の保存のあと）に、
   // 読み直す前の古い車両が残り、写真や設定の変更が画面に出なくなるため
   const select = useCallback(
-    (records: VehicleRecords): VehicleBundle => {
-      // 記録は車両 ID ごとに覚えているので、ここに来るときは必ず同じ車両が読み込まれている
-      const current = v!;
-      return {
-        ...records,
-        vehicle: current,
-        state: buildVehicleState(toVehicleData(current, records), records.today),
-      };
-    },
+    // 記録は車両 ID ごとに覚えているので、ここに来るときは必ず同じ車両が読み込まれている
+    (records: VehicleRecords): VehicleBundle => toVehicleBundle(v!, records),
     [v],
   );
   const bundle = useQuery({
@@ -154,34 +184,7 @@ export function useVehicleBundle() {
     select,
     queryFn: async (): Promise<VehicleRecords> => {
       if (!vehicleId) throw new Error('vehicle_not_loaded');
-      const [oil, expenses, wear, readings, points, meters, deadlines, links, logs, consumables, consumableSettings] = await Promise.all([
-        supabase.from('oil_changes').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
-        supabase.from('expenses').select('*').eq('vehicle_id', vehicleId).order('spent_on', { ascending: false }),
-        supabase.from('wear_checks').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
-        supabase.from('odometer_readings').select('*').eq('vehicle_id', vehicleId).order('read_on', { ascending: false }),
-        supabase.from('odometer_points').select('vehicle_id, date, odo_km, source').eq('vehicle_id', vehicleId),
-        supabase.from('meter_replacements').select('*').eq('vehicle_id', vehicleId).order('replaced_on'),
-        supabase.from('deadlines').select('*').eq('vehicle_id', vehicleId).eq('status', 'active'),
-        supabase.from('ledra_links').select('*').eq('vehicle_id', vehicleId).order('created_at', { ascending: false }).limit(1),
-        supabase.from('notification_log').select('id, title, body, sent_at').eq('vehicle_id', vehicleId).order('sent_at', { ascending: false }).limit(20),
-        supabase.from('consumable_records').select('*').eq('vehicle_id', vehicleId).order('performed_on', { ascending: false }),
-        supabase.from('consumable_settings').select('*').eq('vehicle_id', vehicleId),
-      ]);
-      const linkRows = unwrap(links) as LedraLinkRow[];
-      return {
-        oilChanges: unwrap(oil) as OilChangeRow[],
-        points: unwrap(points) as OdometerPointRow[],
-        meterReplacements: unwrap(meters) as MeterReplacementRow[],
-        deadlines: unwrap(deadlines) as DeadlineRow[],
-        expenses: unwrap(expenses) as ExpenseRow[],
-        wearChecks: unwrap(wear) as WearCheckRow[],
-        consumableRecords: unwrap(consumables) as ConsumableRecordRow[],
-        consumableSettings: unwrap(consumableSettings) as ConsumableSettingRow[],
-        readings: unwrap(readings) as OdometerReadingRow[],
-        ledraLink: linkRows[0] ?? null,
-        notifications: unwrap(logs) as NotificationLogRow[],
-        today: todayJst(),
-      };
+      return fetchVehicleRecords(vehicleId);
     },
   });
   return { vehicle, bundle };

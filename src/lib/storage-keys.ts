@@ -23,6 +23,8 @@ export const STORAGE_KEYS = {
   driveSession: 'ijilog.driveSession',
   /** ウィジェットの材料（クルマごとの次の予定・今月の維持費・お知らせ）。アプリとウィジェットのあいだだけで使う */
   widgetSnapshots: 'ijilog.widgetSnapshots',
+  /** Apple Watch に渡すメーターの見込み（クルマごと）。読み込んだことのあるクルマの分を覚えておく */
+  watchMeters: 'ijilog.watchMeters',
   /** この端末でパスキーを登録したか（'1'）。ログインの画面に「パスキーでログイン」を出すかに使う */
   passkeyOnDevice: 'ijilog.passkeyOnDevice',
 } as const;

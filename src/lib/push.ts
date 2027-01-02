@@ -92,6 +92,23 @@ export function useFuelVisitNotificationTaps() {
   }, [response]);
 }
 
+function isWatchRecord(data: unknown): data is { kind: 'watch_record'; ref?: string } {
+  return (data as { kind?: unknown } | undefined)?.kind === 'watch_record';
+}
+
+/** Apple Watch の記録についての知らせ（src/lib/watch/sync.ts）を押したら、その記録を開く（記録が無ければ記録の一覧） */
+export function useWatchRecordNotificationTaps() {
+  const response = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const data = response.notification.request.content.data;
+    if (!isWatchRecord(data)) return;
+    Notifications.clearLastNotificationResponse();
+    if (typeof data.ref === 'string') router.push({ pathname: '/records/[id]', params: { id: data.ref } });
+    else router.push('/records');
+  }, [response]);
+}
+
 /** 「休憩しませんか」（休憩の案内）を押したら、休憩の案内の画面を開く（「休憩した」を押せるように） */
 export function useDriveBreakNotificationTaps() {
   const response = Notifications.useLastNotificationResponse();
